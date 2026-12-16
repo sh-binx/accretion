@@ -264,12 +264,13 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #massbar .track{height:4px;border-radius:0;background:#3a343f}
 #massbar .fill{border-radius:0;background:var(--copper)}
 #massbar.core-goal :is(.track,.t){display:none}
-#massbar .t{font-size:10px;letter-spacing:0;color:var(--muted);margin:5px 0 0;text-align:left}
+#massbar .t{font-size:11px;letter-spacing:0;color:var(--muted);margin:5px 0 0;text-align:left}
 #combo{top:calc(80px + var(--safe-top));font-size:24px;color:var(--paper);text-shadow:none;font-weight:600;letter-spacing:-.06em}
 #combo .cl{font-family:var(--sans);font-size:10px;letter-spacing:0;color:var(--paper);font-weight:500}
 #combo.up .cl{animation:none}
 #banner .b{font-size:17px;letter-spacing:0;color:var(--paper);text-shadow:none;font-weight:750}
 #banner .s{font-size:12px;letter-spacing:0;color:var(--muted);line-height:1.5}
+#banner :is(.b,.s){text-shadow:0 1px 3px #080917,0 0 5px #080917,0 0 9px #080917}
 #banner.charge-note{
  top:auto;bottom:calc(100px + var(--safe-bottom));left:var(--edge-left);width:min(220px,calc(50vw - 104px - var(--edge-left)));
  transform:none;text-align:left
@@ -293,7 +294,7 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #surge .acts{display:flex;gap:2px;margin:0;padding:3px;background:var(--ink);border-radius:17px;pointer-events:auto}
 #surge .act{
  display:flex;align-items:center;justify-content:center;gap:7px;
- min-width:86px;min-height:46px;padding:5px 11px;
+ min-width:86px;min-height:46px;padding:5px 12px;
  border:0;border-radius:4px;background:var(--segment);color:#c1beca;
  font-family:inherit;font-size:12px;font-weight:700;letter-spacing:0;white-space:nowrap
 }
@@ -317,7 +318,7 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #surge.ready .lab{color:var(--ice)}
 body.touch #surge{right:var(--edge-right);bottom:calc(12px + var(--safe-bottom));gap:0}
 body.touch #surge .acts{display:grid;grid-template-columns:repeat(2,minmax(74px,auto));gap:3px;align-items:stretch;border-radius:16px}
-body.touch #surge .act{justify-content:flex-start;min-height:46px;min-width:0;padding:0 10px;border-radius:10px}
+body.touch #surge .act{justify-content:flex-start;min-height:46px;min-width:0;padding:0 12px 0 9px;gap:5px;border-radius:10px}
 body.touch #surge .act kbd{display:none}
 body.touch #surge .track{width:100%}
 body.touch #surge .lab{display:flex}
@@ -470,7 +471,6 @@ body.touch #choice .ck{display:none}
 #rotate .t{font-size:23px;color:var(--paper)}
 #rotate .s{font-size:14px;color:var(--muted)}
 :where(body.low-view) :is(#hud,#massbar,#right){top:calc(12px + var(--safe-top))}
-body.low-view #massbar .t{font-size:9px}
 body.low-view #apex{top:calc(105px + var(--safe-top))}
 :where(body.low-view) #combo{top:calc(62px + var(--safe-top));font-size:20px}
 body.low-view #banner:not(.charge-note){top:calc(139px + var(--safe-top))}
@@ -505,6 +505,14 @@ body.short-view #subs,body.short-view #chips{margin-top:4px}
  #surge .act kbd{display:none}
  #choice .cfr{grid-template-columns:minmax(58px,auto) 1fr 35px;font-size:10px}
 }
+body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
+@media(max-width:600px){
+ body:not(.touch) #feedwrap,body.low-view:not(.touch) #feedwrap{bottom:calc(182px + var(--safe-bottom))}
+ body:not(.touch) #surge{width:calc(100% - var(--edge-left) - var(--edge-right));bottom:calc(38px + var(--safe-bottom))}
+ body:not(.touch) #surge .acts{flex-wrap:wrap;justify-content:center;max-width:100%}
+ body:not(.touch) #surge .act{flex:1 1 82px;min-width:0;gap:5px}
+ body:not(.touch) #surge .gauge{width:calc(100% - 112px)}
+}
 @media(max-aspect-ratio:9/10){
  body #massbar{top:calc(190px + var(--safe-top));bottom:auto;width:calc(100% - var(--edge-left) - var(--edge-right))}
  body #combo{top:calc(277px + var(--safe-top))}
@@ -517,8 +525,10 @@ body.short-view #subs,body.short-view #chips{margin-top:4px}
  #choice .cc:last-child{border-radius:0 0 15px 15px}
  #choice .cc{display:block}
 }
+#massbar #drain.signal{font-size:12px;font-weight:650;color:#ffb497;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #080917}
+#massbar #drain.recover{color:#acf4d3}
 @media(prefers-reduced-motion:reduce){
- #choice .cc,#surge .fill,#massbar .fill{transition:none}
+ #vig,#choice .cc,#surge .fill,#massbar .fill{transition:none}
 }
 html[lang=ko] body{word-break:keep-all;overflow-wrap:anywhere}
 html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:balance}
@@ -786,8 +796,8 @@ function glowTex(){const c=document.createElement('canvas');c.width=c.height=64;
  x.fillStyle=g;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);return t}
 const GT=glowTex()
 function glow(color,size,op){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GT,color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(size,size,1);return s}
-function ringTex(parts=1){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d')
- x.strokeStyle='#fff';x.lineWidth=parts===1?10:13
+function ringTex(parts=1,thin=false){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d')
+ x.strokeStyle='#fff';x.lineWidth=thin?5:parts===1?10:13
  const step=Math.PI*2/parts,gap=parts===1?0:step*.16
  for(let i=0;i<parts;i++){
   x.beginPath();x.arc(64,64,52,i*step+gap,(i+1)*step-gap);x.stroke()
@@ -795,6 +805,7 @@ function ringTex(parts=1){const c=document.createElement('canvas');c.width=c.hei
  return new THREE.CanvasTexture(c)}
 // 색을 빼도 먹이(원), 포식자(네 조각), 충돌 위험(여덟 조각)이 구분된다.
 const RT=ringTex(),predatorRing=ringTex(4),collisionRing=ringTex(8)
+const wideFood=ringTex(1,true),widePredator=ringTex(4,true),wideCollision=ringTex(8,true)
 // 라이벌 원반도 매끈한 플라스틱 도넛 대신 얇은 층과 불균일한 밝기를 가진다.
 // 정적 공유 텍스처라 라이벌마다 셰이더 노이즈를 계산하지 않는다.
 const RIVAL_DISK_TEX=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),im=x.createImageData(256,256);
@@ -1691,6 +1702,7 @@ function topUpFeats(){
   mkFeat(type,hole.position.x+Math.cos(a)*dist,hole.position.z+Math.sin(a)*dist)}
 }
 function updateFeats(dt){
+ S.refuelling=false
  const hx=hole.position.x,hz=hole.position.z,hr=rad(S.mass)
  for(let i=feats.length-1;i>=0;i--){const f=feats[i]
   f.life-=dt;if(f.cd>0)f.cd-=dt
@@ -1700,6 +1712,7 @@ function updateFeats(dt){
   if(d>(22+hr*7)*3.2){releaseFeat(f);continue}
   if(d<f.r+hr){
    if(f.type==='nebula'){ // 머무는 동안 질량 회복 — 증발과 싸우는 안전지대
+    S.refuelling=true
     S.mass+=Math.max(0.35,S.mass*0.035)*dt;S.energy=Math.min(1,S.energy+(S.chargeMul||1)*(0.06*dt));S.nebCount=(S.nebCount||0)+1
     if(f.cd<=0){f.cd=2.4;popup(hole.position,trk('NEBULA'),'#b07bff');codexToast('nebula')}
    } else if(f.type==='wormhole'&&f.cd<=0){ // 순간이동 — 포위·추격 탈출구
@@ -1738,7 +1751,20 @@ const AU={ac:null,master:null,amb:[],muted:false,
  noise(d,v,delay){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=(Math.random()*2-1)*(1-i/n);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(g);g.connect(this.master);s.start(t)}catch(e){}},
  startAmbient(){const ac=this.ac;if(!ac||this.amb.length)return;try{const filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=380;filt.connect(this.master);const g=ac.createGain();g.gain.value=0.045;g.connect(filt);for(const f of [55,73.4,110]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=rnd(-7,7);o.connect(g);o.start();this.amb.push(o)}const lfo=ac.createOscillator();lfo.frequency.value=0.07;const lg=ac.createGain();lg.gain.value=160;lfo.connect(lg);lg.connect(filt.frequency);lfo.start();this.amb.push(lfo)}catch(e){}},
  stopAmbient(){for(const o of this.amb){try{o.stop()}catch(e){}}this.amb=[]},
- eat(c){const p=Math.min(c,24);this.tone(240+p*24,.14,'sine',.085,150+p*22);this.noise(.05,.04)},
+ eat(c){
+  // 같은 순간 여럿을 삼켜도 하나의 어택만 남긴다.
+  if(!this.ac||this.muted||this.ac.currentTime<this.eatAt)return
+  this.eatAt=this.ac.currentTime+.035
+  const f=245+Math.min(c,24)*18
+  this.tone(f*.78,.2,'sine',.082,f*1.28)
+  this.tone(f*2.1,.16,'sine',.054*263/f,f*3.15,.009)
+ },
+ fadeAlert(){
+  this.tone(196,.32,'sine',.086,98)
+  this.tone(784,.16,'triangle',.081,698)
+  this.tone(587,.25,'triangle',.085,494,.15)
+ },
+ turn(){this.tone(660,.27,'sine',.035,664);this.tone(990,.42,'sine',.023,996,.072)},
  jet(){this.tone(1180,.07,'triangle',.045,620);this.noise(.05,.03)}, // 제트가 훑고 지나갈 때
  swallow(){this.tone(96,.34,'sine',.075,42);this.noise(.22,.05)}, // 큰 천체를 다 삼킨 순간
 
@@ -2142,7 +2168,7 @@ const KO2={
  'Play again':'다시 시작','Collapsed':'붕괴','Codex':'코덱스','Awards':'업적','Best score':'최고 점수',
  'Charging':'충전 중','Ready':'사용 가능','Recharging':'재충전 중','Surging':'대시 중',
  'Next: ':'다음: ','Keep growing':'계속 성장하세요','Time':'시간','Peak mass':'최고 질량','Score':'점수','Best combo':'최고 콤보',
- 'Mute':'음소거','Galactic core':'은하 중심','Consume the galactic core':'은하 중심을 삼키세요','Galactic core consumed':'은하 중심 흡수 완료','Mass is critically low':'질량이 위험 수준입니다','Feed to offset outflows':'유출을 상쇄하려면 섭취하세요','Feed to offset stellar wind':'항성풍에 맞서 계속 섭취하세요','Feed to offset evaporation':'증발을 막으려면 섭취하세요',
+ 'Mute':'음소거','Galactic core':'은하 중심','Consume the galactic core':'은하 중심을 삼키세요','Galactic core consumed':'은하 중심 흡수 완료','Absorb bodies with unbroken rings':'끊김 없는 고리의 천체를 흡수하세요','Feed to offset stellar wind':'항성풍으로 잃은 질량을 흡수로 채우세요','Feed to offset evaporation':'계속 흡수해 증발을 막으세요',
  'MASS · M☉':'질량 · M☉','SCORE':'점수','TIME':'시간','PEAK':'최고','DISK':'원반','CORE':'중심',
  'eat smaller · avoid larger':'작은 것은 먹고 · 큰 것은 피하라',
  '◀ OUTFLOWS — FEED OR FADE':'◀ 유출 — 먹거나 사라지거나',
@@ -2367,6 +2393,65 @@ function topUp(){const cap=S.formIdx===2?Math.max(30,46-Math.log10(Math.max(10,S
   // (실측: 외곽에서 위협 비율이 과반 아래로 떨어졌다). 위협의 크기는 언제나 나를 기준으로 한다.
   spawnObj(type,Math.max(0.2,(type==='rival'||big)?mass:mass*(0.95+0.65*depth)))}}
 
+// 충돌 판정과 마지막 표시가 같은 규칙을 쓴다. 완전체는 질량 두 배 미만까지 포획한다.
+function canConsume(o){
+ if(extremalOn()&&o.mass<S.mass*2)return true
+ return o.type==='rival'?S.formIdx===2&&o.mass<S.mass:S.formIdx===2||o.mass<S.mass
+}
+const quietMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const ringPoint=new THREE.Vector3()
+function syncRings(){
+ // 흡수·충돌·라이벌 성장으로 순회 도중 질량이 바뀐다. 모두 계산한 뒤 한 번만 그린다.
+ const wideAt=(22+rad(S.mass)*7)*.075
+ let playTurn=false
+ for(const o of objects){
+  const h=o.g.userData.halo,mat=h.material
+  if(o.eaten){mat.opacity=0;continue}
+  const food=canConsume(o),rival=o.type==='rival'
+  if(food&&o.wasFood===false){
+   o.turnAt=S.t
+   if(!playTurn&&S.t>=S.nextTurn){
+    const v=ringPoint.copy(o.g.position).project(cam)
+    playTurn=Math.abs(v.x)<1&&Math.abs(v.y)<1&&Math.abs(v.z)<1
+   }
+  }
+  o.wasFood=food
+  mat.map=o.g.scale.x>wideAt
+   ? (food?wideFood:rival?widePredator:wideCollision)
+   : (food?RT:rival?predatorRing:collisionRing)
+  mat.color.setHex(food?0x7bed4a:rival?0xff4050:0xffa83c)
+  const lift=food&&o.turnAt!=null?Math.max(0,1-(S.t-o.turnAt)/.6):0
+  const pulse=quietMotion.matches?0:Math.sin(S.t*(food?6:rival?9:7))
+  mat.opacity=Math.min(1,(food ? .58 : .82)+pulse*.13+lift*.42)
+  // 원 중심선 반지름은 텍스처 폭의 52/128. 천체에 고리가 묻히지 않게 최소 여백 확보.
+  const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?3.9:3.25)
+  h.scale.setScalar(base*(quietMotion.matches?1:1+.26*lift*lift))
+ }
+ if(playTurn){S.nextTurn=S.t+.75;AU.turn()}
+}
+
+const OUTFLOW=1.6,LOW_SECONDS=4.5
+function drainRate(){return .05*(S.modEvap||1)*FORMS[S.formIdx].shrink}
+function drainSeconds(){
+ // 유입이 없을 때 dm/dt = -k(1 + 1.6/m). 현재 속도로 나누면 마지막 가속을 놓친다.
+ const gap=Math.max(0,S.mass-S.evapFloor)
+ return (gap-OUTFLOW*Math.log1p(gap/(S.evapFloor+OUTFLOW)))/drainRate()
+}
+function updateWarning(dt){
+ const previous=S.signal,left=drainSeconds()
+ S.signal=S.tidalT>0?'tidal':left>LOW_SECONDS?'':S.feeds.length?'feeding':S.refuelling?'nebula':'low'
+ S.secondsLeft=left
+ const danger=S.signal==='low'||S.signal==='tidal'
+ S.warnT-=dt
+ if(!danger||S.signal!==previous)S.warnT=0
+ if(danger&&S.warnT<=0){
+  if(S.signal==='tidal'){S.warnT=.5;AU.warn()}
+  else {S.warnT=.36+.1*left;AU.fadeAlert()}
+ }
+ const alpha=danger ? .18+(quietMotion.matches?0:Math.sin(S.t*10)*.1):0
+ $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,'+alpha+')'
+}
+
 /* ===== core update ===== */
 function update(dt){
  if(!S.alive||orientPaused)return // 세로(모바일)면 일시정지 — 증발 안 되게
@@ -2388,7 +2473,7 @@ function update(dt){
  }
  const F=FORMS[S.formIdx]
  // 질량 유출 — 형태마다 이유가 다르다(침식 / 항성풍 / 호킹 복사) = 전부 실제 현상
- const shrink=0.05*(1+1.6/Math.max(0.3,S.mass))*(S.modEvap||1)*F.shrink
+ const shrink=drainRate()*(1+OUTFLOW/Math.max(0.3,S.mass))
  if(!S.feeds.length)S.mass=Math.max(0,S.mass-shrink*dt) // 흡수 중엔 감소가 멈춘다 — 실제로 물질이 유입되는 중이다
  updateEvents(dt)   // 런 리듬 — 주기적으로 맵 전체를 흔든다
  updateExtremal(dt)   // 완전체 10초 래치
@@ -2434,17 +2519,8 @@ function update(dt){
    let spd=(hunts?4.6*huntRamp():5.6)*rs;if(o.nemesis)spd*=hunts?1.35:0.75 // 네메시스: 추격은 집요(1.35×)·도망은 느려(0.75×) 따라잡기 쉽게
    o.vx+=((dx/d)*spd*dir-o.vx)*Math.min(1,dt*1.6);o.vz+=((dz/d)*spd*dir-o.vz)*Math.min(1,dt*1.6)}
   const omouth=rad(o.mass)*1.55
-  // 후광 가독성
-  // 블랙홀은 질량과 무관하게 비-블랙홀(암석·별)에겐 언제나 죽음 — 반대로 삼키는 건 물리적으로 불가능
-  const bhThreat=o.type==='rival'&&S.formIdx<2, isBH=S.formIdx===2
-  // 블랙홀은 무엇이든(비-라이벌) 삼킨다 · 행성·별 단계에선 나보다 큰 천체는 삼킬 수 없고 부딪히면 부서진다
-  // 완전체(EXTREMAL) 10초 = 피버 타임. 최대 회전 커 블랙홀은 최내안정궤도가 지평선까지
-  // 내려와 포획 단면적이 최대가 된다 — 그 10초 동안은 나보다 큰 것도 삼킨다(2배까지).
-  // 콤보 ×320을 만든 대가가 '숫자가 조금 오른다'로 끝나선 안 된다.
-  const fever=extremalOn()&&o.mass<S.mass*2
-  const edible=fever||(!bhThreat&&(o.type!=='rival'?(isBH||o.mass<S.mass):o.mass<S.mass))
-  const threat=!fever&&(o.type==='rival')&&(bhThreat||o.mass>=S.mass)
-  const crush=!isBH&&o.type!=='rival'&&o.mass>=S.mass // 충돌 위험 천체
+  const isBH=S.formIdx===2,edible=canConsume(o)
+  const threat=!edible&&o.type==='rival',crush=!edible&&!threat
   // 아래 흡입 로직이 '대기 중인 큰 천체'를 알아야 해서 선언을 여기로 올렸다(예전 배치는 TDZ 오류).
   const relNow=o.mass/Math.max(1e-6,S.mass)
   const bigFood=edible&&o.type!=='rival'&&relNow>=(isBH?0.6:0.5)
@@ -2452,9 +2528,7 @@ function update(dt){
   // 차례를 기다리는 큰 천체는 밀어내지도, 즉시 삼키지도, 더 끌어당기지도 않는다.
   // 밀어내면 개연성이 없고(오너 지적), 즉시 삼키면 '큰 천체는 시간이 걸린다'는 약속이 깨진다.
   const waiting=bigFood&&S.feeds.length>=feedSlots()&&!feedOf(o)   // 슬롯이 다 찼을 때만 대기
-  const h=o.g.userData.halo
-  h.material.map=edible?RT:threat?predatorRing:collisionRing
-  if(edible){h.material.color.setHex(0x7bed4a);h.material.opacity=0.5+Math.sin(S.t*6)*0.18
+  if(edible){
    if(d<mouth*4)S.sawEdible=true   // 힌트 조건 — 눈에 들어올 만큼 가까울 때
    const bnP=boonNow()
    const pull=mouth*F.pull*(bnP?bnP.pull:1)*boonMul('pull')*(extremalOn()?2.6:1) // 흡입권 — 형태 × 콤보 단계 × 진화 선택 × 완전체(피버)
@@ -2485,10 +2559,7 @@ function update(dt){
       // 흐름 입자 — 천체에서 떨어져 나와 블랙홀로 흘러든다
       streamPart(o.g.position.x-(dx/d)*o.r*0.6,o.g.position.z-(dz/d)*o.r*0.6,-(dx/d),-(dz/d),debrisTint(o.type))}}
    } else if(!o.eaten&&o.g.scale.x!==base){o.g.rotation.y=0;o.g.scale.setScalar(base)}} // 영향권 밖 → 원래 형태로
-  else if(threat){h.material.color.setHex(0xff4050);h.material.opacity=0.74+Math.sin(S.t*9)*0.24;if(d<omouth*3)S.sawThreat=true}
-  else if(crush){h.material.color.setHex(0xffa83c);h.material.opacity=0.5+Math.sin(S.t*7)*0.2;if(d<omouth*3)S.sawThreat=true} // 충돌 위험(부서짐)
-  else h.material.opacity=Math.max(0,h.material.opacity-dt*3)
-  h.scale.setScalar(2.4/Math.max(0.2,o.g.scale.x)) // 후광은 화면상 일정 크기 유지
+  else if(d<omouth*3)S.sawThreat=true
   if(o.type==='rival'){ // 크기로는 못 알아본다(반경=질량^⅓ → 1.5배 무거워도 1.14배) → 색으로 확실히
    const rd=o.g.userData.rdisk,rg=o.g.userData.rglow
    // 원반과 잔광만 낮춘다. 위협/포식 판정의 바깥 고리는 그 위의 경고를 유지한다.
@@ -2584,7 +2655,7 @@ function update(dt){
     S.mass-=S.mass*(0.22+0.85*depth)*dt
     S.vx+=(dx/d)*(16+hr*2.5)*dt;S.vz+=(dz/d)*(16+hr*2.5)*dt // 안쪽으로 끌려든다
     S.tidalT=0.3;S.tidalDepth=depth;S.combo=0
-    if(!S.tidalSeen){S.tidalSeen=true;banner('☠ TIDAL ZONE','being stripped — break away before you run out');AU.warn();codexToast('tidal')}
+    if(!S.tidalSeen){S.tidalSeen=true;banner('☠ TIDAL ZONE','being stripped — break away before you run out');codexToast('tidal')}
     if(S.mass<=S.evapFloor){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass)}
    }
    else if(d<omouth*1.7&&o.nmCd<=0){o.nmCd=2.2;const bonus=Math.round(o.mass*6);S.score+=bonus
@@ -2650,14 +2721,11 @@ function update(dt){
  // 네메시스 생애: INTERMEDIATE+면 항상 하나. 처치 후엔 잠깐 뒤 더 큰 게 등장.
  if(nemPending&&S.t>nemPending)nemPending=0
  if((S.formIdx===2||S.modHunted)&&S.tierIdx>=(S.modHunted?0:1)&&!nemesis&&!nemPending)spawnNemesis() // 블랙홀 도달 후 · 데일리 HUNTED는 즉시
- // 증발 경고
- S.warnT-=dt
+ syncRings()
  S.boost=Math.max(0,(S.boost||0)-dt*0.62) // 포식 가속 감쇠
  if(S.tidalT>0){S.tidalT-=dt
   if(S.tidalT<=0){const bn=Math.round(S.mass*2);S.score+=bn;banner('★ TIDAL ESCAPE','+'+bn.toLocaleString()+' · you tore free');AU.nearMiss()}}
- const danger=S.mass<S.evapFloor*2.0||S.tidalT>0
- if(danger&&S.warnT<=0){S.warnT=0.5;AU.warn()}
- $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,'+(danger?(0.18+Math.sin(S.t*10)*0.12):0)+')'
+ updateWarning(dt)
  if(S.mass>S.peak)S.peak=S.mass
  onboardTick();checkAch()
 }
@@ -2756,7 +2824,7 @@ function render(){
 /* ===== HUD ===== */
 function hudText(id,text){const el=$(id);if(el.textContent!==text)el.textContent=text}
 function hud(){
- $('mval').textContent=fmtBig(S.mass)
+ hudText('mval',S.mass<1?S.mass.toFixed(2):fmtBig(S.mass))
  $('tier').textContent=L(S.formIdx<2?FORMS[S.formIdx].n:TIERS[Math.max(0,S.tierIdx)].n)
  const form=S.formIdx,tier=Math.max(0,S.tierIdx)
  const next=form<2?FORMS[form+1]:TIERS[tier+1]
@@ -2765,7 +2833,18 @@ function hud(){
  const goal=form<2?FORMS[form].max:TIERS[tier].max
  hudText('objectiveName',coreGoal?L('Consume the galactic core'):next?L('Next: ')+L(next.n):L(coreEaten?'Galactic core consumed':'Keep growing'))
  hudText('objectiveAt',coreGoal?'':next?fmtBig(goal)+' M☉':'')
- hudText('drain',L(S.mass-S.evapFloor<.5?'Mass is critically low':['Feed to offset outflows','Feed to offset stellar wind','Feed to offset evaporation'][form]))
+ const ko=LANG==='ko',sig=S.signal
+ let line
+ if(sig==='low'){
+  const sec=Math.max(.1,S.secondsLeft).toFixed(1)
+  line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
+ }else if(sig==='tidal')line=ko?'조석력 위험 · 벗어나세요':'Tidal pull · break away'
+ else if(sig==='feeding')line=ko?'흡수 중 · 유출 멈춤':'Feeding · drain paused'
+ else if(sig==='nebula')line=ko?'성운에서 질량 회복 중':'Refuelling in nebula'
+ else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
+ hudText('drain',line)
+ $('drain').classList.toggle('signal',!!sig)
+ $('drain').classList.toggle('recover',sig==='feeding'||sig==='nebula')
  $('mfill').style.width=(coreGoal?0:next?clamp((S.mass-lower)/(goal-lower),0,1)*100:100)+'%'
  $('massbar').classList.toggle('core-goal',coreGoal)
  $('tval').textContent=S.t.toFixed(1)+'s'
@@ -3479,7 +3558,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  choiceSkip=false
  evShock.visible=false;pendingBlast=null;blastWarning.visible=false
  clearDisk()
- Object.assign(S,{dustSettlement:null,bandSeen:-1,evT:null,evN:0,streamCount:0,blastCount:0,extT:0,extCount:0,sawEdible:false,sawThreat:false,disk:[],capCount:0,mass:1.2,vx:0,vz:0,t:0,peak:1.2,alive:true,combo:0,comboMax:0,score:0,shake:0,warnT:0,tierIdx:0,energy:0,surgeT:0,formIdx:0,invT:0,feeds:[],boons:[]})
+ Object.assign(S,{dustSettlement:null,bandSeen:-1,evT:null,evN:0,streamCount:0,blastCount:0,extT:0,extCount:0,sawEdible:false,sawThreat:false,disk:[],capCount:0,mass:1.2,vx:0,vz:0,t:0,peak:1.2,alive:true,combo:0,comboMax:0,score:0,shake:0,warnT:0,signal:'',nextTurn:0,tierIdx:0,energy:0,surgeT:0,formIdx:0,invT:0,feeds:[],boons:[]})
  S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=1+(typeof metaLv==='function'?metaLv('shield'):0);S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
  setZoneInstant(0) // 존 팔레트 초기화
  applySkin(curSkin()) // 선택한(언락된) 블랙홀 스킨 적용
@@ -3812,7 +3891,7 @@ setScore:v=>{S.score=v},setTarget:(x,z)=>{target.set(x,0,z);mouseActive=true},
   x:+o.g.position.x.toFixed(1),z:+o.g.position.z.toFixed(1),
   v:+Math.hypot(o.vx,o.vz).toFixed(2),
   d:+Math.hypot(o.g.position.x-hole.position.x,o.g.position.z-hole.position.z).toFixed(1),
-  edible:(extremalOn()&&o.mass<S.mass*2)||(!(o.type==='rival'&&S.formIdx<2)&&(o.type!=='rival'?(S.formIdx===2||o.mass<S.mass):o.mass<S.mass))})),   // 피버 반영 · 실제 판정과 동일(블랙홀은 비-BH에게 절대 먹이 아님)
+  edible:canConsume(o)})),   // 피버 반영 · 실제 판정과 동일(블랙홀은 비-BH에게 절대 먹이 아님)
  clearObjs:()=>{for(const o of objects.slice())releaseObj(o)},
  codex:()=>({count:CODEX.count(),total:CODEX.total(),seen:[...CODEX.seen]}),
  awards:()=>({count:AWARDS.count(),total:ACH.length,got:[...AWARDS.got]}),

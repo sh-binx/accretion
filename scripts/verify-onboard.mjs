@@ -36,7 +36,10 @@ try {
     A.begin(); A.hideOnboard()
     const {mass} = A.step(.02)
     return [[mass / 2, 'planet'], [mass * 3, 'rival'], [mass * 2, 'planet']].map(([m, type], i) => {
+      // 앞 표본인 라이벌이 다음 행성을 삼키면 화면에서 사라진 고리를 검사하게 된다.
+      A.clearField(); A.setSpawn(false)
       A.spawnTagged(m, 9 + i, 2 + i, type); A.step(.02)
+      if(A.tagEaten() || window.__accTag.g.userData.halo.material.opacity<=0) return 0
       const ctx = window.__accTag.g.userData.halo.material.map.image.getContext('2d')
       const pixels = ctx.getImageData(0, 0, 128, 128).data
       const visible = Array.from({length:360}, (_, deg) => {
