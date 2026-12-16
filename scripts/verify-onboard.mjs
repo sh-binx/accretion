@@ -30,6 +30,26 @@ try {
   ok('PULL fires a banner with the same name', /◉ PULL/.test(pullBanner), pullBanner)
   ok('no stray SPIN / COLLAPSE PULSE naming in the page source', await page.evaluate(() => !/◉ SPIN|COLLAPSE PULSE|frame drag<\/i>/.test(document.documentElement.innerHTML)))
 
+  // 색 없이도 실제 게임의 텍스처가 범례와 일치하는지 원주를 따라 측정한다.
+  const arcs = await page.evaluate(() => {
+    const A = window.__acc
+    A.begin(); A.hideOnboard()
+    const {mass} = A.step(.02)
+    return [[mass / 2, 'planet'], [mass * 3, 'rival'], [mass * 2, 'planet']].map(([m, type], i) => {
+      A.spawnTagged(m, 9 + i, 2 + i, type); A.step(.02)
+      const ctx = window.__accTag.g.userData.halo.material.map.image.getContext('2d')
+      const pixels = ctx.getImageData(0, 0, 128, 128).data
+      const visible = Array.from({length:360}, (_, deg) => {
+        const angle = deg * Math.PI / 180
+        const x = Math.floor(64 + 52 * Math.cos(angle)), y = Math.floor(64 + 52 * Math.sin(angle))
+        return pixels[(128 * y + x) * 4 + 3] > 127
+      })
+      if (visible.every(Boolean)) return 1
+      return visible.filter((on, n) => on && !visible[(n + 359) % 360]).length
+    })
+  })
+  ok('먹이·포식자·충돌 고리의 선분 수', arcs.join() === '1,4,8', arcs.join())
+
   // ── 동사는 풀릴 때 가르친다: 에너지가 처음 차면 한 번 ──
   const hint = await page.evaluate(() => { const A=window.__acc; A.begin(); A.hideOnboard(); A.resetVerbs(); A.setEnergy(1); A.step(0.1); return A.msgList().map(m=>m.main) })
   ok('first full charge teaches the three abilities', hint.some(m=>/CHARGED/.test(m)), hint.join('|'))

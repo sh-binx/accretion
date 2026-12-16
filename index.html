@@ -224,7 +224,9 @@ body.intro #hud,body.intro #massbar,body.intro #right,body.intro #surge{opacity:
 #onb .kp.drag{border-color:rgba(143,208,255,.55);color:#cfe9ff}
 #onb .ob-r i{font-style:normal;font-family:'AccKo','Martian Mono',monospace;font-weight:500;font-size:11px;letter-spacing:.2em;color:#FF6B3D;text-transform:uppercase;min-width:84px;text-align:left}
 #onb .ob-halo{display:flex;justify-content:center;gap:18px;margin-top:14px;white-space:nowrap;font-family:'AccKo','Martian Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
-#onb .ob-halo span::before{content:'●';margin-right:6px;font-size:14px;vertical-align:-1px}
+#onb .ob-halo span::before{content:'';display:inline-block;margin-right:6px;width:14px;height:14px;vertical-align:-3px;background:currentColor;border-radius:50%;mask:radial-gradient(circle,transparent 40%,#000 44%)}
+#onb .ob-halo span:nth-child(2)::before{background:repeating-conic-gradient(transparent 0deg 14deg,currentColor 14deg 76deg,transparent 76deg 90deg)}
+#onb .ob-halo span:nth-child(3)::before{background:repeating-conic-gradient(transparent 0deg 7deg,currentColor 7deg 38deg,transparent 38deg 45deg)}
 #onb .ob-h{font-family:'AccKo','Martian Mono',monospace;font-weight:700;font-size:11px;letter-spacing:.26em;color:#FFCDB6;margin-top:18px;text-transform:uppercase;white-space:nowrap;
  animation:obPulse 1.5s ease-in-out infinite}
 html[lang=ko] #onb .ob-r i,html[lang=ko] #onb .ob-halo,html[lang=ko] #onb .ob-h,html[lang=ko] #onb .ob-t{letter-spacing:.04em;font-family:'AccKo',ui-sans-serif,system-ui,sans-serif}
@@ -784,9 +786,15 @@ function glowTex(){const c=document.createElement('canvas');c.width=c.height=64;
  x.fillStyle=g;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);return t}
 const GT=glowTex()
 function glow(color,size,op){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GT,color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(size,size,1);return s}
-function ringTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d')
- x.strokeStyle='#fff';x.lineWidth=10;x.beginPath();x.arc(64,64,52,0,6.283);x.stroke();return new THREE.CanvasTexture(c)}
-const RT=ringTex()
+function ringTex(parts=1){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d')
+ x.strokeStyle='#fff';x.lineWidth=parts===1?10:13
+ const step=Math.PI*2/parts,gap=parts===1?0:step*.16
+ for(let i=0;i<parts;i++){
+  x.beginPath();x.arc(64,64,52,i*step+gap,(i+1)*step-gap);x.stroke()
+ }
+ return new THREE.CanvasTexture(c)}
+// 색을 빼도 먹이(원), 포식자(네 조각), 충돌 위험(여덟 조각)이 구분된다.
+const RT=ringTex(),predatorRing=ringTex(4),collisionRing=ringTex(8)
 // 라이벌 원반도 매끈한 플라스틱 도넛 대신 얇은 층과 불균일한 밝기를 가진다.
 // 정적 공유 텍스처라 라이벌마다 셰이더 노이즈를 계산하지 않는다.
 const RIVAL_DISK_TEX=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),im=x.createImageData(256,256);
@@ -2118,8 +2126,8 @@ const KO={
  '☠ APEX PREDATOR':'☠ 최상위 포식자','a greater black hole hunts you — outgrow it, then consume it':'더 큰 블랙홀이 당신을 쫓는다 — 넘어선 뒤 삼켜라',
  '★ APEX CONSUMED':'★ 포식자 포식',
  '◆ MOVE':'◆ 이동','WASD · arrow keys':'WASD · 방향키','drag anywhere to steer':'화면 아무 곳이나 드래그해 조종',
- '◆ EAT THE GREEN':'◆ 초록을 먹어라','a green halo means you can swallow it':'초록 링은 삼킬 수 있다는 뜻이다',
- '◆ AVOID RED & AMBER':'◆ 빨강·주황을 피하라','red kills you · amber shatters you':'빨강은 죽인다 · 주황은 부순다',
+ '◆ FOLLOW SOLID RINGS':'◆ 이어진 고리를 따라가라','eat objects with unbroken green rings':'온전한 초록 고리는 삼킬 수 있다',
+ '◆ AVOID BROKEN RINGS':'◆ 끊어진 고리를 피하라','red kills you · amber shatters you':'빨강은 죽인다 · 주황은 부순다',
  '◆ GROW TO EVOLVE':'◆ 자라서 진화하라','feed enough and you ignite into a star':'충분히 먹으면 항성으로 점화한다'}
 const L=v=>{const t=T(v);if(LANG!=='ko')return t;return KO[t]||KO2[t]||(typeof KO3!=='undefined'&&KO3[t])||t}   // 배너 + 정적 + 3차 사전   // 배너 사전 + 정적 사전 둘 다
 // ── 정적 UI 사전 + 일괄 치환 ──
@@ -2445,6 +2453,7 @@ function update(dt){
   // 밀어내면 개연성이 없고(오너 지적), 즉시 삼키면 '큰 천체는 시간이 걸린다'는 약속이 깨진다.
   const waiting=bigFood&&S.feeds.length>=feedSlots()&&!feedOf(o)   // 슬롯이 다 찼을 때만 대기
   const h=o.g.userData.halo
+  h.material.map=edible?RT:threat?predatorRing:collisionRing
   if(edible){h.material.color.setHex(0x7bed4a);h.material.opacity=0.5+Math.sin(S.t*6)*0.18
    if(d<mouth*4)S.sawEdible=true   // 힌트 조건 — 눈에 들어올 만큼 가까울 때
    const bnP=boonNow()
@@ -3374,8 +3383,8 @@ let onboarded=(()=>{try{return localStorage.getItem('acc_onboard')==='1'}catch(e
 // 3.2초에 초록 링이 없으면 가르침이 허공에 뜬다 — 오너가 링 색 뜻을 모른 이유이기도 하다
 // (생애 첫 판에만 떴고, 그마저 타이밍이 안 맞았다). 조건이 있으면 그 조건을 기다린다.
 const HINTS=[{t:0.6,m:'◆ MOVE',s:COARSE?'drag anywhere to steer':'WASD · arrow keys'},
- {t:2.0,need:'edible',m:'◆ EAT THE GREEN',s:'a green halo means you can swallow it'},
- {t:4.0,need:'threat',m:'◆ AVOID RED & AMBER',s:'red kills you · amber shatters you'},
+ {t:2.0,need:'edible',m:'◆ FOLLOW SOLID RINGS',s:'eat objects with unbroken green rings'},
+ {t:4.0,need:'threat',m:'◆ AVOID BROKEN RINGS',s:'red kills you · amber shatters you'},
  {t:9.6,m:'◆ GROW TO EVOLVE',s:'feed enough and you ignite into a star'}]
 // 동사는 '쓸 수 있게 된 순간' 가르친다(시작 카드는 조종·대시만). 에너지가 처음 차면 세 능력을 알려 주고,
 // 셋 다 한 번씩 써 본 플레이어에겐 더 이상 띄우지 않는다.
