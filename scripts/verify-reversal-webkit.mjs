@@ -25,6 +25,15 @@ try{
    return target
   }
   let target=offer()
+  // 색을 빼고도 마름모 네 변이 이어지고 중심과 외곽이 비어 있는지 확인한다.
+  const tex=rendezvous.material.map.image,context=tex.getContext('2d')
+  const alpha=(x,y)=>context.getImageData(96+x,96+y,1,1).data[3]
+  for(const signX of [-1,1])for(const signY of [-1,1]){
+   for(let i=0;i<=82;i++)if(alpha(signX*i,signY*(82-i))<128)throw Error('마름모 끊김')
+  }
+  check(!alpha(0,0)&&!alpha(58,58)&&rendezvous.material.rotation===0,'보상 마름모와 위험 원 형태 구분')
+  A.step(.16);hud()
+  check(rendezvous.material.rotation===0&&$('drain').textContent.includes('◇'),'회전 없는 표식과 계기판 기호 일치')
   target.g.position.set(3,0,0);A.step(.016)
   check(feedOf(target)&&S.turnWins===0,'조석 포획만으로 보상 없음')
   A.step(1)
@@ -47,6 +56,36 @@ try{
   check(!S.turnTarget&&!rendezvous.visible&&S.turnWins===0&&!S.turnWonUntil,'재시작 시 잔여 보상 제거')
   return results
  })
+ // 시작 0.9초에 중앙 위쪽 행성과 이동 안내가 겹쳤던 구도.
+ for(const [width,height] of [[1280,720],[667,375],[320,568],[390,844]]){
+  await page.setViewportSize({width,height})
+  await page.waitForFunction(([w,h])=>view.w===w&&view.h===h,[width,height])
+  const valid=await page.evaluate(()=>{
+   const A=__acc
+   A.begin();A.hideOnboard();A.clearField();A.setSpawn(false);A.setMass(2.52)
+   A.spawnTagged(3.6,0,-14,'planet')
+   A.step(.9)
+   for(let i=0;i<54;i++)updateCamera(1/60)
+   cam.updateMatrixWorld();hud()
+   const rect=id=>$(id).getBoundingClientRect()
+   const b=rect('banner'),v=__accTag.g.position.clone().project(cam)
+   const cx=(1+v.x)*view.w/2,cy=(1-v.y)*view.h/2
+   const halo=__accTag.g.userData.halo
+   const edge=__accTag.g.position.clone()
+   edge.x+=halo.scale.x*__accTag.g.scale.x*.45
+   const radius=(edge.project(cam).x-v.x)*view.w/2
+   const clear=(x,y,r)=>x+r<b.left||x-r>b.right||y+r<b.top||y-r>b.bottom
+   return $('banner').style.opacity==='1'&&$('bmain').textContent===L(HINTS[0].m)
+    &&b.left>=0&&b.right<=view.w&&b.top>=0&&b.bottom<=view.h
+    &&clear(cx,cy,radius+4)&&clear(view.w/2,view.h/2,view.h*.08)
+    &&['massbar','hud','right','pauseBtn'].every(id=>{
+     const r=rect(id)
+     return r.bottom<=b.top||r.top>=b.bottom||r.right<=b.left||r.left>=b.right
+    })
+  })
+  assert.ok(valid,width+'×'+height+' 안내와 위험 천체·플레이어·계기판 분리')
+  checks.push(width+'×'+height+' 안내 위치')
+ }
  assert.deepEqual(errors,[])
  console.log(checks.join('\n'),checks.length+'건 통과')
 }finally{await browser.close()}

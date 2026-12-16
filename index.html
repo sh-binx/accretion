@@ -63,7 +63,7 @@
  .btn{margin-top:22px;pointer-events:auto;cursor:pointer;font-family:'AccKo',ui-monospace,Menlo,monospace;font-weight:800;font-size:15px;letter-spacing:1px;color:#03040a;background:#8fd0ff;border:0;border-radius:10px;padding:12px 26px;box-shadow:0 0 26px rgba(53,180,255,.5)}
  .btn:hover{background:#b6e2ff}
  .stat{font-size:13px;color:#93a0c4;margin-top:14px}.stat b{color:#fff}
- #banner{position:fixed;top:max(24%,166px);left:50%;transform:translateX(-50%);width:min(560px,62vw);z-index:6;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+ #banner{position:fixed;z-index:6;pointer-events:none;opacity:0;transition:opacity .3s}
  #banner .b{display:inline-block;font-size:22px;font-weight:800;letter-spacing:3px;color:#ffcf4a;text-shadow:0 0 24px rgba(255,207,74,.6)}
  #banner .s{font-size:12px;color:#c4cfe8;letter-spacing:1px;margin-top:4px}
  #vig{position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 200px 40px rgba(255,60,80,0);transition:box-shadow .12s}
@@ -72,7 +72,7 @@
  #apex.on{opacity:1}
  #apex.hunt{color:#ff6a7a;background:rgba(255,60,80,.14);border:1px solid rgba(255,80,100,.42);text-shadow:0 0 10px rgba(255,60,80,.6);animation:sp 1.1s ease-in-out infinite}
  #apex.vuln{color:#8fffb0;background:rgba(80,255,140,.12);border:1px solid rgba(100,255,150,.42);text-shadow:0 0 10px rgba(80,255,140,.5)}
- /* 콤보 = 질량바 바로 아래(상단 HUD 열). 중앙은 배너·팝업·블랙홀이 이미 쓰고 있어 겹쳤다 */
+ /* 콤보는 상단 계기판에, 안내는 도감과 같은 가장자리 영역에 표시한다. */
  /* 콤보는 '지금 잘하고 있다'는 즉시 피드백이라 시선이 머무는 곳에 있어야 한다.
     우측 상단은 점수·시간 옆이라 눈에 안 들어왔다(오너 지적) → 화면 중앙 하단, 능력바 바로 위로. */
  #combo{position:fixed;left:50%;top:50px;bottom:auto;transform:translateX(-50%) scale(1);z-index:6;pointer-events:none;
@@ -290,15 +290,14 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #combo{top:calc(80px + var(--safe-top));font-size:24px;color:var(--paper);text-shadow:none;font-weight:600;letter-spacing:-.06em}
 #combo .cl{font-family:var(--sans);font-size:10px;letter-spacing:0;color:var(--paper);font-weight:500}
 #combo.up .cl{animation:none}
-#banner .b{font-size:17px;letter-spacing:0;color:var(--paper);text-shadow:none;font-weight:750}
-#banner .s{font-size:12px;letter-spacing:0;color:var(--muted);line-height:1.5}
+#banner .b{font-size:13px;letter-spacing:0;color:var(--ice);font-weight:750}
+#banner .s{font-size:11px;letter-spacing:0;color:var(--muted);line-height:1.5}
 #banner :is(.b,.s){text-shadow:0 1px 3px #080917,0 0 5px #080917,0 0 9px #080917}
-#banner.charge-note{
+#banner{
  top:auto;bottom:calc(100px + var(--safe-bottom));left:var(--edge-left);width:min(220px,calc(50vw - 104px - var(--edge-left)));
- transform:none;text-align:left
+ padding:6px 10px;border-left:2px solid var(--ice);
+ background:linear-gradient(90deg,#071123ec,#071123b8 86%,transparent)
 }
-#banner.charge-note .b{font-size:13px}
-#banner.charge-note .s{font-size:11px}
 #apex{top:calc(124px + var(--safe-top));left:var(--edge-left);font-size:12px;font-weight:600;letter-spacing:0;border-radius:0 10px 10px 0;padding:7px 10px;max-width:calc(100vw - var(--edge) * 2);white-space:normal}
 #apex.hunt{background:#351f28;border:0;border-left:3px solid #f39aa7;text-shadow:none;animation:none;color:#fbd0d7}
 #apex.vuln{background:#152e29;border:0;border-left:3px solid #90c9ac;text-shadow:none;color:#d3f2dc}
@@ -635,9 +634,8 @@ body.low-view #onb .ob-halo span::before{width:20px;height:20px;margin-bottom:5p
 :where(body.low-view) :is(#hud,#massbar,#right){top:calc(12px + var(--safe-top))}
 body.low-view #apex{top:calc(105px + var(--safe-top))}
 :where(body.low-view) #combo{top:calc(62px + var(--safe-top));font-size:20px}
-body.low-view #banner:not(.charge-note){top:calc(139px + var(--safe-top))}
 body.low-view #codex{max-width:min(240px,calc(50vw - 94px - var(--edge-left)))}
-body.low-view.touch :is(#codex,#banner.charge-note){bottom:calc(71px + var(--safe-bottom))}
+body.low-view.touch :is(#codex,#banner){bottom:calc(71px + var(--safe-bottom))}
 body.low-view #feedwrap{bottom:calc(69px + var(--safe-bottom));width:180px}
 body.low-view #choice .cc{padding:10px 11px}
 body.low-view #choice .cwhy{font-size:10.5px}
@@ -647,7 +645,6 @@ body.low-view.touch #right .hud-line .lab{margin-top:0!important}
 body.low-view.touch #right .hud-line .v{margin-top:0}
 body.low-view.touch #surge .acts{grid-template-columns:repeat(3,minmax(74px,auto))}
 body.low-view.touch #apex{max-width:calc(39% - var(--edge-left) - 12px)}
-body.low-view.touch #banner:not(.charge-note){top:calc(139px + var(--safe-top));left:39%;width:min(200px,32%);transform:none}
 @media(max-width:730px){
  #surge .act kbd{display:none}
  #choice .cfr{grid-template-columns:minmax(58px,auto) 1fr 35px;font-size:10px}
@@ -661,12 +658,14 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  body:not(.touch) #surge .gauge{width:calc(100% - 112px)}
 }
 @media(max-aspect-ratio:9/10){
- body #massbar{top:calc(190px + var(--safe-top));bottom:auto;width:calc(100% - var(--edge-left) - var(--edge-right))}
- body #combo{top:calc(277px + var(--safe-top))}
+ body #massbar{top:calc(90px + var(--safe-top));bottom:auto;width:calc(100% - var(--edge-left) - var(--edge-right))}
+ body #combo{top:calc(35px + var(--safe-top));font-size:18px}
  body #feedwrap{left:var(--edge-left);transform:none;width:min(180px,calc(100% - 185px - var(--edge-left) - var(--edge-right)))}
- body #apex{top:calc(237px + var(--safe-top))}
- body.touch #codex,body #banner.charge-note{top:calc(345px + var(--safe-top));bottom:auto;max-width:60%;width:auto}
- body #banner:not(.charge-note){top:calc(345px + var(--safe-top))}
+ body #apex{top:calc(216px + var(--safe-top))}
+ body #banner{display:flex;align-items:baseline;gap:8px;padding:4px 8px}
+ body #banner .b{font-size:12px;line-height:1.4;flex-shrink:0;max-width:42%}
+ body #banner .s{margin:0;line-height:1.4}
+ body #codex,body.touch #codex,body #banner{top:calc(141px + var(--safe-top));bottom:auto;max-width:calc(100% - var(--edge-left) - var(--edge-right));width:max-content}
  #choice .cw{display:flex;flex-direction:column}
  #choice .cc:first-child{border-radius:15px 15px 0 0}
  #choice .cc:last-child{border-radius:0 0 15px 15px}
@@ -674,26 +673,15 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 }
 #massbar #drain.signal{font-size:12px;font-weight:650;color:#ffb497;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #080917}
 #massbar #drain.recover{color:#acf4d3}
-#massbar #drain.turned{color:#ffde8c;font-weight:650;font-variant-numeric:tabular-nums}
+#massbar #drain.turned{color:#91f7ff;font-weight:650;font-variant-numeric:tabular-nums}
 #feedwrap{background:#02091cba;padding:6px 9px;border-radius:3px}
 #feedwrap #feedbar{background:#657a9b80}
 #feedwrap #feedfill{background:linear-gradient(90deg,#749cda,#cbf6ff)}
 .pop{font:650 14px var(--sans);text-shadow:0 1px 3px #03050c,0 0 6px #000}
-body.playing #banner:not(.charge-note){top:calc(137px + var(--safe-top));width:max-content;max-width:46%;padding:6px 14px;background:linear-gradient(90deg,transparent,#020917da 14% 86%,transparent)}
-body.playing #banner:not(.charge-note) .b{font-size:14px;color:#ffe5b8}
-body.playing #banner:not(.charge-note) .s{font-size:11px}
 @media(max-height:500px){
  body.playing #combo{display:flex;align-items:center;gap:8px;top:calc(71px + var(--safe-top));font-size:16px}
  body.playing #combo .cl{margin:0;font-size:9px}
- body.playing #banner:not(.charge-note){top:calc(102px + var(--safe-top));left:50%;transform:translateX(-50%);max-width:37%;padding:3px 9px}
- body.playing #banner:not(.charge-note) .b{font-size:12px}
- body.playing #banner:not(.charge-note) .s{font-size:10px}
- body.short-view.playing #banner:not(.charge-note){top:calc(87px + var(--safe-top));max-width:36%}
  body.short-view.playing #combo{top:calc(62px + var(--safe-top));font-size:13px}
- body.short-view.playing #banner:not(.charge-note) .s{font-size:10px;line-height:1.15}
-}
-@media(max-aspect-ratio:9/10){
- body.playing #banner:not(.charge-note){top:calc(341px + var(--safe-top));max-width:80%}
 }
 @media(prefers-reduced-motion:reduce){
  #vig,#choice .cc,#surge .fill,#massbar .fill{transition:none}
@@ -2344,11 +2332,12 @@ function popup(worldPos,txt,color){if(onbT)return // 인트로 중엔 팝업도 
   clearInterval(popSlot[oldest].iv);popSlot[oldest].el.remove();idx=oldest}
  const off=POP_SLOTS[idx]
  const el=document.createElement('div');el.className='pop';el.textContent=txt;el.style.color=color||'#7bed4a'
- el.style.left=((v.x*.5+.5)*view.w+off[0])+'px'
+ const px=(v.x*.5+.5)*view.w+off[0]
+ el.style.left=px+'px'
  let py=(-v.y*.5+.5)*view.h+off[1]
- const bn=$('banner') // 배너가 떠 있으면 그 아래로 밀어낸다(문구끼리 겹치던 원인)
+ const bn=$('banner') // 가장자리 안내와 실제로 겹치는 경우에만 위로 밀어낸다.
  if(bn&&parseFloat(getComputedStyle(bn).opacity)>0.05){const br=bn.getBoundingClientRect()
-  if(py>br.top-view.y-26&&py<br.bottom-view.y+12)py=br.bottom-view.y+16}
+  if(px>br.left-view.x-32&&px<br.right-view.x+32&&py>br.top-view.y-26&&py<br.bottom-view.y+12)py=br.top-view.y-18}
  py=Math.max(96,Math.min(py,view.h-152)) // 상단 HUD·하단 토스트 침범 방지
  el.style.top=py+'px'
  document.body.appendChild(el)
@@ -2485,7 +2474,6 @@ function pumpMsg(now){
  if((m.kind==='c'&&$('banner').style.opacity==='1')||(m.kind==='b'&&$('codex').classList.contains('on'))){hideMsgs();MSGQ.unshift(m);msgUntil=now+320;return}
  hideMsgs();msgPri=m.pri
  if(m.kind==='b'){
-  $('banner').classList.toggle('charge-note',m.main===L('⚡ CHARGED'))
   $('bmain').textContent=m.main;$('bsub').textContent=m.sub||'';$('banner').style.opacity=1
   msgUntil=now+1700; banT=msgUntil
  }else{
@@ -2779,11 +2767,16 @@ const TURN_WINDOW=3.5
 const rendezvous=new THREE.Sprite(new THREE.SpriteMaterial({
  map:(()=>{
   const c=document.createElement('canvas');c.width=c.height=192
-  const x=c.getContext('2d');x.translate(96,96);x.rotate(Math.PI/4)
-  x.fillStyle='#fff4bc';x.strokeStyle='#fff1a4';x.lineWidth=2
-  for(let k=0;k<4;k++){
-   x.beginPath();x.arc(0,0,78,-.24,.24);x.stroke()
-   x.beginPath();x.moveTo(73,0);x.lineTo(88,-6);x.lineTo(88,6);x.fill()
+  // 보상은 고리 바깥의 고정 마름모. 밝은 성운 위에서도 끊기지 않도록 짙은 테두리를 둔다.
+  const x=c.getContext('2d');x.translate(96,96)
+  x.lineJoin='round'
+  x.beginPath();x.moveTo(0,-82);x.lineTo(82,0);x.lineTo(0,82);x.lineTo(-82,0);x.closePath()
+  x.strokeStyle='#03172b';x.lineWidth=9;x.stroke()
+  x.strokeStyle='#61efff';x.lineWidth=4;x.stroke()
+  for(let i=0;i<4;i++){
+   x.beginPath();x.moveTo(70,0);x.lineTo(82,-9);x.lineTo(94,0);x.lineTo(82,9);x.closePath()
+   x.lineWidth=3;x.strokeStyle='#03172b';x.stroke()
+   x.fillStyle='#daffff';x.fill()
    x.rotate(Math.PI/2)
   }
   return new THREE.CanvasTexture(c)
@@ -2798,8 +2791,7 @@ function showTurn(){
  if(!o||o.eaten||o.g.userData.bodyDisposed||!canConsume(o)||S.t>=S.turnEnd){clearTurn();return}
  const h=o.g.userData.halo,remaining=(S.turnEnd-S.t)/TURN_WINDOW
  rendezvous.position.copy(o.g.position)
- rendezvous.scale.setScalar(h.scale.x*Math.max(o.g.scale.x,o.g.scale.z)*(quietMotion.matches?1.28:1.22+.15*remaining))
- rendezvous.material.rotation=quietMotion.matches?0:remaining*Math.PI*.5
+ rendezvous.scale.setScalar(h.scale.x*Math.max(o.g.scale.x,o.g.scale.z)*(quietMotion.matches?1.53:1.49+.08*remaining))
  rendezvous.visible=true
 }
 function absorption(o,rel){
@@ -3282,7 +3274,7 @@ function hud(){
   const pos=ringPoint.copy(S.turnTarget.g.position).project(cam)
   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(-pos.y,pos.x)/(.25*Math.PI))+8)%8]
   const time=(Math.ceil((S.turnEnd-S.t)*10)/10).toFixed(1)
-  line=arrow+(ko?' 질량 역전 · 금빛 표식 흡수 '+time+'초':' Chase the gold mark · '+time+'s')
+  line=arrow+(ko?' 질량 역전 · ◇ 흡수 '+time+'초':' Absorb ◇ · '+time+'s')
   if(S.energy<1&&view.w>=660)line+=ko?' · 추가 충전':' · Extra charge'
  }
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
@@ -3931,7 +3923,7 @@ function onboardTick(){ // 첫 런에만 단계별 힌트
  const h=HINTS[S.hintIdx]
  // 이미 이룬 목표를 뒤늦게 지시하지 않는다.
  const done=S.hintIdx===0&&Math.hypot(S.vx,S.vz)>2||S.hintIdx===1&&S.comboMax>=2||S.hintIdx===3&&S.formIdx>=1
-  if(h.need&&!(h.need==='edible'?S.sawEdible:S.sawThreat))return   // 그 링을 실제로 볼 때까지 기다린다
+ if(h.need&&!(h.need==='edible'?S.sawEdible:S.sawThreat))return   // 그 링을 실제로 볼 때까지 기다린다
  if(S.t>=h.t){if(!done)banner(h.m,h.s);S.hintIdx++
   if(S.hintIdx>=HINTS.length){onboarded=true;try{localStorage.setItem('acc_onboard','1')}catch(e){}}}
 }
@@ -4457,7 +4449,6 @@ setScore:v=>{S.score=v},setTarget:(x,z)=>{target.set(x,0,z);mouseActive=true},
   FORCE_UI=true
   msgUntil=performance.now()+20000;msgPri=9;banT=msgUntil;codexT=msgUntil
   const showC=mode==='c'
-  $('banner').classList.remove('charge-note')
   $('bmain').textContent='★ FEEDING FRENZY';$('bsub').textContent='Reach a ×30 combo'
   $('banner').style.opacity=showC?0:1
   $('codex').classList.toggle('on',showC);$('feedwrap').classList.add('on')
