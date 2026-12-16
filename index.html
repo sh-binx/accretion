@@ -285,7 +285,9 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
  #phase{display:none}
 }
 
-#massbar.core-goal :is(.track,.t){display:none}
+#massbar.core-goal .track{display:none}
+#massbar #drain.intercept{color:#ffb8a4;font-weight:750;text-shadow:0 1px 5px #000}
+#surge #actWave.counter[aria-disabled="false"]{background:#ffd4af;color:#24111a;border-color:#fff2e6}
 #massbar .t{font-size:11px;letter-spacing:0;color:var(--muted);margin:5px 0 0;text-align:left}
 #combo{top:calc(80px + var(--safe-top));font-size:24px;color:var(--paper);text-shadow:none;font-weight:600;letter-spacing:-.06em}
 #combo .cl{font-family:var(--sans);font-size:10px;letter-spacing:0;color:var(--paper);font-weight:500}
@@ -552,7 +554,38 @@ body.touch :is(.linkbtn,#subs .lnk,#ribbon,#startDailyBoard){min-width:46px;min-
 #overStat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 19px;margin-top:18px;padding:12px 0;border-block:1px solid #45404a}
 #overStat dt{font-size:11px;color:var(--muted)}
 #overStat dd{color:var(--paper);font-size:clamp(12px,1.6vw,19px);font-weight:750;margin-top:4px}
-#resultTier{font-size:12px;color:var(--copper);margin-top:8px}
+#over .sheet{width:min(100%,610px)}
+#flightHead,#massTrace>div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ice);font-variant-numeric:tabular-nums}
+#flightHead{border-top:1px solid #7589a277;padding:10px 0 14px}
+#lastCharge{color:var(--copper)}
+#overTitle{font-size:clamp(33px,5vw,58px)}
+#over #overMsg{max-width:none;color:var(--paper);line-height:1.45;text-wrap:pretty}
+#over .result-note{color:#ffcf91}
+#massTrace{margin-top:16px}
+#massTrace svg{display:block;width:100%;height:54px;margin-top:5px}
+#traceEnd{color:#ffba99}
+#overStat{margin-top:4px;gap:8px}
+#retryGoal{font-size:14px;color:#c1f2ec;font-weight:650;margin-top:12px}
+#over #overDust{font:12px/1.48 var(--sans);letter-spacing:0;text-wrap:pretty}
+#over #retryBtn{margin-top:14px}
+@media(max-width:480px){
+ #overStat{grid-template-columns:repeat(2,1fr)}
+ #over #overMsg,#over .result-note,#retryGoal{font-size:12px}
+ #massTrace>div,#flightHead{font-size:11px}
+ #over .linkbtn{margin-left:4px;padding:0 5px}
+ #over #retryBtn{padding:0 14px}
+}
+@media(max-height:500px) and (min-width:560px){
+ #over .sheet{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;padding:0}
+ #flightHead{grid-column:1/-1;padding:4px 0 8px}
+ #overTitle,#overMsg,#retryGoal,#overDust{grid-column:1}
+ #massTrace{grid-column:2;grid-row:2/4;align-self:center;margin:0}
+ #overStat{grid-column:2;grid-row:4/6;grid-template-columns:1fr 1fr;padding:7px 0}
+ #over #overMsg,#over .result-note,#retryGoal{font-size:12px;margin-top:6px}
+ #over #overDust{font-size:11px;margin-top:6px}
+ #overActions{grid-column:1/-1}
+ #over #retryBtn{margin-top:8px}
+}
 #over .linkbtn{margin:0 0 0 9px}
 #rankline:empty{display:none}
 #choice{
@@ -777,16 +810,25 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 </div>
 
 <section class="center off" id="over" aria-labelledby="overTitle"><div class="sheet">
+ <div id="flightHead"><span id="resultTier"></span><span id="lastCharge"></span></div>
  <h2 class="big" id="overTitle" tabindex="-1">Collapsed</h2>
  <div class="msg" id="overMsg"></div>
+ <div id="massTrace"><div><span id="traceLabel"></span><span id="traceEnd"></span></div>
+ <svg viewBox="0 0 560 54" preserveAspectRatio="none" aria-hidden="true">
+  <defs><linearGradient id="trailInk" x2="0" y2="1"><stop stop-color="#99e4ff" stop-opacity=".3"/><stop offset="1" stop-color="#99e4ff" stop-opacity="0"/></linearGradient></defs>
+  <path d="M0 27H560 M0 53H560" stroke="#6784a0" stroke-opacity=".35" stroke-dasharray="2 5"/>
+  <path id="traceArea" fill="url(#trailInk)"/><path id="tracePath" fill="none" stroke="#ace6ff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  <path id="traceEvent" stroke="#ffad89" stroke-width="2" stroke-dasharray="3 3"/>
+  <circle id="traceDot" r="4" fill="#ffd8a1" cx="555"/>
+ </svg></div>
  <dl class="stat" id="overStat"></dl>
- <p id="resultTier"></p>
+ <p id="retryGoal"></p>
  <div id="overDust"></div>
  <div class="rankline" id="rankline"></div>
- <button class="btn" id="retryBtn">Play again</button>
+ <div id="overActions"><button class="btn" id="retryBtn">Play again</button>
  <button class="linkbtn" id="overBoard">🏆 LEADERBOARD</button>
  <button class="linkbtn" id="overCodex">Codex</button>
- <button class="linkbtn" id="overUp">UPGRADES</button>
+ <button class="linkbtn" id="overUp">UPGRADES</button></div>
 </div></section>
 
 <section class="center off" id="coreResult" role="dialog" aria-modal="true" aria-labelledby="coreResultTitle"><div class="sheet">
@@ -1451,7 +1493,14 @@ const accEffOf=m=>1/(1+Math.max(0,m-85)/500) // 에딩턴 한계는 '블랙홀�
 // 감쇠를 아예 없애 봤더니(mergeEff=1) 완전 플레이 220초에 질량 7.4e17로 폭주했다 — 이 제동은 필요하다.
 // 후반 성장 정체의 해법은 여기가 아니라 '종착점에 닿는 조건'이었다(아래 updateCore 참조).
 const mergeEffOf=m=>1/(1+Math.max(0,m-85)/2000)
-const accEff=()=>accEffOf(S.mass)
+// 초대질량 이후에는 가스 유입을 천천히 제한한다. 합병·은하 중심 보상은 별개다.
+const LATE_MASS=1200
+function flowFactor(){
+ if(S.mass<LATE_MASS)return 1
+ if(S.t<S.focusUntil)return 1.12
+ return 1-.28*clamp((S.mass-LATE_MASS)/3600,0,1)
+}
+const accEff=()=>accEffOf(S.mass)*flowFactor()
 applyFormInit()
 function formOf(m){for(let i=0;i<FORMS.length;i++)if(m<FORMS[i].max)return i;return FORMS.length-1}
 function applyFormInit(){applyForm(2)} // 메뉴 히어로는 블랙홀 — 게임 아이덴티티(렌징)를 전면에
@@ -1528,7 +1577,7 @@ function updateCore(dt){
    S.peak=Math.max(S.peak,S.mass);hole.scale.setScalar(rad(S.mass))
    coreFinishTime=performance.now();coreFinishDelay=0.85
    clearSteering()
-  } else if(S.invT<=0){ codexToast('devoured');gameOver('eaten',CORE_MASS) }
+  } else if(S.invT<=0){ codexToast('devoured');gameOver('eaten',CORE_MASS,'core') }
  }
 }
 
@@ -2810,14 +2859,33 @@ function absorption(o,rel){
  AU.eat(S.combo,rel,caught)
 }
 
+// 두 천체가 지금 속도를 유지할 때 조석 경계에 처음 닿는 시간.
+// 실제로 빗나갈 궤도, 멀어지는 천체, 중력파 사거리 밖의 천체는 제외한다.
+function approachTime(o){
+ const x=o.g.position.x-hole.position.x,z=o.g.position.z-hole.position.z
+ const d2=x*x+z*z
+ if(d2>(9.5*rad(S.mass))**2)return Infinity
+ const vx=o.vx-S.vx,vz=o.vz-S.vz,closing=-(x*vx+z*vz)
+ const gap=d2-(1.55*rad(o.mass))**2
+ if(gap<=0)return 0
+ if(closing<=0)return Infinity
+ const disc=closing*closing-gap*(vx*vx+vz*vz)
+ return disc<0?Infinity:gap/(closing+Math.sqrt(disc))
+}
+function waveCost(){return S.intercept ? .5 : 1}
 function syncRings(){
  // 흡수·충돌·라이벌 성장으로 순회 도중 질량이 바뀐다. 모두 계산한 뒤 한 번만 그린다.
  const wideAt=(22+rad(S.mass)*7)*.075
  let playTurn=false,candidate=null,nearest=Infinity
+ let incoming=null,eta=.9
  for(const o of objects){
   const h=o.g.userData.halo,mat=h.material
   if(o.eaten){mat.opacity=0;continue}
   const food=canConsume(o),rival=o.type==='rival'
+  if(rival&&!food&&S.formIdx===2&&S.peak>=LATE_MASS&&S.invT<=0){
+   const t=approachTime(o)
+   if(t<eta){incoming=o;eta=t}
+  }
   if(food&&o.wasFood===false){
    o.turnAt=S.t
    if(S.t>=S.nextTurn){
@@ -2843,6 +2911,12 @@ function syncRings(){
   const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?3.9:3.35)
   h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
  }
+ if(incoming&&!S.intercept&&S.t>=S.nextAlert){
+  AU.tone(392,.16,'triangle',.06,294);AU.tone(294,.19,'triangle',.055,196,.12)
+  S.nextAlert=S.t+1.4
+ }
+ if(S.intercept!==incoming)S.alertAt=S.t
+ S.intercept=incoming
  showTurn()
  if(candidate&&!S.turnTarget&&S.t>=S.turnWonUntil){
   S.turnTarget=candidate;candidate.turnOffered=true;S.turnEnd=S.t+TURN_WINDOW
@@ -3070,18 +3144,18 @@ function update(dt){
    S.shake=Math.min(S.shake+0.7,1.2);AU.boom();S.combo=0
    eatBurst(o.g.position.x,o.g.position.z,0xffa83c,12)
    popup(hole.position,'−'+fmtBig(loss),'#ffa83c');codexToast('collision')
-   if(S.mass<=S.evapFloor*1.05){codexToast('evaporate');return gameOver('evaporated')}
+   if(S.mass<=S.evapFloor*1.05){codexToast('evaporate');return gameOver('evaporated',0,'collision')}
    continue}
   if(threat){ // 더 큰 블랙홀: 먹히면 사망, 아슬하게 스치면 근접 회피 보너스
    const coreR=rad(o.mass)*0.72 // 사건지평선 — 넘으면 되돌릴 수 없다
-   if(d<coreR&&S.invT<=0){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass)}
+   if(d<coreR&&S.invT<=0){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass,o.nemesis?'apex':'rival',o)}
    if(d<omouth&&S.invT<=0){ // 조석 영역 — 스파게티화는 '과정'이다. 뜯기지만 탈출할 수 있다.
     const depth=Math.min(1,Math.max(0,1-(d-coreR)/Math.max(0.001,omouth-coreR)))
     S.mass-=S.mass*(0.22+0.85*depth)*dt
     S.vx+=(dx/d)*(16+hr*2.5)*dt;S.vz+=(dz/d)*(16+hr*2.5)*dt // 안쪽으로 끌려든다
     S.tidalT=0.3;S.tidalDepth=depth;S.combo=0
     if(!S.tidalSeen){S.tidalSeen=true;banner('☠ TIDAL ZONE','being stripped — break away before you run out');codexToast('tidal')}
-    if(S.mass<=S.evapFloor){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass)}
+    if(S.mass<=S.evapFloor){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass,o.nemesis?'apex':'rival',o)}
    }
    else if(d<omouth*1.7&&o.nmCd<=0){o.nmCd=2.2;const bonus=Math.round(o.mass*6);S.score+=bonus
     S.grazeChain=(performance.now()-(S.grazeAt||0)<3200)?(S.grazeChain||0)+1:1;S.grazeAt=performance.now()
@@ -3152,12 +3226,22 @@ function update(dt){
   if(S.tidalT<=0){const bn=Math.round(S.mass*2);S.score+=bn;banner('★ TIDAL ESCAPE','+'+bn.toLocaleString()+' · you tore free');AU.nearMiss()}}
  updateWarning(dt)
  if(S.mass>S.peak)S.peak=S.mass
+ if(S.t-S.trace[S.trace.length-1][0]>=.2){
+  S.trace.push([S.t,S.mass]);if(S.trace.length>61)S.trace.shift()
+ }
+ if(S.retryMass&&S.mass>S.retryMass&&!S.beatLast){
+  S.beatLast=true
+  banner({ko:'직전 최고 질량 돌파',en:'Last peak beaten'},fmtBig(S.retryMass)+' M☉',4)
+ }
  onboardTick();checkAch()
 }
 
 function updateTier(){
  const ti=tierOf(S.mass)
- if(ti!==S.tierIdx&&ti>S.tierIdx&&S.tierIdx>=0){banner('▲ '+TIERS[ti].n,TIERS[ti].d||'');AU.tierUp();S.shake=Math.min(S.shake+0.6,1.1);S.score+=Math.round(S.mass*0.6);$('zone').style.boxShadow=ZONES[zoneIdx()].fx
+ // 조석 손실 뒤 같은 문턱을 오가며 진화와 승급 점수를 중복 지급받지 않는다.
+ if(ti>S.highTier){
+  S.highTier=ti
+  banner('▲ '+TIERS[ti].n,TIERS[ti].d||'');AU.tierUp();S.shake=Math.min(S.shake+0.6,1.1);S.score+=Math.round(S.mass*0.6);$('zone').style.boxShadow=ZONES[zoneIdx()].fx
   codexToast(ti===1?'intermediate':(ti===2?'supermassive':(ti===3?'quasar':'ultramassive')))
   if(ti>=3)applyJets()
   repaintDisk(ti)               // 승격은 세상뿐 아니라 '나'도 바꿔야 한다 — 원반이 한 단계 식는다
@@ -3263,7 +3347,13 @@ function hud(){
  hudText('objectiveAt',coreGoal?'':next?fmtBig(goal)+' M☉':'')
  const ko=LANG==='ko',sig=S.signal
  let line
- if(sig==='low'){
+ const danger=S.intercept
+ if(danger){
+  const dx=hole.position.x-danger.g.position.x,dz=hole.position.z-danger.g.position.z
+  const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dz,dx)/(.25*Math.PI))+8)%8]
+  const wave=S.energy>=waveCost()&&S.surgeT<=0
+  line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
+ }else if(sig==='low'){
   const sec=Math.max(.1,S.secondsLeft).toFixed(1)
   line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
  }else if(sig==='tidal')line=ko?'조석력 위험 · 벗어나세요':'Tidal pull · break away'
@@ -3277,10 +3367,14 @@ function hud(){
   line=arrow+(ko?' 질량 역전 · ◇ 흡수 '+time+'초':' Absorb ◇ · '+time+'s')
   if(S.energy<1&&view.w>=660)line+=ko?' · 추가 충전':' · Extra charge'
  }
+ else if(S.focusUntil>S.t)line=(ko?'집중 강착 · ':'Focused flow · ')+(S.focusUntil-S.t).toFixed(1)+(ko?'초':'s')
+ else if(S.mass>=LATE_MASS)line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
  hudText('drain',line)
  $('drain').classList.toggle('turned',!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
  $('drain').classList.toggle('signal',!!sig)
+ $('drain').classList.toggle('intercept',!!danger)
+ $('actWave').classList.toggle('counter',!!danger)
  $('drain').classList.toggle('recover',sig==='feeding'||sig==='nebula')
  const progress=coreGoal?0:next?clamp((S.mass-lower)/(goal-lower),0,1):1
  $('mfill').style.width=(progress*100)+'%'
@@ -3330,9 +3424,9 @@ function hud(){
  $('surgeFill').style.width=(S.energy*100)+'%'
  const ready=S.energy>=1;su.classList.toggle('ready',ready)
  const activeDash=S.surgeT>0
- hudText('surgeLab',L(activeDash?'Surging':ready?'Ready':S.energy>0?'Charging':'Recharging'))
+ hudText('surgeLab',danger&&S.energy>=waveCost()&&!activeDash?(ko?'중력파 가능':'Wave ready'):L(activeDash?'Surging':ready?'Ready':S.energy>0?'Charging':'Recharging'))
  hudText('surgePct',Math.floor(clamp(S.energy,0,1)*100)+'%')
- CHARGE_CONTROLS.forEach((el,i)=>{const off=String(!S.alive||!ready||(i===3?!jetsReady:activeDash));if(el.getAttribute('aria-disabled')!==off)el.setAttribute('aria-disabled',off)})
+ CHARGE_CONTROLS.forEach((el,i)=>{const off=String(!S.alive||(i===2?S.energy<waveCost():!ready)||(i===3?!jetsReady:activeDash));if(el.getAttribute('aria-disabled')!==off)el.setAttribute('aria-disabled',off)})
  $('actHold').classList.toggle('on',holdCap)
  if($('actHold').getAttribute('aria-pressed')!==String(holdCap))$('actHold').setAttribute('aria-pressed',String(holdCap))
  const ap=$('apex') // 네메시스 경보 — 추격(붉음)/취약(초록)+거리
@@ -3486,8 +3580,9 @@ function doFlare(){
 function doWave(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지 // 세 번째 능력 — 중력파. 실제로 병합은 시공간 파동으로 막대한 에너지를 방출하고,
  // 그 파동은 주변 물질의 궤도를 흐트러뜨린다. 위협을 밀어내고 라이벌의 강착을 끊는 용도.
- if(!S.alive||S.surgeT>0||S.energy<1)return
- S.energy=0;S.waveCount=(S.waveCount||0)+1;learnVerb('wave');S.invT=Math.max(S.invT,0.5)
+ if(!S.alive||S.surgeT>0||S.energy<waveCost())return
+ const cost=waveCost()
+ S.energy=cost<1?Math.max(0,S.energy-cost):0;S.waveCount=(S.waveCount||0)+1;learnVerb('wave');S.invT=Math.max(S.invT,0.5)
  const hr=rad(S.mass),R=hr*9.5
  for(const o of objects){if(o.eaten)continue
   const dx=o.g.position.x-hole.position.x,dz=o.g.position.z-hole.position.z,d=Math.hypot(dx,dz)||1
@@ -3502,7 +3597,10 @@ function doWave(){
  shock.position.copy(hole.position);shock.visible=true;shockT=0   // 팽창하는 파면
  S.shake=Math.min(S.shake+0.9,1.5);AU.boom();AU.surge()
  eatBurst(hole.position.x,hole.position.z,0xb0a0ff,22)
- banner('◎ GRAVITATIONAL WAVE','spacetime rings — orbits scatter');codexToast('gwave')
+ if(cost<1){
+  S.intercept=null;S.repels++
+  banner({ko:'중력파 · 추격 차단',en:'Wave · pursuit broken'},{ko:'1.6초 동안 추격 중단',en:'Pursuit stalled for 1.6s'},4)
+ }else banner('◎ GRAVITATIONAL WAVE','spacetime rings — orbits scatter');codexToast('gwave')
 }
 function doPulse(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지 // 두 번째 능력 — 대시(사냥)와 다른 선택지: 수확·탈출
@@ -3523,7 +3621,10 @@ function doPulse(){
  }
  S.shake=Math.min(S.shake+0.75,1.3);AU.surge();AU.boom()
  eatBurst(hole.position.x,hole.position.z,0x9fd0ff,24)
- banner('◉ PULL','frame dragging — spinning spacetime drags nearby matter in')
+ if(S.mass>=LATE_MASS){
+  S.focusUntil=S.t+2
+  banner({ko:'집중 강착',en:'Focused accretion'},{ko:'2초간 흡수 효율 상승',en:'Higher gas yield for 2s'},3)
+ }else banner('◉ PULL','frame dragging — spinning spacetime drags nearby matter in')
 }
 
 /* ===== leaderboard (Supabase · 삽입은 Edge Function 경유·읽기는 RLS 공개) ===== */
@@ -4007,6 +4108,8 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  skyOffset.set(0,0)
  clearTurn();S.turnWins=0;S.turnWonUntil=0
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
+ S.highTier=0;S.intercept=null;S.nextAlert=S.alertAt=S.focusUntil=S.repels=0
+ S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
  S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=1+(typeof metaLv==='function'?metaLv('shield'):0);S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
  setZoneInstant(0) // 존 팔레트 초기화
@@ -4021,7 +4124,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  S.hintIdx=0;S.verbHinted=false;S.grazeChain=0;S.grazeMax=0;S.boonAt=0;S.boons=[];closeChoice();S.feeds=[];hideAllFeedVis();S.tidalT=0;S.tidalSeen=false;S.jetFire=0;S.flareCount=0;S.flareSeen=false
  S.modDensity=1;S.modRivals=1;S.modEvap=1;S.modHunted=false;S.modFrenzy=false;S.mergedOnce=false // 모디파이어 리셋
  if(S.daily){S.daily.fx(S);banner(trk('◆ DAILY').replace('◆ ','')+' · '+trk(S.daily.name),trk(S.daily.desc))} // 데일리 모디파이어 적용 + 안내
- applyMetaRun();S.codexAtStart=CODEX.count();$('upScreen').classList.add('off') // 영구 업그레이드(시작 질량·증발·충전) · 이번 판 발견 수 기준점
+ applyMetaRun();S.trace=[[0,S.mass]];S.codexAtStart=CODEX.count();$('upScreen').classList.add('off') // 영구 업그레이드(시작 질량·증발·충전) · 이번 판 발견 수 기준점
  hole.position.set(0,0,0);cam.position.set(0,44,34);target.set(0,0,0);mouseActive=false;joyEnd()
  // 첫 두 갈래. 작은 암석을 먹고 직전에 피하던 행성을 추격하거나, 혜성 무리를 따라간다.
  // 초기 흡입권 밖에 두어 가만히 있어도 자동으로 성장하지 않는다.
@@ -4052,7 +4155,46 @@ function trySave(o){if(!(S.shield>0))return false
  banner(bh?'⟲ MERGER RECOIL':'✦ PARTIAL DISRUPTION',(bh?'a gravitational-wave kick flung you clear':'your outer layers tore away — your core survived')+left,3)
  refreshShield();return true}
 function refreshShield(){const el=$('shieldPip');if(el)el.textContent=S.alive&&S.shield>0?'✦'.repeat(Math.min(3,S.shield)):''}
-function gameOver(cause,byMass){if(!S.alive)return;clearTurn();S.alive=false;resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
+// 0.2초 간격으로 보관한 직전 약 12초만 그린다. 마지막 점은 실제 사망 프레임이다.
+function reportLoss(cause,byMass,source,attacker){
+ const ko=LANG==='ko',late=S.peak>=LATE_MASS,evap=cause==='evaporated'
+ const caught=attacker&&attacker===S.intercept,charged=caught&&S.energy>=.5&&S.surgeT<=0
+ const time=t=>t.toFixed(1)+(ko?'초':'s')
+ const m=v=>fmtBig(v)+' M☉'
+ let reason,tip
+ if(source==='core'){
+  reason=ko?'퀘이사가 되기 전에 은하 중심에 진입했습니다.':'You reached the core before becoming a quasar.'
+  tip=ko?'질량 12,000을 넘긴 뒤 중심으로 선회하세요.':'Reach 12,000 solar masses before turning inward.'
+ }else if(source==='collision'){
+  reason=ko?'더 큰 천체와 부딪혀 남은 질량을 잃었습니다.':'A collision with a heavier body broke you apart.'
+  tip=ko?'주황색 고리를 피해 끊김 없는 고리부터 흡수하세요.':'Avoid broken amber rings. Aim for solid rings first.'
+ }else if(evap){
+  reason=ko?'흡수보다 질량 손실이 빨라 소멸했습니다.':'Mass loss outpaced your intake.'
+  tip=ko?'소멸 경보가 뜨면 작은 천체를 흡수하거나 성운에 들어가세요.':'When the timer appears, feed on small bodies or enter a nebula.'
+ }else{
+  const who=source==='apex'?(ko?'최상위 포식자':'Apex hunter'):(ko?'블랙홀':'Black hole')
+  reason=ko?who+' '+m(byMass)+'에 잡혔습니다. 마지막 질량 '+m(S.mass):who+' · '+m(byMass)+' overtook you at '+m(S.mass)+'.'
+  if(charged)tip=ko?'중력파를 쓸 수 있었습니다. 포식 경보 때 충전 50%로 추격을 끊으세요.':'Wave was ready. Spend 50% charge at the predator alert to break pursuit.'
+  else if(late)tip=ko?'포식 경보에 대비해 충전 50%를 남기고 회피 화살표를 따라가세요.':'Keep 50% for Wave and follow the escape arrow at the alert.'
+  else tip=ko?'네 조각 붉은 고리를 피해 옆으로 빠지세요.':'Turn aside before you reach the four red arcs.'
+ }
+ $('overMsg').textContent=reason
+ const note=document.createElement('span');note.className='result-note';note.textContent=tip;$('overMsg').append(note)
+ $('lastCharge').textContent=(ko?'남은 충전 ':'Charge ')+Math.floor(S.energy*100)+'%  ·  '+(ko?'역전 ':'Reversals ')+S.turnWins+(S.repels?(ko?'  ·  반격 ':'  ·  Counters ')+S.repels:'')
+ const pts=[...S.trace,[S.t,Math.max(0,S.mass)]],start=pts[0][0]
+ const high=Math.max(.01,...pts.map(p=>p[1]))
+ const x=t=>5+550*(t-start)/Math.max(.001,S.t-start),y=v=>48-42*v/high
+ const d=pts.map(([t,v],i)=>(i?'L':'M')+x(t).toFixed(1)+' '+y(v).toFixed(1)).join('')
+ $('tracePath').setAttribute('d',d)
+ $('traceArea').setAttribute('d',d+'L555 54H5Z')
+ $('traceDot').setAttribute('cy',y(Math.max(0,S.mass)))
+ $('traceEvent').setAttribute('d',caught?'M'+x(Math.max(start,S.alertAt))+' 0V54':'')
+ $('traceLabel').textContent=(ko?'질량 변화 · ':'Mass · ')+time(S.t-start)
+ $('traceEnd').textContent=caught?(ko?'경보 후 ':'Alert + ')+time(S.t-S.alertAt):(ko?'마지막 질량 ':'Final ')+m(Math.max(0,S.mass))
+ $('retryGoal').textContent=(S.beatLast?(ko?'직전 기록 돌파  ·  ':'Peak beaten  ·  '):'')+(ko?'다음 목표  '+m(S.peak)+' 돌파':'Next flight · beat '+m(S.peak))
+ $('over').scrollTop=0
+}
+function gameOver(cause,byMass,source,attacker){if(!S.alive)return;clearTurn();S.alive=false;resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
  settleRun();refreshShield()
  MSGQ.length=0;msgUntil=0;msgPri=0;hideMsgs() // 런이 끝났다 — 남은 배너·코덱스가 결과 패널과 겹친다(실측: 마일스톤이 EVAPORATED 제목 위로)
  document.body.classList.remove('playing') // HUD 숨김
@@ -4062,9 +4204,8 @@ function gameOver(cause,byMass){if(!S.alive)return;clearTurn();S.alive=false;res
  const evap=cause==='evaporated';if(evap)AU.evap();else AU.boom()
  $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,0)'
  $('overTitle').textContent=trk(evap?'EVAPORATED':'DEVOURED')
- $('overMsg').innerHTML=evap
-  ?L('You radiated away faster than you could feed.')+'<span class="result-note">'+L('Hawking radiation: smaller black holes evaporate faster — a real prediction.')+'</span>'
-  :L('A larger black hole tidally disrupted you.')+'<span class="result-note">'+L('Spaghettification: tidal forces near a bigger mass stretch you apart.')+'</span>'
+ reportLoss(cause,byMass,source,attacker)
+ S.intercept=null
  $('overStat').innerHTML=[
   ['Score',S.score.toLocaleString()],['Peak mass',fmtBig(S.peak)+' M☉'],['Best combo','×'+S.comboMax],['Time',S.t.toFixed(1)+'s']
  ].map(([k,v])=>'<div><dt>'+L(k)+'</dt><dd>'+v+'</dd></div>').join('')
@@ -4082,7 +4223,10 @@ function gameOver(cause,byMass){if(!S.alive)return;clearTurn();S.alive=false;res
    else{lastRun=null;$('rankline').innerHTML='<span style="color:#7c88ad">'+(res&&!res.ok?'score not ranked':'board offline — saved this session')+'</span>'}
   })
  }}
-$('startBtn').onclick=()=>{S.daily=null;begin()};$('retryBtn').onclick=()=>PORTAL.midgameAd(begin) // AGAIN — 자연스러운 휴지점에서만 광고(쿨다운 120s·워치독 15s)
+$('startBtn').onclick=()=>{S.daily=null;begin()};$('retryBtn').onclick=()=>{
+ const peak=S.peak
+ PORTAL.midgameAd(()=>{begin();S.retryMass=peak})
+} // AGAIN — 자연스러운 휴지점에서만 광고(쿨다운 120s·워치독 15s)
 $('startBoard').onclick=()=>openBoard(false);$('overBoard').onclick=()=>openBoard(!!S.daily) // 게임오버 보드는 방금 모드 기준
 $('boardPlay').onclick=()=>{S.daily=null;begin()};$('boardClose').onclick=closeBoard
 /* ===== 메타 진행 — 별먼지 · 영구 업그레이드 · 데일리 연속 (2026-10-09) =====
@@ -4270,7 +4414,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement))doSurge()
  // Shift+Tab은 먼저 Shift를 누른 뒤 Tab을 누른다. 해제를 기다려야 둘을 구별할 수 있다.
  if(isShift(e.code)&&!e.repeat&&S.alive)pendingPullShift=e.code
- if(e.code==='KeyE')doWave()
+ if(e.code==='KeyE'&&!e.repeat)doWave()
  if(e.code==='KeyF')doFlare()
 })
 addEventListener('keyup',e=>{
