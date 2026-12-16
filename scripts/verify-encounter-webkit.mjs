@@ -16,11 +16,11 @@ try{
   const A=__acc
   AU.muted=true
   // 지형·구제권·다른 추격자는 고정하고 정면에서 접근하는 한 개만 남긴다.
-  window.encounter=(distance,energy)=>{
-   A.begin();A.hideOnboard();A.clearField();A.setSpawn(false);A.setMass(18000)
+  window.encounter=(distance,energy,mass=18000)=>{
+   A.begin();A.hideOnboard();A.clearField();A.setSpawn(false);A.setMass(mass)
    A.step(2,25);A.clearField();nemesis=null;nemPending=999
    S.invT=0;S.shield=0;S.energy=energy
-   A.spawnTagged(26000,distance*rad(S.mass),0,'rival')
+   A.spawnTagged(mass*13/9,distance*rad(S.mass),0,'rival')
    __accTag.vx=-3*rad(S.mass);keys.ArrowRight=1
   }
   return [4,6,9].map(distance=>{
@@ -79,6 +79,37 @@ try{
   return [fresh,S.beatLast]
  })
  assert.deepEqual(retry,[true,true])
+ // 입력 시간과 게임 시간을 구분한다. 구제권이 없는 첫 접근에만 감속하고 반격 즉시 원속도로 돌아와야 한다.
+ const training=await page.evaluate(()=>{
+  writeRecord('acc_runs',0)
+  window.encounter(6,.6,600)
+  S.shield=1;__acc.step(.2,25)
+  if(!S.intercept||S.guideUntil||flightDelta(.025)!==.025)return '구제권 보유 중 감속'
+  window.encounter(6,.6,600)
+  for(let i=0;i<33;i++){
+   const dt=flightDelta(.025)
+   update(dt);updateCore(dt)
+  }
+  hud()
+  return [S.alive,flightDelta(.025)<.025,$('drain').textContent]
+ })
+ assert.deepEqual(training,[true,true,'포식 위험 · ← 드래그 / 중력파 탭 50%'])
+ await page.locator('#actWave').tap()
+ const limits=await page.evaluate(()=>{
+  const blocked=S.repels===1&&flightDelta(.025)===.025
+  const factors=[2200,12000,18000,24000].map(m=>{
+   __acc.setMass(m)
+   return +flowFactor().toFixed(2)
+  })
+  window.encounter(6,.49,600);__acc.step(.2,25);hud()
+  const low=$('drain').textContent
+  writeRecord('acc_runs',3)
+  window.encounter(6,.6,2200);__acc.step(.2,25)
+  const veteran=!S.training&&!!S.intercept&&flightDelta(.025)===.025&&flowFactor()<1
+  writeRecord('acc_runs',0);__acc.startDaily()
+  return {blocked,factors,low,veteran,daily:!S.training}
+ })
+ assert.deepEqual(limits,{blocked:true,factors:[1,1,.86,.72],low:'포식 위험 · ← 드래그',veteran:true,daily:true})
  assert.deepEqual(errors,[])
  console.log('회피·충전 경계·강착·중복 승급 방지·터치 재도전 통과')
 }finally{await browser.close()}

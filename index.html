@@ -691,6 +691,9 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  body:not(.touch) #surge .gauge{width:calc(100% - 112px)}
 }
 @media(max-aspect-ratio:9/10){
+ body #right .hud-line .lab{margin-top:0!important}
+ body #right .hud-line .v{margin-top:0}
+ body #right #sval{font-size:17px}
  body #massbar{top:calc(90px + var(--safe-top));bottom:auto;width:calc(100% - var(--edge-left) - var(--edge-right))}
  body #combo{top:calc(35px + var(--safe-top));font-size:18px}
  body #feedwrap{left:var(--edge-left);transform:none;width:min(180px,calc(100% - 185px - var(--edge-left) - var(--edge-right)))}
@@ -1495,10 +1498,15 @@ const accEffOf=m=>1/(1+Math.max(0,m-85)/500) // 에딩턴 한계는 '블랙홀�
 const mergeEffOf=m=>1/(1+Math.max(0,m-85)/2000)
 // 초대질량 이후에는 가스 유입을 천천히 제한한다. 합병·은하 중심 보상은 별개다.
 const LATE_MASS=1200
+// 첫 세 판은 퀘이사 진입까지 기본 수율. 진입 뒤 질량을 잃어도 보조는 돌아오지 않는다.
+function learningOrbit(){return S.training&&S.highTier<3&&S.mass<TIERS[2].max}
+function focusAvailable(){return S.mass>=LATE_MASS&&!learningOrbit()}
 function flowFactor(){
- if(S.mass<LATE_MASS)return 1
+ if(!focusAvailable())return 1
  if(S.t<S.focusUntil)return 1.12
- return 1-.28*clamp((S.mass-LATE_MASS)/3600,0,1)
+ // 퀘이사 문턱에서 수율이 한 프레임에 28% 떨어지지 않게 질량이 두 배가 될 때까지 감쇠한다.
+ const drag=S.training?(S.mass-TIERS[2].max)/TIERS[2].max:(S.mass-LATE_MASS)/3600
+ return 1-.28*clamp(drag,0,1)
 }
 const accEff=()=>accEffOf(S.mass)*flowFactor()
 applyFormInit()
@@ -2877,12 +2885,13 @@ function syncRings(){
  // 흡수·충돌·라이벌 성장으로 순회 도중 질량이 바뀐다. 모두 계산한 뒤 한 번만 그린다.
  const wideAt=(22+rad(S.mass)*7)*.075
  let playTurn=false,candidate=null,nearest=Infinity
- let incoming=null,eta=.9
+ const guided=learningOrbit()
+ let incoming=null,eta=guided?1.35:.9
  for(const o of objects){
   const h=o.g.userData.halo,mat=h.material
   if(o.eaten){mat.opacity=0;continue}
   const food=canConsume(o),rival=o.type==='rival'
-  if(rival&&!food&&S.formIdx===2&&S.peak>=LATE_MASS&&S.invT<=0){
+  if(rival&&!food&&S.formIdx===2&&(guided||S.peak>=LATE_MASS)&&S.invT<=0){
    const t=approachTime(o)
    if(t<eta){incoming=o;eta=t}
   }
@@ -2915,6 +2924,7 @@ function syncRings(){
   AU.tone(392,.16,'triangle',.06,294);AU.tone(294,.19,'triangle',.055,196,.12)
   S.nextAlert=S.t+1.4
  }
+ if(incoming&&guided&&!S.shield&&!S.guideUntil)S.guideUntil=S.t+.45
  if(S.intercept!==incoming)S.alertAt=S.t
  S.intercept=incoming
  showTurn()
@@ -3352,7 +3362,11 @@ function hud(){
   const dx=hole.position.x-danger.g.position.x,dz=hole.position.z-danger.g.position.z
   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dz,dx)/(.25*Math.PI))+8)%8]
   const wave=S.energy>=waveCost()&&S.surgeT<=0
-  line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
+  if(learningOrbit()){
+   const move=COARSE?(ko?'드래그':'Drag'):(ko?'이동':'Move')
+   const repel=COARSE?(ko?'중력파 탭':'Tap Wave'):(ko?'E 중력파':'E Wave')
+   line=(ko?'포식 위험 · ':'Danger · ')+arrow+' '+move+(wave?' / '+repel+' 50%':'')
+  }else line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
  }else if(sig==='low'){
   const sec=Math.max(.1,S.secondsLeft).toFixed(1)
   line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
@@ -3368,7 +3382,7 @@ function hud(){
   if(S.energy<1&&view.w>=660)line+=ko?' · 추가 충전':' · Extra charge'
  }
  else if(S.focusUntil>S.t)line=(ko?'집중 강착 · ':'Focused flow · ')+(S.focusUntil-S.t).toFixed(1)+(ko?'초':'s')
- else if(S.mass>=LATE_MASS)line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
+ else if(focusAvailable())line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
  hudText('drain',line)
  $('drain').classList.toggle('turned',!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
@@ -3480,13 +3494,17 @@ function showPause(on){
 }
 document.addEventListener('visibilitychange',()=>{PAUSE.hidden=document.hidden;syncPause()})
 addEventListener('touchend',()=>{if(!PAUSE.on)audioHold(false)}) // iOS: 전화·알림으로 끊긴 오디오는 다음 터치에서 되살린다(CG 요건)
+// 구제권이 없는 첫 접근에서만 입력할 여유를 준다. 회피하거나 반격하면 즉시 정상 속도로 복귀.
+function flightDelta(dt){
+ return S.intercept&&S.t<S.guideUntil&&learningOrbit()?dt*.4:dt
+}
 function frame(now){requestAnimationFrame(frame)
  let dt=(now-last)/1000;last=now;dt=clamp(dt,0.001,0.05)
  // 첫 프레임에 셰이더를 준비한 뒤 불투명한 타이틀 뒤의 3D 렌더링은 쉰다.
  if(!S.alive&&PORTAL.loadingDone&&!$('start').classList.contains('off'))return
  if(!S.alive){const u=dt*0.62;hole.userData.disk.material.uniforms.uT.value+=u;hole.userData.diskArc.material.uniforms.uT.value+=u;hole.scale.setScalar(2.3)} // 메뉴: 원반 회전 + 히어로 크기(update가 안 도는 상태라 직접 지정)
  updateFX(dt);const hold=onbT||choiceOpen||(S.alive&&PAUSE.on)||coreFinishing()
- if(!hold){update(dt);updateCore(dt)}
+ if(!hold){dt=flightDelta(dt);update(dt);updateCore(dt)}
  if(!coreFinishing()||!PAUSE.on){updateParticles(dt);updateShock(dt);updateEvShock(dt);updateCamera(dt)}
  updateCoreCompletion(dt);hud();render()
  if(!PORTAL.loadingDone)PORTAL.loadingStop()} // 첫 렌더 후 한 번만. 늦게 도착한 SDK에는 init에서 전달한다.
@@ -3621,7 +3639,7 @@ function doPulse(){
  }
  S.shake=Math.min(S.shake+0.75,1.3);AU.surge();AU.boom()
  eatBurst(hole.position.x,hole.position.z,0x9fd0ff,24)
- if(S.mass>=LATE_MASS){
+ if(focusAvailable()){
   S.focusUntil=S.t+2
   banner({ko:'집중 강착',en:'Focused accretion'},{ko:'2초간 흡수 효율 상승',en:'Higher gas yield for 2s'},3)
  }else banner('◉ PULL','frame dragging — spinning spacetime drags nearby matter in')
@@ -4108,6 +4126,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  skyOffset.set(0,0)
  clearTurn();S.turnWins=0;S.turnWonUntil=0
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
+ S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.highTier=0;S.intercept=null;S.nextAlert=S.alertAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
