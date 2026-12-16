@@ -110,6 +110,58 @@ try{
   return {blocked,factors,low,veteran,daily:!S.training}
  })
  assert.deepEqual(limits,{blocked:true,factors:[1,1,.86,.72],low:'포식 위험 · ← 드래그',veteran:true,daily:true})
+ // 네 번째 판의 작은 블랙홀에서도 경보가 있어야 한다. 다른 추격자가 퇴로를 막으면 옆으로 튼다.
+ const route=await page.evaluate(()=>{
+  const a=__acc
+  a.setDaily(false);writeRecord('acc_runs',3)
+  window.encounter(6,1,600);a.step(.1,25);hud()
+  const indicated=$('bearing').classList.contains('on')&&$('drain').textContent.includes('←')
+  a.spawnTagged(860,-5*rad(S.mass),0,'rival')
+  __accTag.vx=__accTag.vz=0;hud()
+  const detour=$('escapeTip').getAttribute('transform')!=='rotate(180)'
+  // 중력파를 50%로 누른 뒤 경보가 사라진 경우와 회수 시간이 끝난 경우를 재현한다.
+  window.expirePress=(id,expire)=>{
+   const button=$(id),r=button.getBoundingClientRect()
+   const touch=document.createTouch(window,button,3,r.x+r.width/2,r.y+r.height/2)
+   const list=document.createTouchList(touch),empty=document.createTouchList()
+   const send=(type,touches)=>button.dispatchEvent(new TouchEvent(type,{
+    bubbles:true,cancelable:true,touches,targetTouches:touches,changedTouches:list
+   }))
+   send('touchstart',list);expire();send('touchend',empty)
+  }
+  window.expirePress('actWave',()=>{a.clearField();syncRings()})
+  const protectedCost=S.energy===1&&S.waveCount===0
+  window.encounter(4,.6,600);S.invT=.3;a.step(.05,25);hud()
+  return {indicated,detour,protectedCost,early:S.invT>0&&!!S.intercept}
+ })
+ for(const [key,pass] of Object.entries(route))assert(pass,key)
+ await page.locator('#actWave').tap()
+ assert.deepEqual(await page.evaluate(()=>[S.repels,Math.round(S.energy*100)]),[1,10])
+ const recoil=await page.evaluate(()=>{
+  window.recoil=(m=8000)=>{
+   window.encounter(.5,1,m);S.shield=1;__acc.step(.025,25);hud()
+  }
+  window.recoil()
+  const available=salvageOpen()&&S.shield===0&&Math.abs(S.salvage-1200)<1
+  window.expirePress('actPulse',()=>{S.t=S.salvageUntil})
+  const expired=S.energy===1&&S.pulseCount===0&&!salvageOpen()
+  window.recoil(18000)
+  const late=!salvageOpen()
+  window.recoil()
+  return {available,expired,late,mass:S.mass,amount:S.salvage}
+ })
+ assert(recoil.available&&recoil.expired&&recoil.late)
+ await page.locator('#actPulse').tap()
+ const outcome=await page.evaluate(()=>{
+  const m=S.mass
+  const spent=S.energy===0&&!salvageOpen()
+  S.energy=1;doPulse()
+  const once=S.mass===m
+  __acc.begin()
+  return {m,spent,once,reset:!S.salvage&&!S.waveUntil}
+ })
+ assert.deepEqual(outcome,{m:recoil.mass+recoil.amount,spent:true,once:true,reset:true})
+ console.log('4판째 접근·양쪽 포위·무적 종료 예고·터치 만료·반동 회수와 재시작 통과')
  assert.deepEqual(errors,[])
  console.log('회피·충전 경계·강착·중복 승급 방지·터치 재도전 통과')
 }finally{await browser.close()}

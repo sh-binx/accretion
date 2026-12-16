@@ -709,6 +709,13 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 }
 #massbar #drain.signal{font-size:12px;font-weight:650;color:#ffb497;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #080917}
 #massbar #drain.recover{color:#acf4d3}
+#bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
+body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block}
+#surge #actPulse.reclaim[aria-disabled="false"]{background:#a5ffe0;border-color:#e5ffef;color:#062c27}
+#surge .gauge{position:relative}
+#surge.threat .gauge:after{content:"";position:absolute;left:50%;top:-3px;width:2px;height:10px;background:#ffcd99;box-shadow:0 0 3px #11050b}
+#surge.threat .lab,#massbar #drain.intercept{color:#ffbd9e}
+#surge.threat .fill{background:#ffbd9e}
 #massbar #drain.turned{color:#91f7ff;font-weight:650;font-variant-numeric:tabular-nums}
 #feedwrap{background:#02091cba;padding:6px 9px;border-radius:3px}
 #feedwrap #feedbar{background:#657a9b80}
@@ -755,6 +762,17 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 <button id="pauseBtn" type="button" aria-label="Pause" aria-keyshortcuts="Escape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12m8-12v12"/></svg></button>
 <div id="banner"><div class="b" id="bmain"></div><div class="s" id="bsub"></div></div>
 <div id="vig"></div>
+<svg id="bearing" aria-hidden="true" viewBox="-100 -100 200 200" fill="none">
+ <g id="escapeArc">
+  <path d="M-54 -44A70 70 0 0 0-54 44" stroke="#210e1e" stroke-width="8"/>
+  <path d="M-54 -44A70 70 0 0 0-54 44" stroke="#ff775b" stroke-width="4" stroke-dasharray="16 3"/>
+  <path d="M-83 -8L-71 0L-83 8Z" fill="#ffc3a1" stroke="#561626" stroke-width="2"/>
+ </g>
+ <g id="escapeTip" stroke-linejoin="round">
+  <path d="M57 -14L73 0 57 14 57 6 63 0 57 -6Z M73 -14L90 0 73 14 73 6 80 0 73 -6Z" fill="#baffef" stroke="#062337" stroke-width="2.5"/>
+  <path d="M60 -26L67 -23M60 26L67 23" stroke="#afffe9" stroke-width="2"/>
+ </g>
+</svg>
 <div id="flash"></div>
 <div id="zone"></div>
 <div id="surge">
@@ -2519,12 +2537,17 @@ function pushMsg(m){
  MSGQ.push(m)
  MSGQ.sort((a,b)=>b.pri-a.pri)                    // 높은 우선순위가 앞으로
  if(MSGQ.length>4)MSGQ.length=4                   // 백로그가 길어지면 오래된 저순위부터 버린다
- if(m.pri>msgPri)msgUntil=0                       // 더 중요한 게 왔으면 즉시 교체
+ if(m.pri>msgPri||m.key==='salvage')msgUntil=0                       // 더 중요한 게 왔으면 즉시 교체
 }
 function hideMsgs(){$('banner').style.opacity=0;$('codex').classList.remove('on')}
 function pumpMsg(now){
  if(onbT){hideMsgs();return}
+ if(S.intercept&&msgPri<3&&(!MSGQ.length||MSGQ[0].pri<3)){
+  if(msgUntil){hideMsgs();msgUntil=0}
+  return
+ }
  if(now<msgUntil)return
+ if(!salvageOpen()&&MSGQ[0]?.key==='salvage')MSGQ.shift()
  const m=MSGQ.shift()
  if(!m){if(msgUntil){hideMsgs();msgUntil=0;msgPri=0}return}
  // 종류가 바뀌면(배너↔코덱스) 앞의 것이 다 사라진 뒤에 띄운다 — 0.3초 페이드가 겹쳐 둘이 동시에 보였다(세로 플레이 실측, 2026-10-09)
@@ -2869,12 +2892,12 @@ function absorption(o,rel){
 
 // 두 천체가 지금 속도를 유지할 때 조석 경계에 처음 닿는 시간.
 // 실제로 빗나갈 궤도, 멀어지는 천체, 중력파 사거리 밖의 천체는 제외한다.
-function approachTime(o){
+function approachTime(o,reach=1.55){
  const x=o.g.position.x-hole.position.x,z=o.g.position.z-hole.position.z
  const d2=x*x+z*z
  if(d2>(9.5*rad(S.mass))**2)return Infinity
  const vx=o.vx-S.vx,vz=o.vz-S.vz,closing=-(x*vx+z*vz)
- const gap=d2-(1.55*rad(o.mass))**2
+ const gap=d2-(reach*rad(o.mass))**2
  if(gap<=0)return 0
  if(closing<=0)return Infinity
  const disc=closing*closing-gap*(vx*vx+vz*vz)
@@ -2885,16 +2908,26 @@ function syncRings(){
  // 흡수·충돌·라이벌 성장으로 순회 도중 질량이 바뀐다. 모두 계산한 뒤 한 번만 그린다.
  const wideAt=(22+rad(S.mass)*7)*.075
  let playTurn=false,candidate=null,nearest=Infinity
- const guided=learningOrbit()
- let incoming=null,eta=guided?1.35:.9
+ const guided=learningOrbit(),hr=rad(S.mass)
+ let incoming=null,eta=Infinity
  for(const o of objects){
   const h=o.g.userData.halo,mat=h.material
   if(o.eaten){mat.opacity=0;continue}
   const food=canConsume(o),rival=o.type==='rival'
-  if(rival&&!food&&S.formIdx===2&&(guided||S.peak>=LATE_MASS)&&S.invT<=0){
-   const t=approachTime(o)
-   if(t<eta){incoming=o;eta=t}
-  }
+  // 모든 블랙홀에 경보를 제공한다. 보호가 끝나는 순간에 겹칠 추격자도 미리 보여 준다.
+  if(rival&&!food&&S.formIdx===2&&S.invT<=.4&&S.surgeT<=0&&S.t>=S.waveUntil){
+   const t=approachTime(o),current=S.intercept===o
+   // 먼 궤도는 0.14초 연속으로 조석권에 들어올 때만 알린다. 근접·급접근과 초행자의 정면 위험은 즉시 알린다.
+   if(t<(guided?1.35:1.15)+(current ? .12 : 0)){
+    if(o.approachAt==null)o.approachAt=S.t
+    const d=o.g.position.distanceTo(hole.position)
+    if(current||t<=.48||d<=6.1*hr||S.t-o.approachAt>=.14||(guided&&approachTime(o,.72)<Infinity)){
+     // 두 궤도가 비슷하면 기존 표식을 유지한다. 조석권 안에서는 포식 경계에 가까운 순.
+     const rank=t===0?d/rad(o.mass)-1.55:current?Math.max(.01,t-.12):t
+     if(rank<eta){incoming=o;eta=rank}
+    }
+   }else o.approachAt=null
+  }else if(rival)o.approachAt=null
   if(food&&o.wasFood===false){
    o.turnAt=S.t
    if(S.t>=S.nextTurn){
@@ -2924,7 +2957,7 @@ function syncRings(){
   AU.tone(392,.16,'triangle',.06,294);AU.tone(294,.19,'triangle',.055,196,.12)
   S.nextAlert=S.t+1.4
  }
- if(incoming&&guided&&!S.shield&&!S.guideUntil)S.guideUntil=S.t+.45
+ if(incoming&&guided&&!S.shield&&S.invT<=0&&!S.guideUntil)S.guideUntil=S.t+.45
  if(S.intercept!==incoming)S.alertAt=S.t
  S.intercept=incoming
  showTurn()
@@ -3345,6 +3378,30 @@ function render(){
 
 /* ===== HUD ===== */
 function hudText(id,text){const el=$(id);if(el.textContent!==text)el.textContent=text}
+// 이동 입력과 같은 평면의 여덟 방향. 반대쪽에도 포식자가 있으면 옆으로 빠질 여지를 찾는다.
+function escapeHeading(danger){
+ const p=hole.position,hr=rad(S.mass)
+ const away=Math.atan2(p.z-danger.g.position.z,p.x-danger.g.position.x)
+ const first=(Math.round(away/(Math.PI/4))+8)%8
+ let best=first,bestRisk=Infinity
+ for(const offset of [0,-1,1,-2,2]){
+  const i=(first+offset+8)%8,angle=i*Math.PI/4
+  const ux=Math.cos(angle),uz=Math.sin(angle)
+  let risk=Math.abs(offset)*.4
+  for(const o of objects){
+   if(o===danger||o.eaten||o.type!=='rival'||canConsume(o))continue
+   const x=o.g.position.x-p.x,z=o.g.position.z-p.z,d=x*ux+z*uz
+   if(d<=0||d>7*hr)continue
+   const margin=1.55*rad(o.mass)+hr
+   risk+=Math.max(0,1-Math.abs(x*uz-z*ux)/margin)
+  }
+  if(risk<bestRisk){best=i;bestRisk=risk}
+  if(!risk)break
+ }
+ $('escapeArc').setAttribute('transform','rotate('+Math.round(away*180/Math.PI)+')')
+ $('escapeTip').setAttribute('transform','rotate('+best*45+')')
+ return ['→','↘','↓','↙','←','↖','↑','↗'][best]
+}
 function hud(){
  hudText('mval',S.mass<1?S.mass.toFixed(2):fmtBig(S.mass))
  $('tier').textContent=L(S.formIdx<2?FORMS[S.formIdx].n:TIERS[Math.max(0,S.tierIdx)].n)
@@ -3358,15 +3415,19 @@ function hud(){
  const ko=LANG==='ko',sig=S.signal
  let line
  const danger=S.intercept
+ $('bearing').classList.toggle('on',!!danger)
+ $('surge').classList.toggle('threat',!!danger)
  if(danger){
-  const dx=hole.position.x-danger.g.position.x,dz=hole.position.z-danger.g.position.z
-  const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dz,dx)/(.25*Math.PI))+8)%8]
+  const arrow=escapeHeading(danger)
   const wave=S.energy>=waveCost()&&S.surgeT<=0
-  if(learningOrbit()){
+  if(learningOrbit()||S.peak<LATE_MASS){
    const move=COARSE?(ko?'드래그':'Drag'):(ko?'이동':'Move')
    const repel=COARSE?(ko?'중력파 탭':'Tap Wave'):(ko?'E 중력파':'E Wave')
    line=(ko?'포식 위험 · ':'Danger · ')+arrow+' '+move+(wave?' / '+repel+' 50%':'')
   }else line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
+ }else if(salvageOpen()){
+  const left=(Math.ceil((S.salvageUntil-S.t)*10)/10).toFixed(1)
+  line=(ko?'당기기 · 회수 +':'Pull · reclaim +')+fmtBig(S.salvage)+'  '+left+(ko?'초':'s')
  }else if(sig==='low'){
   const sec=Math.max(.1,S.secondsLeft).toFixed(1)
   line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
@@ -3385,11 +3446,12 @@ function hud(){
  else if(focusAvailable())line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
  hudText('drain',line)
- $('drain').classList.toggle('turned',!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
+ $('drain').classList.toggle('turned',!danger&&!salvageOpen()&&!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
  $('drain').classList.toggle('signal',!!sig)
  $('drain').classList.toggle('intercept',!!danger)
  $('actWave').classList.toggle('counter',!!danger)
- $('drain').classList.toggle('recover',sig==='feeding'||sig==='nebula')
+ $('actPulse').classList.toggle('reclaim',salvageOpen()&&!danger)
+ $('drain').classList.toggle('recover',!danger&&(salvageOpen()||sig==='feeding'||sig==='nebula'))
  const progress=coreGoal?0:next?clamp((S.mass-lower)/(goal-lower),0,1):1
  $('mfill').style.width=(progress*100)+'%'
  $('phaseArc').style.strokeDashoffset=188.496*(1-progress)
@@ -3438,7 +3500,10 @@ function hud(){
  $('surgeFill').style.width=(S.energy*100)+'%'
  const ready=S.energy>=1;su.classList.toggle('ready',ready)
  const activeDash=S.surgeT>0
- hudText('surgeLab',danger&&S.energy>=waveCost()&&!activeDash?(ko?'중력파 가능':'Wave ready'):L(activeDash?'Surging':ready?'Ready':S.energy>0?'Charging':'Recharging'))
+ let chargeLabel=L(activeDash?'Surging':ready?'Ready':S.energy>0?'Charging':'Recharging')
+ if(danger&&!activeDash)chargeLabel=ko?'중력파 · 50%':'Wave · 50%'
+ else if(salvageOpen())chargeLabel=ko?'회수 · 100%':'Reclaim · 100%'
+ hudText('surgeLab',chargeLabel)
  hudText('surgePct',Math.floor(clamp(S.energy,0,1)*100)+'%')
  CHARGE_CONTROLS.forEach((el,i)=>{const off=String(!S.alive||(i===2?S.energy<waveCost():!ready)||(i===3?!jetsReady:activeDash));if(el.getAttribute('aria-disabled')!==off)el.setAttribute('aria-disabled',off)})
  $('actHold').classList.toggle('on',holdCap)
@@ -3600,7 +3665,7 @@ function doWave(){
  // 그 파동은 주변 물질의 궤도를 흐트러뜨린다. 위협을 밀어내고 라이벌의 강착을 끊는 용도.
  if(!S.alive||S.surgeT>0||S.energy<waveCost())return
  const cost=waveCost()
- S.energy=cost<1?Math.max(0,S.energy-cost):0;S.waveCount=(S.waveCount||0)+1;learnVerb('wave');S.invT=Math.max(S.invT,0.5)
+ S.energy=cost<1?Math.max(0,S.energy-cost):0;S.waveCount=(S.waveCount||0)+1;S.waveUntil=S.t+.5;learnVerb('wave');S.invT=Math.max(S.invT,0.5)
  const hr=rad(S.mass),R=hr*9.5
  for(const o of objects){if(o.eaten)continue
   const dx=o.g.position.x-hole.position.x,dz=o.g.position.z-hole.position.z,d=Math.hypot(dx,dz)||1
@@ -3620,6 +3685,7 @@ function doWave(){
   banner({ko:'중력파 · 추격 차단',en:'Wave · pursuit broken'},{ko:'1.6초 동안 추격 중단',en:'Pursuit stalled for 1.6s'},4)
  }else banner('◎ GRAVITATIONAL WAVE','spacetime rings — orbits scatter');codexToast('gwave')
 }
+function salvageOpen(){return S.salvage>0&&S.t<S.salvageUntil&&S.highTier<3}
 function doPulse(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지 // 두 번째 능력 — 대시(사냥)와 다른 선택지: 수확·탈출
  // 흡수 중이라면 흐름도 함께 당긴다 — 프레임 드래깅은 원반 안쪽 물질을 실제로 끌어당긴다.
@@ -3639,7 +3705,12 @@ function doPulse(){
  }
  S.shake=Math.min(S.shake+0.75,1.3);AU.surge();AU.boom()
  eatBurst(hole.position.x,hole.position.z,0x9fd0ff,24)
- if(focusAvailable()){
+ if(salvageOpen()){
+  const recovered=S.salvage
+  S.salvage=0;S.salvageUntil=0;S.mass+=recovered;msgUntil=0
+  popup(hole.position,'+'+fmtBig(recovered)+' M☉','#a5ffe0')
+  banner({ko:'질량 회수',en:'Mass reclaimed'},{ko:'반동 손실의 절반을 되찾았습니다',en:'Half the ejected mass returned'},4)
+ }else if(focusAvailable()){
   S.focusUntil=S.t+2
   banner({ko:'집중 강착',en:'Focused accretion'},{ko:'2초간 흡수 효율 상승',en:'Higher gas yield for 2s'},3)
  }else banner('◉ PULL','frame dragging — spinning spacetime drags nearby matter in')
@@ -4127,6 +4198,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  clearTurn();S.turnWins=0;S.turnWonUntil=0
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
+ S.waveUntil=0;S.salvage=0;S.salvageUntil=0
  S.highTier=0;S.intercept=null;S.nextAlert=S.alertAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
@@ -4167,11 +4239,17 @@ function trySave(o){if(!(S.shield>0))return false
  S.shield--;S.saves=(S.saves||0)+1
  const dx=hole.position.x-o.g.position.x,dz=hole.position.z-o.g.position.z,d=Math.hypot(dx,dz)||1,kick=30+rad(S.mass)*3.2
  S.vx=dx/d*kick;S.vz=dz/d*kick
- S.mass=Math.max(S.evapFloor*1.8,S.mass*0.7);S.tidalT=0;S.combo=0
+ const before=S.mass
+ S.mass=Math.max(S.evapFloor*1.8,before*.7);S.tidalT=0;S.combo=0
+ // 구제권으로 흩어진 물질의 절반만 남는다. 퀘이사 이후와 일일 도전에는 적용하지 않는다.
+ S.salvage=!S.daily&&S.formIdx===2&&S.peak>=LATE_MASS&&S.highTier<3?Math.max(0,(before-S.mass)/2):0
+ S.salvageUntil=S.salvage?S.t+2.2:0
  S.invT=Math.max(S.invT,2.2);o.jetStun=Math.max(o.jetStun||0,2.5);o.nmCd=2.5
  S.shake=Math.min(S.shake+0.9,1.2);AU.boom();eatBurst(hole.position.x,hole.position.z,0xffd27a,16)
  const bh=S.formIdx===2,left=S.shield>0?'':(bh?' — no saves left':' — no saves left')
- banner(bh?'⟲ MERGER RECOIL':'✦ PARTIAL DISRUPTION',(bh?'a gravitational-wave kick flung you clear':'your outer layers tore away — your core survived')+left,3)
+ if(S.salvage)pushMsg({kind:'b',pri:4,key:'salvage',main:L({ko:'병합 반동',en:'Merger recoil'}),
+  sub:L({ko:'당기기로 손실 절반 회수 · 충전 100% 소모',en:'Pull recovers half the loss for a full charge'})})
+ else banner(bh?'⟲ MERGER RECOIL':'✦ PARTIAL DISRUPTION',(bh?'a gravitational-wave kick flung you clear':'your outer layers tore away — your core survived')+left,3)
  refreshShield();return true}
 function refreshShield(){const el=$('shieldPip');if(el)el.textContent=S.alive&&S.shield>0?'✦'.repeat(Math.min(3,S.shield)):''}
 // 0.2초 간격으로 보관한 직전 약 12초만 그린다. 마지막 점은 실제 사망 프레임이다.
@@ -4322,20 +4400,23 @@ const CHARGE_CONTROLS=['actDash','actPulse','actWave','actFlare'].map($)
   // 동시 터치에서는 호환 click이 생기지 않을 수 있다. 터치는 별도로 소유하고 후속 click을 막는다.
   e.preventDefault()
   for(const touch of e.changedTouches){
-   if(button.contains(touch.target))chargeTouches.set(touch.identifier,button)
+   if(button.contains(touch.target))chargeTouches.set(touch.identifier,{button,counter:i===2&&!!S.intercept,reclaim:i===1&&salvageOpen()})
   }
  },{passive:false})
  button.addEventListener('touchend',e=>{
   e.preventDefault()
   for(const touch of e.changedTouches){
-   if(chargeTouches.get(touch.identifier)!==button)continue
+   const pressed=chargeTouches.get(touch.identifier)
+   if(pressed?.button!==button)continue
    chargeTouches.delete(touch.identifier)
+   // 누르는 사이 기회가 끝났다면 일반 기술로 바뀌어 충전 100%가 나가지 않게 한다.
+   if((pressed.counter&&!S.intercept)||(pressed.reclaim&&!salvageOpen()))continue
    if(button.contains(document.elementFromPoint(touch.clientX,touch.clientY)))fire()
   }
  },{passive:false})
  button.addEventListener('touchcancel',e=>{
   for(const touch of e.changedTouches){
-   if(chargeTouches.get(touch.identifier)===button)chargeTouches.delete(touch.identifier)
+   if(chargeTouches.get(touch.identifier)?.button===button)chargeTouches.delete(touch.identifier)
   }
  })
 })
