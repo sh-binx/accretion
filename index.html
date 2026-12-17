@@ -918,7 +918,9 @@ body.low-view.touch #surge .acts{grid-template-columns:repeat(3,minmax(74px,auto
  body.low-view.touch #surge #actFlare{grid-column:1/-1;grid-row:3}
 }
 body.low-view.touch #apex{max-width:calc(39% - var(--edge-left) - 12px)}
-@media(max-height:360px){body.low-view.stick-left #apex{top:calc(82px + var(--safe-top));line-height:15px;padding-block:4px}}
+@media(max-height:360px){body.low-view.stick-left #apex{top:calc(82px + var(--safe-top));line-height:15px;padding-block:4px}
+ body.low-view.touch.stick-left.expanded-stats #apex{top:calc(94px + var(--safe-top));padding-block:2px}
+}
 @media(max-width:730px){
  #surge .act kbd{display:none}
  #choice .cfr{grid-template-columns:minmax(58px,auto) 1fr 35px;font-size:10px}
@@ -935,7 +937,7 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  /* 제트가 열려도 중력파와 붙잡기는 제자리에 두고 경보 아래 빈칸을 쓴다. */
  body.touch #surge .acts{grid-template-columns:repeat(2,78px)}
  body.touch #surge .act{padding-inline:5px;gap:4px}
- body.touch #surge #actFlare{position:absolute;top:0;right:calc(100% + 4px);width:78px}
+ body.touch #surge #actFlare{position:absolute;bottom:calc(100% + 4px);right:0;width:100%}
  body #right .hud-line .lab{margin-top:0!important}
  body #right .hud-line .v{margin-top:0}
  body #right #sval{font-size:17px}
