@@ -301,6 +301,7 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
  background:linear-gradient(90deg,#071123ec,#071123b8 86%,transparent)
 }
 #apex{top:calc(124px + var(--safe-top));left:var(--edge-left);font-size:12px;font-weight:600;letter-spacing:0;border-radius:0 10px 10px 0;padding:7px 10px;max-width:calc(100vw - var(--edge) * 2);white-space:normal}
+body.stick-left #apex{left:auto;right:var(--edge-right);max-width:min(43vw,290px)}
 #apex.hunt{background:#351f28;border:0;border-left:3px solid #f39aa7;text-shadow:none;animation:none;color:#fbd0d7}
 #apex.vuln{background:#152e29;border:0;border-left:3px solid #90c9ac;text-shadow:none;color:#d3f2dc}
 #codex,body.touch #codex{
@@ -708,6 +709,7 @@ body.low-view.touch #surge .acts{grid-template-columns:repeat(3,minmax(74px,auto
  body.low-view.touch #surge #actFlare{grid-column:1/-1;grid-row:3}
 }
 body.low-view.touch #apex{max-width:calc(39% - var(--edge-left) - 12px)}
+@media(max-height:360px){body.low-view.stick-left #apex{top:calc(82px + var(--safe-top));line-height:15px;padding-block:4px}}
 @media(max-width:730px){
  #surge .act kbd{display:none}
  #choice .cfr{grid-template-columns:minmax(58px,auto) 1fr 35px;font-size:10px}
@@ -1535,22 +1537,39 @@ function noteFeedDir(dx,dz){const l=Math.hypot(dx,dz)||1
  S.spinX=(S.spinX||0)*0.88+(dx/l)*0.12; S.spinZ=(S.spinZ||0)*0.88+(dz/l)*0.12
  if(Math.hypot(S.spinX,S.spinZ)>0.12)S.spinTarget=Math.atan2(-S.spinZ,S.spinX)}
 const jets=new THREE.Group()
+// 두 로브의 앞면만 한 번 그린다. 시선에 수직인 단면 좌표로 중심과 외곽을 나눈다.
+const plume=new THREE.ShaderMaterial({
+ transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{phase:{value:0}},
+ vertexShader:`
+ varying vec2 jet;
+ void main(){
+  vec4 p=modelViewMatrix*vec4(position,1.);
+  vec3 axis=normalize(modelViewMatrix[0].xyz);
+  vec3 across=normalize(cross(axis,p.xyz));
+  jet=vec2(uv.y,dot(across,normalize(mat3(modelViewMatrix)*vec3(0.,position.yz))));
+  gl_Position=projectionMatrix*p;
+ }`,
+ fragmentShader:`
+ uniform float phase;
+ varying vec2 jet;
+ void main(){
+  float t=jet.x;
+  float r=abs(jet.y);
+  float flow=t*32.-phase*19.+r*r*4.;
+  float knots=pow(.5+.5*cos(flow),4.);
+  float beam=exp(-r*r*34.)*(.70+.24*knots);
+  float sheath=exp(-r*r*3.6)*(.56+.14*sin(flow*.58));
+  float rim=exp(-pow(abs(r-.59-.06*sin(flow)),2.)*140.)*.22;
+  float fade=sin(phase*3.14159)*(1.-smoothstep(.53,1.,t))*(1.-smoothstep(.72,1.,r));
+  vec3 light=vec3(.64,.80,.91)*beam+vec3(.10,.39,.72)*sheath+vec3(.32,.52,.98)*rim;
+  gl_FragColor=vec4(light,fade*.89);
+ }`
+})
 for(const sx of [1,-1]){
- const jg=new THREE.CylinderGeometry(JET_TIP,JET_BASE,JET_LEN,18,1,true) // 끝으로 갈수록 벌어지는 collimated 빔
- jg.rotateZ(-sx*Math.PI/2)      // +Y축 → ±X축으로 눕힘
+ const jg=new THREE.CylinderGeometry(JET_TIP,JET_BASE,JET_LEN,32,1,true)
+ jg.rotateZ(-sx*Math.PI/2)
  jg.translate(sx*(JET_LEN/2+0.1),0,0)
- {const pos=jg.attributes.position,cols=[]
-  const cHot=new THREE.Color(0xffffff),cMid=new THREE.Color(0x9fd8ff),cEnd=new THREE.Color(0x3a6ea8)
-  for(let i=0;i<pos.count;i++){
-   const ax=Math.abs(pos.getX(i))/(JET_LEN+0.2)          // 뿌리(0) → 끝(1)
-   const rad2=Math.hypot(pos.getY(i),pos.getZ(i))
-   const edge=Math.min(1,rad2/(JET_TIP*0.9))             // 중심(0) → 가장자리(1)
-   const c=(ax<0.45?cHot.clone().lerp(cMid,ax/0.45):cMid.clone().lerp(cEnd,(ax-0.45)/0.55))
-   const b2=(1-ax*0.88)*(1-edge*0.78)                    // 끝으로·바깥으로 갈수록 어둡게
-   cols.push(c.r*b2,c.g*b2,c.b*b2)}
-  jg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3))}
- const jm=new THREE.Mesh(jg,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}))
- jets.add(jm)
+ jets.add(new THREE.Mesh(jg,plume))
 }
 jets.visible=false;hole.add(jets)
 function applyJets(){const on=S.formIdx===2&&S.tierIdx>=3
@@ -2424,11 +2443,15 @@ const joyEl=$('joy'),joyThumb=$('joyThumb'),JOYR=52
 let joyTouchId=null,joyOn=false,joyOx=0,joyOy=0,joyX=0,joyZ=0,joyMag=0
 const chargeTouches=new Map()
 let chargeSpent=0
-function joyStart(t){joyTouchId=t.identifier;joyMag=0;joyOx=t.clientX;joyOy=t.clientY;joyEl.style.left=(t.clientX-view.x)+'px';joyEl.style.top=(t.clientY-view.y)+'px';joyEl.classList.remove('off');joyThumb.style.transform='translate(-50%,-50%)';joyOn=true}
+// 조향 원점은 손을 떼기 전까지 고정된다. 거리 경보가 가려질 쪽이면 건너편에 붙인다.
+function dockAlert(){
+ document.body.classList.toggle('stick-left',joyOn&&joyOx-view.x<view.w*.5&&joyOy-view.y<(view.h<=430?215:350))
+}
+function joyStart(t){joyTouchId=t.identifier;joyMag=0;joyOx=t.clientX;joyOy=t.clientY;joyEl.style.left=(t.clientX-view.x)+'px';joyEl.style.top=(t.clientY-view.y)+'px';joyEl.classList.remove('off');joyThumb.style.transform='translate(-50%,-50%)';joyOn=true;dockAlert()}
 function joyMove(t){if(!joyOn)return;const ox=t.clientX-joyOx,oy=t.clientY-joyOy,len=Math.hypot(ox,oy)||1,cl=Math.min(len,JOYR)
  joyThumb.style.transform='translate(calc(-50% + '+(ox/len*cl)+'px),calc(-50% + '+(oy/len*cl)+'px))'
  joyX=ox/len;joyZ=oy/len;joyMag=Math.min(len/JOYR,1)}
-function joyEnd(){joyTouchId=null;joyOn=false;joyMag=0;joyEl.classList.add('off')}
+function joyEnd(){joyTouchId=null;joyOn=false;joyMag=0;joyEl.classList.add('off');dockAlert()}
 // 캔버스에서 시작한 조이스틱 손가락의 움직임만 처리한다.
 addEventListener('touchstart',e=>{if(S.alive&&!PAUSE.on&&!choiceOpen&&!coreFinishing()&&!joyOn&&e.target===renderer.domElement&&e.changedTouches[0]){joyStart(e.changedTouches[0]);e.preventDefault()}},{passive:false})
 addEventListener('touchmove',e=>{const t=Array.from(e.changedTouches).find(t=>t.identifier===joyTouchId);if(joyOn&&t){joyMove(t);e.preventDefault()}},{passive:false})
@@ -3331,7 +3354,7 @@ function update(dt){
    const prog=1-S.jetFire/JETDUR                      // 0(발사) → 1(소멸)
    const op=Math.sin(Math.min(1,prog)*Math.PI)        // 나타났다 → 밝아졌다 → 사라진다
    jets.visible=true
-   for(const jm of jets.children)jm.material.opacity=0.12+op*0.85
+   plume.uniforms.phase.value=prog
    const grow=0.30+prog*1.05                          // 뻗어 나가는 파
    jets.scale.set(grow,0.55+op*0.75,0.55+op*0.75)
   } else jets.visible=false
@@ -4783,7 +4806,7 @@ function queueView(){
   if(resized){
    renderer.setSize(view.w,view.h);applyCameraView();rt.setSize(view.w,view.h)
   }
-  if(joyOn){joyEl.style.left=(joyOx-view.x)+'px';joyEl.style.top=(joyOy-view.y)+'px'}
+  if(joyOn){joyEl.style.left=(joyOx-view.x)+'px';joyEl.style.top=(joyOy-view.y)+'px';dockAlert()}
   if(resized)checkOrient()
  })
 }
