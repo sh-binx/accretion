@@ -510,7 +510,7 @@ body.touch #hud::before{
 }
 @media(max-aspect-ratio:9/10){
  body.touch #hud::before{height:calc(178px + var(--safe-top))}
- body.touch #massbar{top:calc(102px + var(--safe-top))}
+ body.touch.expanded-stats #massbar{top:calc(102px + var(--safe-top))}
 }
 body.touch :is(#hud,#right,#massbar),body.touch :is(#hud,#right,#massbar) :is(.mass,#drain.intercept){text-shadow:none}
 body.touch #massbar .fill{background:#ffd18e;box-shadow:none}
@@ -948,7 +948,7 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  body #banner .b{font-size:12px;line-height:1.4;flex-shrink:0;max-width:42%}
  body #banner .s{margin:0;line-height:1.4}
  body #codex,body.touch #codex,body #banner{top:calc(141px + var(--safe-top));bottom:auto;max-width:calc(100% - var(--edge-left) - var(--edge-right));width:max-content}
- body.touch #codex,body.touch #banner{top:calc(153px + var(--safe-top))}
+ body.touch.expanded-stats #codex,body.touch.expanded-stats #banner{top:calc(153px + var(--safe-top))}
  #choice .cw{display:flex;flex-direction:column}
  #choice .cc:first-child{border-radius:15px 15px 0 0}
  #choice .cc:last-child{border-radius:0 0 15px 15px}
@@ -2601,7 +2601,7 @@ function stepFeed(f,slot,dt){
  if(pr>=1){
   o.eaten=true;o.eatT=0.28;o.eatBy=null;o.eatFast=true // 로슈 한계에서 시작해 더 멀다 — 확실히 '한 입에' 삼켜지도록 빠르게
   S.combo=(performance.now()-S.comboAt<comboWin())?S.combo+1:1;S.comboAt=performance.now()   // 연쇄 판정도 comboWin() — MAD(+60%)가 실제 연쇄에는 적용된 적이 없었다
-  S.comboMax=Math.max(S.comboMax,S.combo);S.energy=Math.min(1,S.energy+(S.chargeMul||1)*((isMerge?0.35:0.12)))
+  S.comboMax=Math.max(S.comboMax,S.combo);gainEnergy((S.chargeMul||1)*((isMerge?0.35:0.12)))
   noteBoon()
   const rel2=f.total/Math.max(1e-6,S.mass-f.given+f.total) // 삼킨 것이 나에 비해 얼마나 컸나
   absorption(o,rel2);eatBurst(o.g.position.x,o.g.position.z,isMerge?0xff9a5a:0x9fe870,12+Math.round(rel2*26))
@@ -2664,7 +2664,7 @@ function updateFeats(dt){
   if(d<f.r+hr){
    if(f.type==='nebula'){ // 머무는 동안 질량 회복 — 증발과 싸우는 안전지대
     S.refuelling=true
-    S.mass+=Math.max(0.35,S.mass*0.035)*dt;S.energy=Math.min(1,S.energy+(S.chargeMul||1)*(0.06*dt));S.nebCount=(S.nebCount||0)+1
+    S.mass+=Math.max(0.35,S.mass*0.035)*dt;gainEnergy((S.chargeMul||1)*(0.06*dt));S.nebCount=(S.nebCount||0)+1
     if(f.cd<=0){f.cd=2.4;popup(hole.position,trk('NEBULA'),'#b07bff');codexToast('nebula')}
    } else if(f.type==='wormhole'&&f.cd<=0){ // 순간이동 — 포위·추격 탈출구
     f.cd=99;S.wormCount=(S.wormCount||0)+1;const a=rnd(0,6.283),dist=(22+hr*7)*2.4
@@ -3536,7 +3536,7 @@ function absorption(o,rel){
  if(caught){
   // 같은 충돌이나 피드의 완료 처리에서만 지급한다. 접근·포획·다른 천체의 포식은 제외.
   const before=S.energy
-  S.energy=Math.min(1,before+.18)
+  gainEnergy(.18)
   S.turnGain=Math.round(100*(S.energy-before))
   S.turnWonUntil=S.t+1.25;S.turnWins++
   clearTurn()
@@ -3556,6 +3556,12 @@ function approachTime(o,reach=1.55){
  if(closing<=0)return Infinity
  const disc=closing*closing-gap*(vx*vx+vz*vz)
  return disc<0?Infinity:gap/(closing+Math.sqrt(disc))
+}
+// 9%를 열 번 흡수하고 10%를 포획하면 부동소수점 합은 0.9999999999999998이다.
+// 연속 충전의 작은 증가량은 보존하고 발동 경계에서만 표시와 판정을 함께 맞춘다.
+function gainEnergy(amount){
+ const next=S.energy+amount
+ S.energy=next>=1-1e-12 ? 1 : Math.abs(next-.5)<1e-12 ? .5 : next
 }
 function waveCost(){return S.intercept ? .5 : 1}
 // 안내 중에는 역전·추격·보상 판정을 진행하지 않고 실제 출발 질량의 표식만 그린다.
@@ -3874,7 +3880,7 @@ function update(dt){
    const bn=boonNow()
    const eff=(isMerge?mergeEffOf(S.mass):accEff())*(FORMS[S.formIdx].acc||1)*(bn?bn.acc:1)*boonMul('acc') // 형태 × 콤보 단계 × 진화 선택
    const gain=o.mass*(isMerge?0.45:0.62)*eff
-   S.mass+=gain;o.eaten=true;o.eatT=0.35;S.energy=Math.min(1,S.energy+(S.chargeMul||1)*((isMerge?0.35:0.09)))
+   S.mass+=gain;o.eaten=true;o.eatT=0.35;gainEnergy((S.chargeMul||1)*((isMerge?0.35:0.09)))
    if(accEff()<0.5)codexToast('eddington')
    if(isMerge&&!S.mergedOnce){S.mergedOnce=true;banner('◈ MERGER','black holes grow by merging — hunt them to keep growing')}
    // 점수는 '실제로 흡수한 질량'에 비례 — 절대 질량 기준이면 후반에 폭주해 순위 등록이 거부된다
@@ -3913,7 +3919,7 @@ function update(dt){
     S.grazeChain=(performance.now()-(S.grazeAt||0)<3200)?(S.grazeChain||0)+1:1;S.grazeAt=performance.now()
     S.grazeMax=Math.max(S.grazeMax||0,S.grazeChain)
     const gm=Math.min(S.grazeChain,6) // 연쇄가 길수록 보상↑ — 위험한 플레이가 곧 강해지는 플레이
-    S.energy=Math.min(1,S.energy+(S.chargeMul||1)*(0.16+gm*0.04));S.nmCount=(S.nmCount||0)+1;S.score+=bonus*(gm-1)
+    gainEnergy((S.chargeMul||1)*(0.16+gm*0.04));S.nmCount=(S.nmCount||0)+1;S.score+=bonus*(gm-1)
     AU.nearMiss();popup(o.g.position,trk('GRAZE')+' ×'+gm+'  +'+(bonus*gm)+' ⚡','#35e6ff');S.shake=Math.min(S.shake+0.25,1);codexToast('tidal')
     if(!S.grazeSeen){S.grazeSeen=true;banner('◈ GRAZE','skim a bigger hole — closer pass, more energy')}}
   }
@@ -4309,6 +4315,8 @@ function hud(){
  {const cw=$('coreRow')   // coreState()는 DEV 훅이라 프로덕션에 없다 — 실제 상태를 직접 읽는다
   const on=S.alive&&S.tierIdx>=2&&galCore.visible&&!coreEaten
   cw.style.display=on?'':'none'
+  // 추가 행이 둘 다 보일 때만 세로 화면의 다음 목표와 안내를 내린다.
+  document.body.classList.toggle('expanded-stats',!!on&&$('diskRow').style.display==='')
   if(on){const dx=galCore.position.x-hole.position.x,dz=galCore.position.z-hole.position.z
    const ang=Math.atan2(dx,-dz)                      // 화면 위쪽이 -z
    const ARR=['↑','↗','→','↘','↓','↙','←','↖']
@@ -5052,7 +5060,7 @@ function captureBody(o){
  // 서로를 무효로 만든다(오너 리포트: 천천히 먹으면 콤보가 끊긴다).
  S.combo=(performance.now()-S.comboAt<comboWin())?S.combo+1:1;S.comboAt=performance.now()
  S.comboMax=Math.max(S.comboMax,S.combo);noteBoon()
- S.energy=Math.min(1,S.energy+(S.chargeMul||1)*(0.10))
+ gainEnergy((S.chargeMul||1)*(0.10))
  // 한 번에 여러 개를 잡아도 화면 양옆으로 포획 문구가 넘치지 않게 한 줄로 갱신한다.
  popup(o.g.position,trk('CAPTURED'),'#8fd0ff','capture');codexToast('disk')
  AU.swallow();S.capCount=(S.capCount||0)+1
