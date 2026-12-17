@@ -20,6 +20,8 @@ try {
   ok('zip root holds index.html (+ three.min.js), no folders', list.includes('index.html') && list.includes('three.min.js') && list.every(f=>!f.includes('/')), list.join(', '))
   execFileSync('unzip', ['-q', ZIP, '-d', dir])
   const html = fs.readFileSync(path.join(dir,'index.html'),'utf8')
+  const notices = html.match(/<script id="third-party-notices" type="text\/plain">([\s\S]*?)<\/script>/)?.[1] || ''
+  ok('ZIP에 Three.js와 세 글꼴의 고지 포함', ['Three.js r128','Permission is hereby granted','Kil Hyung-jin','Martian Mono Project Authors','Anton Project Authors','SIL OPEN FONT LICENSE','TERMINATION','DISCLAIMER'].every(x=>notices.includes(x)))
   ok('portal build has no GitHub Pages meta (canonical/og/twitter)', !/rel="canonical"|property="og:|name="twitter:/.test(html))
   ok('portal build has no home-screen assets or install metadata', !/data-web-app|rel="manifest"|apple-touch-icon|apple-mobile-web-app/.test(html.split("</head>")[0]))
   ok('only relative asset paths', /<script src="three\.min\.js">/.test(html) && !/src="\/|src="https?:\/\/[^"]*three/.test(html))
@@ -61,6 +63,10 @@ try {
   await publicPage.click('#startBtn', {timeout: 10000})
   await publicPage.waitForSelector('body.playing')
   ok('배포 주소에 dev=1을 붙여도 조작 훅 없음', await publicPage.evaluate(() => !('__acc' in window)))
+  ok('한국어 회피·피격·복귀 안내의 본문과 제목 글꼴 로드', await publicPage.evaluate(async () => {
+    const faces = await Promise.all(['AccKo','AccKoD'].map(f=>document.fonts.load('900 16px '+f,'납니다 멈춤 멈춥니다 있습니다 홈')))
+    return faces.every(fonts=>fonts.length===1 && fonts[0].status==='loaded')
+  }))
   ok('0 × 404 / HTTP errors', bad.length===0, bad.slice(0,3).join(' | '))
   ok('0 console errors', errors.length===0, errors.slice(0,3).join(' | '))
   ok('0 external requests', ext.length===0, ext.slice(0,3).join(' | '))
