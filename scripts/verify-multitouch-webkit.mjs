@@ -126,11 +126,12 @@ try{
  assert.deepEqual(costs,{feedback:true,tooSoon:.5,lostTarget:1,paid:.5,leftover:1,cancelled:1,remaining:0,steer:1,
   waves:1,jets:1,held:0,disabled:'true',percent:'0%'})
 
- if(process.env.ACC_SHOTS){
-  await page.evaluate(()=>window.dragAndArm())
-  await page.screenshot({path:process.env.ACC_SHOTS+'/held.png'})
-  await page.evaluate(()=>{clearSteering();S.energy=1;hud()})
- }
+ // 시작 페이드 도중의 한 프레임을 조향 중 시야로 오인하지 않도록 끝까지 누른 채 측정한다.
+ await page.evaluate(()=>window.dragAndArm())
+ await page.waitForFunction(()=>['hud','massbar','right'].every(id=>getComputedStyle($(id)).opacity==='1'),null,{timeout:3000})
+ assert.deepEqual(await page.evaluate(()=>[steer().mag,chargeTouches.size]),[1,2])
+ if(process.env.ACC_SHOTS)await page.screenshot({path:process.env.ACC_SHOTS+'/held.png'})
+ await page.evaluate(()=>{clearSteering();S.energy=1;hud()})
  // 단일 WebKit 터치 입력으로 직접 누르고 합성 click이 중복 경로를 만들지 않는지 확인한다.
  const before=await page.evaluate(()=>{
   S.energy=1;S.surgeT=0;hud()
