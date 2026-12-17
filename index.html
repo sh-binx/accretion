@@ -496,6 +496,9 @@ body.touch #surge .acts{display:grid;grid-template-columns:repeat(2,minmax(74px,
 body.touch #surge .act{justify-content:center;min-height:46px;min-width:0;padding:0 12px;gap:5px}
 body.touch #surge .act kbd{display:none}
 body.touch #surge .track{width:100%}
+/* 터치 첫 조향 때 상단 정보와 기술 버튼이 동시에 나타난다. */
+body.touch.playing :is(#hud,#surge,#right,#massbar){will-change:opacity}
+body.touch.playing #surge{contain:layout style}
 /* 터치 계기판은 마스크 합성 없이 배경과 눈금을 한 번씩 그린다. */
 body.touch :is(#right,#massbar)::before{content:none}
 body.touch #hud::before{
