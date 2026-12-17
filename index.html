@@ -3941,7 +3941,7 @@ function coreEscape(){
 }
 function hud(){
  hudText('mval',S.mass<1?S.mass.toFixed(2):fmtBig(S.mass))
- $('tier').textContent=L(S.formIdx<2?FORMS[S.formIdx].n:TIERS[Math.max(0,S.tierIdx)].n)
+ hudText('tier',L(S.formIdx<2?FORMS[S.formIdx].n:TIERS[Math.max(0,S.tierIdx)].n))
  const form=S.formIdx,tier=Math.max(0,S.tierIdx)
  const next=form<2?FORMS[form+1]:TIERS[tier+1]
  const coreGoal=form===2&&tier>=3&&!coreEaten
@@ -4025,9 +4025,9 @@ function hud(){
  $('phase').classList.toggle('collapsed',form===2)
  $('phase').classList.toggle('warning',sig==='tidal'||sig==='low')
  $('massbar').classList.toggle('core-goal',coreGoal)
- $('tval').textContent=S.t.toFixed(1)+'s'
- $('sval').textContent=S.score.toLocaleString()
- $('pval').textContent=fmtBig(S.peak)
+ hudText('tval',S.t.toFixed(1)+'s')
+ hudText('sval',S.score.toLocaleString())
+ hudText('pval',fmtBig(S.peak))
  const fw=$('feedwrap')
  // FORCE_UI: 감사용. hud()가 매 프레임 .on을 지워 DEVOURING 게이지는 겹침 감사를 한 번도 못 받았다.
  if(S.feeds.length||FORCE_UI){fw.classList.add('on')
@@ -4068,7 +4068,14 @@ function hud(){
  const cel=$('combo'),active=comboOn()   // 1400ms 하드코딩이 MAD 보온(+60%)·FRENZY 모드를 무시해, 콤보가 살아 있는데 표시만 사라졌다
  cel.style.opacity=active?1:0
  if(active){const cb=comboBoon(S.combo)
-  cel.innerHTML='×'+S.combo+(cb?'<span class="cl">'+trk(cb.name)+'</span>':'')
+  const count='×'+S.combo,bonus=cb?trk(cb.name):''
+  if(cel.textContent!==count+bonus){
+   cel.textContent=count
+   if(bonus){
+    const label=document.createElement('span')
+    label.className='cl';label.textContent=bonus;cel.appendChild(label)
+   }
+  }
   cel.style.transform='translateX(-50%) scale('+(1+Math.min(0.62,Math.log2(1+S.combo)*0.055))+')'   // 중앙 정렬을 유지한 채 커진다(상단 밴드를 넘지 않는 배율)
   cel.style.color=cb?cb.col:'#ffcf4a'}
  if(onbT&&performance.now()>onbT)hideOnboard()
@@ -4098,19 +4105,29 @@ function hud(){
  CHARGE_CONTROLS.forEach((el,i)=>{const off=String(!S.alive||(i===2?S.energy<waveCost():!ready)||(i===3?!jetsReady:activeDash));if(el.getAttribute('aria-disabled')!==off)el.setAttribute('aria-disabled',off)})
  $('actHold').classList.toggle('on',holdCap)
  if($('actHold').getAttribute('aria-pressed')!==String(holdCap))$('actHold').setAttribute('aria-pressed',String(holdCap))
- const ap=$('apex') // 네메시스 경보 — 추격(붉음)/취약(초록)+거리
- if(pendingBlast&&S.alive){ap.className='on hunt';ap.textContent=trk('SHOCK INCOMING')+' '+Math.max(1,Math.ceil(pendingBlast.at-S.t))+'s'+(nemesis?trk(' · LURE THE HUNTER'):trk(' · AVOID THE RING'))}
- else if(nemesis&&S.alive){const nd=Math.round(nemesis.g.position.distanceTo(hole.position)),vuln=canConsume(nemesis)
+ let alertClass='',alertText=''
+ if(pendingBlast&&S.alive){
+  alertClass='on hunt'
+  alertText=trk('SHOCK INCOMING')+' '+Math.max(1,Math.ceil(pendingBlast.at-S.t))+'s'+(nemesis?trk(' · LURE THE HUNTER'):trk(' · AVOID THE RING'))
+ }else if(nemesis&&S.alive){
+  const nd=Math.round(nemesis.g.position.distanceTo(hole.position)),vuln=canConsume(nemesis)
   const paused=Math.max(0,Math.ceil((nemesis.supplyUntil||0)-S.t))
   if(!vuln&&nemesis.jetStun>0){
    // 시간은 실제 시뮬레이션 기준이다. 일시정지와 초행 감속 중에도 같은 시각에 끝난다.
    const left=(Math.ceil(nemesis.jetStun*10-1e-9)/10).toFixed(1)
-   ap.className='on recover'
-   ap.textContent=(LANG==='ko'?'추격 재개 '+left+'초':'Hunt in '+left+'s')+' · '+nd
+   alertClass='on recover'
+   alertText=(LANG==='ko'?'추격 재개 '+left+'초':'Hunt in '+left+'s')+' · '+nd
   }else{
-  ap.className='on '+(vuln?'vuln':'hunt');ap.textContent=trk(vuln?'★ APEX VULNERABLE ▸ ':'☠ APEX ▸ ')+nd+(vuln?trk(' — CONSUME IT'):'')+(paused?trk(' · WINDOW ')+paused+'s':'')}}
- else if(S.alive&&nemPending>S.t){ap.className='on vuln';ap.textContent=trk('NEXT HUNTER IN ')+Math.ceil(nemPending-S.t)+'s'}
- else ap.className=''
+   alertClass='on '+(vuln?'vuln':'hunt')
+   alertText=trk(vuln?'★ APEX VULNERABLE ▸ ':'☠ APEX ▸ ')+nd+(vuln?trk(' — CONSUME IT'):'')+(paused?trk(' · WINDOW ')+paused+'s':'')
+  }
+ }else if(S.alive&&nemPending>S.t){
+  alertClass='on vuln'
+  alertText=trk('NEXT HUNTER IN ')+Math.ceil(nemPending-S.t)+'s'
+ }
+ const ap=$('apex')
+ if(ap.className!==alertClass)ap.className=alertClass
+ if(alertClass)hudText('apex',alertText)
 }
 
 /* ===== loop ===== */
