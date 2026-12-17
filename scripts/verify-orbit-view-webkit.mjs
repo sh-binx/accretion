@@ -26,9 +26,30 @@ try{
   })
   await page.goto('http://127.0.0.1:3040/?dev=1&lang=ko')
   await page.waitForFunction(()=>PORTAL.loadingDone)
-  await page.evaluate(()=>{window.holdScene=true;AU.muted=true;__acc.begin()})
+  const intro=await page.evaluate(()=>{
+   window.holdScene=true;AU.muted=true
+   // 직전 메뉴나 큰 질량으로 끝난 판의 표시가 새 출발에 남지 않아야 한다.
+   hole.scale.setScalar(8)
+   __acc.begin()
+   for(let i=0;i<90;i++)updateCamera(1/60)
+   cam.updateMatrixWorld();hud();render()
+   const ready=objects.filter(o=>{
+    const h=o.g.userData.halo,large=o.g.scale.x>(22+rad(S.mass)*7)*.075
+    const map=canConsume(o)?(large?wideFood:RT):o.type==='rival'
+     ?(large?widePredator:predatorRing):(large?wideCollision:collisionRing)
+    return h.material.opacity>0&&h.material.map===map&&h.scale.x>1
+   })
+   return {waiting:!!onbT&&S.t===0,correctSize:hole.scale.x===rad(S.mass),
+    marked:ready.length,total:objects.length,edible:ready.filter(canConsume).length,farRim:galCore.userData.photon.material.opacity}
+  })
+  console.log(width,intro)
   await page.waitForTimeout(500)
   if(out)await page.screenshot({path:out+'/legend-'+width+'.png'})
+  if(!process.argv[3]){
+   assert(intro.waiting&&intro.correctSize)
+   assert.equal(intro.farRim,0)
+   assert(intro.marked===intro.total&&intro.edible>0&&intro.edible<intro.total)
+  }
   const sums=await page.evaluate(()=>{
    const a=__acc
    a.hideOnboard();a.clearField();a.setSpawn(false);a.setMass(1.2)
@@ -52,6 +73,14 @@ try{
   console.log(width,sums)
   await page.waitForTimeout(500)
   if(out)await page.screenshot({path:out+'/field-'+width+'.png'})
+  if(!process.argv[3]){
+   const nearRim=await page.evaluate(()=>{
+    galCore.position.copy(hole.position).z-=300
+    render()
+    return galCore.userData.photon.material.opacity
+   })
+   assert.equal(nearRim,1)
+  }
   assert.deepEqual(errors,[])
   await page.close()
  }

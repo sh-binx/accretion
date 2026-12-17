@@ -2078,7 +2078,6 @@ function coreBoundary(hr){return rad(CORE_MASS)*.62+hr*1.9}
 function updateCore(dt){
  if(!S.alive||!galCore.visible||coreEaten)return
  galCore.userData.disk.material.uniforms.uT.value+=dt*0.35
- galCore.userData.photon.quaternion.copy(cam.quaternion)
  const dx=galCore.position.x-hole.position.x,dz=galCore.position.z-hole.position.z
  const d=Math.hypot(dx,dz)||1
  if(d<coreBoundary(rad(S.mass))){
@@ -3529,9 +3528,24 @@ function approachTime(o,reach=1.55){
  return disc<0?Infinity:gap/(closing+Math.sqrt(disc))
 }
 function waveCost(){return S.intercept ? .5 : 1}
+// 안내 중에는 역전·추격·보상 판정을 진행하지 않고 실제 출발 질량의 표식만 그린다.
+function drawOrbitMark(o,food,rival,hr){
+ const h=o.g.userData.halo,mat=h.material
+ const wideAt=(22+hr*7)*.075
+ mat.map=o.g.scale.x>wideAt
+  ? (food?wideFood:rival?widePredator:wideCollision)
+  : (food?RT:rival?predatorRing:collisionRing)
+ const lift=food&&o.turnAt!=null?Math.max(0,1-(S.t-o.turnAt)/.6):0
+ const dist=o.g.position.distanceTo(hole.position)/hr
+ const near=1-clamp((dist-6)/14,0,1)
+ // 흡수 중·역전 기회에는 두 표식을 겹치지 않는다. 원거리의 일반 먹이는 한 단계 뒤로 둔다.
+ const feeding=food&&S.feeds.length&&feedOf(o)
+ mat.opacity=feeding?0:food?Math.min(1,.54+.38*near+lift*.36):1
+ const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?4.15:3.35)
+ h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
+}
 function syncRings(){
  // 흡수·충돌·라이벌 성장으로 순회 도중 질량이 바뀐다. 모두 계산한 뒤 한 번만 그린다.
- const wideAt=(22+rad(S.mass)*7)*.075
  let playTurn=false,candidate=null,nearest=Infinity
  const guided=learningOrbit(),hr=rad(S.mass)
  let incoming=null,eta=Infinity,nearby=null
@@ -3539,8 +3553,7 @@ function syncRings(){
  let flank=null,closest=9
  const checking=S.lastHunter&&S.t-S.hunterSeenAt<.4
  for(const o of objects){
-  const h=o.g.userData.halo,mat=h.material
-  if(o.eaten){mat.opacity=0;continue}
+  if(o.eaten){o.g.userData.halo.material.opacity=0;continue}
   const food=canConsume(o),rival=o.type==='rival'
   // 모든 블랙홀에 경보를 제공한다. 보호가 끝나는 순간에 겹칠 추격자도 미리 보여 준다.
   if(rival&&!food&&S.formIdx===2&&S.invT<=.4&&S.surgeT<=0&&S.t>=S.waveUntil){
@@ -3587,17 +3600,7 @@ function syncRings(){
    }
   }
   o.wasFood=food
-  mat.map=o.g.scale.x>wideAt
-   ? (food?wideFood:rival?widePredator:wideCollision)
-   : (food?RT:rival?predatorRing:collisionRing)
-  const lift=food&&o.turnAt!=null?Math.max(0,1-(S.t-o.turnAt)/.6):0
-  const dist=o.g.position.distanceTo(hole.position)/hr
-  const near=1-clamp((dist-6)/14,0,1)
-  // 흡수 중·역전 기회에는 두 표식을 겹치지 않는다. 원거리의 일반 먹이는 한 단계 뒤로 둔다.
-  const feeding=food&&S.feeds.length&&feedOf(o)
-  mat.opacity=feeding?0:food?Math.min(1,.54+.38*near+lift*.36):1
-  const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?4.15:3.35)
-  h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
+  drawOrbitMark(o,food,rival,hr)
  }
  if(!incoming)incoming=nearby
  // 경보의 방위와 같은 포식자에만 시선을 모은다. 다른 위험도 형태는 그대로 둔다.
@@ -4026,6 +4029,12 @@ function render(){
  updateMantle()
  skyTint.copy(hemiLight.color).multiplyScalar(.43)
  stars.position.copy(cam.position) // 먼 배경 = 스카이박스(카메라 추종) · 먼지는 월드 고정(시차)
+ if(galCore.visible){
+  // 본체가 안개에 가려진 먼 거리에서 광자 고리만 화면 가장자리에 남지 않게 한다.
+  const rim=galCore.userData.photon
+  rim.quaternion.copy(cam.quaternion)
+  rim.material.opacity=1-THREE.MathUtils.smoothstep(cam.position.distanceTo(galCore.position)*scene.fog.density,1,2)
+ }
  hole.userData.photon.quaternion.copy(cam.quaternion) // 광자 고리 = 카메라 향함(그림자 감싸는 원)
  {const ex=extremalOn()
   ergo.visible=ex
@@ -5303,7 +5312,11 @@ function begin(){
   const o=spawnObj(type,m*S.mass/1.2,x*side,z)
   o.vx*=.16;o.vz*=.16
  }
- topUp();AU.startAmbient();syncGameplay() // 포털 gameplayStart — 중복 없이(이미 진행 중이면 보내지 않는다)
+ topUp()
+ const startRadius=rad(S.mass)
+ hole.scale.setScalar(startRadius)
+ for(const o of objects)drawOrbitMark(o,canConsume(o),o.type==='rival',startRadius)
+ AU.startAmbient();syncGameplay() // 포털 gameplayStart — 중복 없이(이미 진행 중이면 보내지 않는다)
  document.body.classList.add('playing') // HUD 노출(메뉴에선 숨김)
  $('start').classList.add('off');$('over').classList.add('off');refreshShield();focusFlight();showOnboard()}
 /* ===== 한 번의 생존(2026-10-09) — 초보 봇 26판 중 24판이 2~29초(중앙 11초)에 '먹혀' 끝났다.
