@@ -2292,7 +2292,19 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   this.tone(830,.44,'triangle',.048,832,.135)
   this.tone(1108,.52,'sine',.027,1104,.215)
  },
- jet(){this.tone(1180,.07,'triangle',.045,620);this.noise(.05,.03)}, // 제트가 훑고 지나갈 때
+ jet(hit){
+  // 분출과 원반 파괴를 시간으로 분리한다. 여러 라이벌을 맞혀도 한 번만 울린다.
+  this.rush(2850,290,.31,.205,.022)
+  this.tone(182,.28,'sine',.125,58)
+  if(!hit)return
+  this.tone(587,.25,'triangle',.072,586,.115)
+  this.tone(880,.31,'sine',.062,882,.193)
+ },
+ resumeHunt(){
+  this.rush(260,1120,.26,.117,.096)
+  this.tone(294,.23,'triangle',.095,275)
+  this.tone(196,.35,'triangle',.104,165,.147)
+ },
  swallow(){
   if(!this.ac||this.muted||this.ac.currentTime<this.sinkAt)return
   this.sinkAt=this.ac.currentTime+.12
@@ -3417,7 +3429,10 @@ function update(dt){
   // 추격과 먹이 선점은 같은 틱에 재개한다. 질량만 고정하면 옆의 먹이가 계속 사라진다.
   if(a.diskStripped){
    a.jetStun=a.jetStun<=dt+1e-9?0:a.jetStun-dt
-   if(!a.jetStun)a.diskStripped=false
+   if(!a.jetStun){
+    a.diskStripped=false
+    if(a===nemesis&&S.alive&&!canConsume(a))AU.resumeHunt()
+   }
    continue
   }
   const ar=rad(a.mass),reach=ar*1.7
@@ -3801,7 +3816,7 @@ function hud(){
  if($('actHold').getAttribute('aria-pressed')!==String(holdCap))$('actHold').setAttribute('aria-pressed',String(holdCap))
  const ap=$('apex') // 네메시스 경보 — 추격(붉음)/취약(초록)+거리
  if(pendingBlast&&S.alive){ap.className='on hunt';ap.textContent=trk('SHOCK INCOMING')+' '+Math.max(1,Math.ceil(pendingBlast.at-S.t))+'s'+(nemesis?trk(' · LURE THE HUNTER'):trk(' · AVOID THE RING'))}
- else if(nemesis&&S.alive){const nd=Math.round(nemesis.g.position.distanceTo(hole.position)),vuln=nemesis.mass<S.mass
+ else if(nemesis&&S.alive){const nd=Math.round(nemesis.g.position.distanceTo(hole.position)),vuln=canConsume(nemesis)
   const paused=Math.max(0,Math.ceil((nemesis.supplyUntil||0)-S.t))
   if(!vuln&&nemesis.jetStun>0){
    // 시간은 실제 시뮬레이션 기준이다. 일시정지와 초행 감속 중에도 같은 시각에 끝난다.
@@ -3975,7 +3990,7 @@ function doFlare(){
  S.boost=Math.min(0.9,(S.boost||0)+0.55)               // 튕겨 나간 뒤에도 잠시 빠르게 — 임펄스만으론 곧 감속한다
  S.invT=Math.max(S.invT,1.2)                           // 탈출 유예 — 이 능력의 핵심 가치다.
  S.tidalT=0                                            // 조석 영역에 붙잡혀 있었다면 그 손아귀를 끊는다
- S.shake=Math.min(S.shake+0.7,1.5);AU.jet()
+ S.shake=Math.min(S.shake+0.7,1.5)
  eatBurst(hole.position.x,hole.position.z,0xbfe8ff,18)
  // ── 축 양쪽을 한 번에 청소 ──
  {const hr0=rad(S.mass)
@@ -4004,6 +4019,7 @@ function doFlare(){
    const eatEq=o.mass*0.62*accEff()*(FORMS[S.formIdx].acc||1)
    S.score+=Math.round(eatEq*13*0.35)                  // 먹었을 때의 35% — 질량을 못 얻는데 더 후하면 앞뒤가 안 맞는다
    eatBurst(o.g.position.x,o.g.position.z,0xbfe8ff,8);swept++}
+  AU.jet(hit)
   S.sweptLast=swept
   if(swept)popup(hole.position,trk('SWEPT')+' ×'+swept,'#bfe8ff')
   if(hit)banner({ko:'추격 차단',en:'Pursuit broken'},
