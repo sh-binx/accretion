@@ -496,6 +496,30 @@ body.touch #surge .acts{display:grid;grid-template-columns:repeat(2,minmax(74px,
 body.touch #surge .act{justify-content:center;min-height:46px;min-width:0;padding:0 12px;gap:5px}
 body.touch #surge .act kbd{display:none}
 body.touch #surge .track{width:100%}
+/* 터치 계기판은 마스크 합성 없이 배경과 눈금을 한 번씩 그린다. */
+body.touch :is(#right,#massbar)::before{content:none}
+body.touch #hud::before{
+ position:fixed;inset:0 0 auto;height:calc(112px + var(--safe-top));
+ mask-image:none;background:linear-gradient(#030914e6,#030914cf calc(100% - 32px),transparent)
+}
+@media(min-width:991px){
+ body.touch #hud::before{height:calc(158px + var(--safe-top))}
+}
+@media(max-aspect-ratio:9/10){
+ body.touch #hud::before{height:calc(178px + var(--safe-top))}
+ body.touch #massbar{top:calc(102px + var(--safe-top))}
+}
+body.touch :is(#hud,#right,#massbar),body.touch :is(#hud,#right,#massbar) :is(.mass,#drain.intercept){text-shadow:none}
+body.touch #massbar .fill{background:#ffd18e;box-shadow:none}
+body.touch #massbar .fill::after{box-shadow:none;transform:none;right:-1px;top:-2px;width:2px}
+body.touch #surge .act{border-radius:0}
+body.touch #surge .act[aria-disabled="true"]{background:#112238f5}
+body.touch #surge .act[aria-disabled="false"]{box-shadow:none}
+body.touch #surge .track{mask-image:none;position:relative}
+body.touch #surge .track::after{
+ content:"";position:absolute;inset:0;
+ background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),#091526 calc(5% - 2px) 5%)
+}
 body.touch #surge .lab{display:flex}
 #feedwrap{bottom:calc(123px + var(--safe-bottom))}
 #feedlbl{font:700 11px/1.2 var(--sans);letter-spacing:0;color:var(--ice);text-shadow:none}
@@ -921,6 +945,7 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  body #banner .b{font-size:12px;line-height:1.4;flex-shrink:0;max-width:42%}
  body #banner .s{margin:0;line-height:1.4}
  body #codex,body.touch #codex,body #banner{top:calc(141px + var(--safe-top));bottom:auto;max-width:calc(100% - var(--edge-left) - var(--edge-right));width:max-content}
+ body.touch #codex,body.touch #banner{top:calc(153px + var(--safe-top))}
  #choice .cw{display:flex;flex-direction:column}
  #choice .cc:first-child{border-radius:15px 15px 0 0}
  #choice .cc:last-child{border-radius:0 0 15px 15px}

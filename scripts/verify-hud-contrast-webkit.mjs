@@ -24,6 +24,12 @@ try{
    __acc.hideOnboard()
    __acc.setMass(2800)
    S.score=49369
+   // 무작위 흡수 점수가 중앙의 흰색 기준점을 덮지 않도록 물리만 멈춘다.
+   S.formIdx=formOf(S.mass)
+   applyForm(S.formIdx)
+   updateTier()
+   holdCap=true
+   PAUSE.manual=true
    S.invT=30
    hud()
   })
@@ -38,7 +44,7 @@ try{
   `})
   const labels=await page.evaluate(()=>{
    const results=[]
-   for(const n of document.querySelectorAll('#hud .lab span:first-child,#mval,#tier,#right .lab,#sval,#tval,#pval,#objectiveName,#objectiveAt,#drain')){
+   for(const n of document.querySelectorAll('#hud .lab span:first-child,#mval,#tier,#right .lab,#sval,#tval,#pval,#cval,#diskCount,#diskMass,#objectiveName,#objectiveAt,#drain')){
     if(!n.innerText.trim()||!n.clientHeight&&!n.getClientRects().length)continue
     const r=document.createRange()
     r.selectNodeContents(n)
@@ -49,6 +55,9 @@ try{
    }
    return results
   })
+  assert(labels.some(v=>v.name==='diskMass') && labels.some(v=>v.name==='cval'))
+  if(width<height) assert(await page.evaluate(()=>document.querySelector('#massbar').getBoundingClientRect().top-
+    document.querySelector('#right').getBoundingClientRect().bottom >= 4), '세로 화면의 은하 중심과 다음 목표 사이 간격')
   assert(labels.some(v=>v.name==='mval')&&labels.some(v=>v.name==='sval')&&labels.some(v=>v.name==='objectiveName'))
   const shot=await page.screenshot()
   // 위의 대비 검사만으로는 다른 표시의 가림막이 글자 위에 올라온 문제를 발견할 수 없다.
