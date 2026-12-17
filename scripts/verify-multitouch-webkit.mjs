@@ -49,6 +49,20 @@ try{
    set(1);end(leave)
    const lostTarget=S.energy
    set(1,threat)
+   // 같은 연속 경보에서 조준할 필요가 없는 중력파는 추격자가 바뀌어도 비용이 같다.
+   const other=spawnObj('rival',S.mass*1.5,hole.position.x-rad(S.mass)*3,hole.position.z)
+   const transfer=start(wave)
+   set(1,other);end(transfer)
+   const handover=S.energy
+   set(1,threat)
+   const expire=start(wave)
+   set(1);end(expire)
+   const normal=S.energy
+   set(1,threat)
+   const aimed=start(jet)
+   set(1,other);end(aimed)
+   const redirected=S.energy
+   set(1,threat)
    const held=start(jet),counter=start(wave,[held])
    end(counter,[held]);hud()
    const paid=S.energy
@@ -67,7 +81,7 @@ try{
    end(touch(32,jet,80,70))
    const cancelled=S.energy
    end(start(jet));hud()
-   const r={feedback:armed&&dimmed&&restored&&!jet.matches(".armed,.cancelled"),tooSoon,lostTarget,paid,leftover,cancelled,remaining:S.energy,steer:steer().mag,
+   const r={handover,normal,redirected,feedback:armed&&dimmed&&restored&&!jet.matches(".armed,.cancelled"),tooSoon,lostTarget,paid,leftover,cancelled,remaining:S.energy,steer:steer().mag,
     waves:S.waveCount-w,jets:S.flareCount-n,held:chargeTouches.size,
     disabled:jet.getAttribute('aria-disabled'),percent:$('surgePct').textContent}
    send('touchend',canvas,[],[drag])
@@ -123,8 +137,8 @@ try{
 
  const costs=await page.evaluate(()=>window.checkCost())
  console.log('충전 직전, 경보 해제, 중복 누름, 취소, 재발동',costs)
- assert.deepEqual(costs,{feedback:true,tooSoon:.5,lostTarget:1,paid:.5,leftover:1,cancelled:1,remaining:0,steer:1,
-  waves:1,jets:1,held:0,disabled:'true',percent:'0%'})
+ assert.deepEqual(costs,{handover:.5,normal:1,redirected:1,feedback:true,tooSoon:.5,lostTarget:1,paid:.5,leftover:1,cancelled:1,remaining:0,steer:1,
+  waves:2,jets:1,held:0,disabled:'true',percent:'0%'})
 
  // 시작 페이드 도중의 한 프레임을 조향 중 시야로 오인하지 않도록 끝까지 누른 채 측정한다.
  await page.evaluate(()=>window.dragAndArm())

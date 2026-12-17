@@ -131,8 +131,18 @@ try{
   }
   window.expirePress('actWave',()=>{a.clearField();syncRings()})
   const protectedCost=S.energy===1&&S.waveCount===0
+  // 실시간 경보가 한 번 끊기면 같은 물체가 다시 잡혀도 이전 터치로 비용을 지불하지 않는다.
+  window.encounter(4,1,600);a.step(.05,25);hud()
+  const target=S.intercept
+  window.expirePress('actWave',()=>{
+   if(!target)throw Error('경보 준비 실패')
+   S.invT=1;syncRings()
+   if(S.intercept)throw Error('해제 실패')
+   S.invT=0;syncRings()
+  })
+  const separate=S.intercept===target&&S.energy===1&&!S.waveCount
   window.encounter(4,.6,600);S.invT=.3;a.step(.05,25);hud()
-  return {indicated,detour,protectedCost,early:S.invT>0&&!!S.intercept}
+  return {indicated,detour,protectedCost,separate,early:S.invT>0&&!!S.intercept}
  })
  for(const [key,pass] of Object.entries(route))assert(pass,key)
  await page.locator('#actWave').tap()

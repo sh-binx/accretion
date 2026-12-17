@@ -53,6 +53,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
    let offers=0,taken=0,lastOffer=0,recovered=0
    const corridor=[],charge=[]
    let previousThreat=null,endedAt=-1,startedAt=-1,brief=0,reappeared=0
+   let waveAtStart,saveAtStart,tidal,collision,shortWave=0,shortSave=0,shortTidal=0,shortCrash=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
    for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
     const c=commands?commands[i]:steer()
@@ -69,7 +70,10 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      ms+=25
      // 초행 감속 중에도 입력 간격은 벽시계 기준으로 유지한다.
      const dt=guide?flightDelta(.025):.025
+     const crashes=S.crashCount||0
      update(dt)
+     // update는 피격 때 잔여 시간을 .3으로 채운 뒤 같은 프레임에 dt를 뺀다.
+     const stripped=S.tidalT>=.3-dt-1e-8,crashed=(S.crashCount||0)>crashes
      if(salvageOpen()&&S.salvageUntil!==lastOffer){offers++;lastOffer=S.salvageUntil}
      if(S.intercept){
       const dir=escapeHeading(S.intercept)
@@ -80,17 +84,26 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
        alerts++
        if(previousThreat===S.intercept&&S.t-endedAt<.2)reappeared++
        startedAt=S.t
+       waveAtStart=S.waveCount||0;saveAtStart=S.saves||0
+       tidal=collision=false
       }
       else if(last!==dir){
        changes++
        if(prior===dir&&S.t<until)flips++
        prior=last;until=S.t+.15
       }
+      tidal||=stripped;collision||=crashed
       last=dir
       previousThreat=S.intercept
       endedAt=S.t
      }else{
-      if(last!==null&&S.t-startedAt<=.1+1e-7)brief++
+      if(last!==null&&S.t-startedAt<=.1+1e-7){
+       brief++
+       if((S.waveCount||0)>waveAtStart)shortWave++
+       if((S.saves||0)>saveAtStart)shortSave++
+       if(tidal||stripped)shortTidal++
+       if(collision||crashed)shortCrash++
+      }
       last=prior=null
      }
      updateCore(dt);updateCamera(dt);cam.updateMatrixWorld()
@@ -103,7 +116,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+   return {shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
   },{seed,commands,policy,slot,guide,interval,resume})
  }finally{await page.close()}
 }
@@ -158,7 +171,7 @@ try{
  }
  function summary(rows){
   const total=k=>rows.reduce((n,r)=>n+Number(r[k]),0)
-  return {goals:total('goal'),alerts:total('alerts'),changes:total('changes'),flips:total('flips')}
+  return {brief:total('brief'),wave:total('shortWave'),save:total('shortSave'),tidal:total('shortTidal'),crash:total('shortCrash'),goals:total('goal'),alerts:total('alerts'),changes:total('changes'),flips:total('flips')}
  }
  const now=summary(results)
  if(previous){
@@ -180,6 +193,7 @@ try{
    const rows=[]
    for(let seed=2044;seed<2068;seed++)rows.push(await fly(seed,null,null,policy))
    const sum=key=>rows.reduce((n,r)=>n+Number(r[key]),0)
+   console.log('짧은 경보',policy,summary(rows))
    console.log('300ms',policy,{goals:sum('goal'),waves:sum('waves'),saves:sum('saves'),
     offers:sum('offers'),taken:sum('taken'),recovered:Math.round(sum('recovered'))})
    assert(sum('goal')>=20)

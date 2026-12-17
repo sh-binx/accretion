@@ -2471,7 +2471,7 @@ function setMouse(cx,cy){ndc.x=((cx-view.x)/view.w)*2-1;ndc.y=-((cy-view.y)/view
 const joyEl=$('joy'),joyThumb=$('joyThumb'),JOYR=52
 let joyTouchId=null,joyOn=false,joyOx=0,joyOy=0,joyX=0,joyZ=0,joyMag=0
 const chargeTouches=new Map()
-let chargeSpent=0
+let chargeSpent=0,pursuitId=0
 // 조향 원점은 손을 떼기 전까지 고정된다. 거리 경보가 가려질 쪽이면 건너편에 붙인다.
 // 화면을 매 프레임 측정하지 않는다. 새 안내나 새 조향 원점에서만 빈자리를 찾는다.
 function dockMessage(el){
@@ -3153,6 +3153,7 @@ function syncRings(){
   const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?3.9:3.35)
   h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
  }
+ if(incoming&&!S.intercept)pursuitId++
  if(incoming&&!S.intercept&&S.t>=S.nextAlert){
   AU.tone(392,.16,'triangle',.06,294);AU.tone(294,.19,'triangle',.055,196,.12)
   S.nextAlert=S.t+1.4
@@ -4807,10 +4808,13 @@ function touchFeedback(button){
 function chargeIntent(i){
  // 비활성일 때 누른 입력이나 이전 충전에 걸어 둔 입력을 새 충전으로 발사하지 않는다.
  const blocked=!S.alive||S.energy<(i===2?waveCost():1)||(i===3?!jetsReady:S.surgeT>0)
- return {blocked,spent:chargeSpent,threat:(i===2||i===3)?S.intercept:null,until:i===1&&salvageOpen()?S.salvageUntil:0}
+ // 중력파는 전방위라 연속 경보 중 대상 교대에 영향을 받지 않는다. 제트 반동은 방향이 바뀌므로 취소한다.
+ return {blocked,spent:chargeSpent,counter:i===2&&S.intercept?pursuitId:null,
+  threat:i===3?S.intercept:null,until:i===1&&salvageOpen()?S.salvageUntil:0}
 }
 function expiredIntent(press){
- return press.blocked||press.spent!==chargeSpent||(press.threat&&press.threat!==S.intercept)||
+ return press.blocked||press.spent!==chargeSpent||
+  (press.counter!=null&&(!S.intercept||press.counter!==pursuitId))||(press.threat&&press.threat!==S.intercept)||
   (press.until&&(!salvageOpen()||S.salvageUntil!==press.until))
 }
 ;[doSurge,doPulse,doWave,doFlare].forEach((fire,i)=>{
