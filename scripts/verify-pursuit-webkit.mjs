@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 const errors=[]
-async function fly(seed,previous,commands){
+async function fly(seed,previous,commands,policy){
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  try{
   page.on('pageerror',e=>errors.push(e.message))
@@ -18,7 +18,7 @@ async function fly(seed,previous,commands){
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands})=>{
+  return await page.evaluate(({seed,commands,policy})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
@@ -42,20 +42,28 @@ async function fly(seed,previous,commands){
     if(S.mass>14500){x=galCore.position.x-p.x;z=galCore.position.z-p.z}
     if(S.intercept&&S.escapeDir!=null){x=Math.cos(S.escapeDir*Math.PI/4);z=Math.sin(S.escapeDir*Math.PI/4)}
     const len=Math.hypot(x,z)||1
-    const pull=S.energy>=1&&(salvageOpen()||S.peak<1200)
+    const pull=S.energy>=1&&(salvageOpen()?policy!=='skip':S.peak<1200)
+    const reserve=(policy==='save'||policy==='skip')&&S.shield>0
     return {x:Math.abs(x)/len>.41?Math.sign(x):0,z:Math.abs(z)/len>.41?Math.sign(z):0,
-     pull,wave:!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
+     pull,wave:!reserve&&!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
    }
    const inputs=[]
+   const steps=policy?12:4
+   let offers=0,taken=0,lastOffer=0,recovered=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
    for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
     const c=commands?commands[i]:steer()
     inputs.push(c)
     keys.ArrowRight=c.x>0;keys.ArrowLeft=c.x<0;keys.ArrowDown=c.z>0;keys.ArrowUp=c.z<0
-    if(c.pull)doPulse()
+    if(c.pull){
+     const reward=salvageOpen()?S.salvage:0
+     doPulse()
+     if(reward&&!salvageOpen()){taken++;recovered+=reward}
+    }
     if(c.wave)doWave()
-    for(let j=0;j<4&&S.alive&&!coreEaten;j++){
+    for(let j=0;j<steps&&S.alive&&!coreEaten;j++){
      ms+=25;update(.025)
+     if(salvageOpen()&&S.salvageUntil!==lastOffer){offers++;lastOffer=S.salvageUntil}
      if(S.intercept){
       const dir=escapeHeading(S.intercept)
       if(last===null)alerts++
@@ -70,12 +78,12 @@ async function fly(seed,previous,commands){
      if(choiceOpen)takeBoon(window.__choicePick[0])
     }
    }
-   return {inputs,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass}
-  },{seed,commands})
+   return {inputs,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+  },{seed,commands,policy})
  }finally{await page.close()}
 }
 try{
- const previous=process.argv[2]
+ const previous=process.argv.slice(2).find(arg=>arg!=='--recoil')
  const results=[],old=[]
  for(let seed=2044;seed<2068;seed++){
   const prior=previous?await fly(seed,previous):null
@@ -95,5 +103,18 @@ try{
  console.log('네 번째 판 24경로',now)
  assert.ok(now.alerts>100&&now.goals>=22)
  assert.ok(now.flips<=now.alerts*.01,'150ms 안에 같은 방향으로 돌아온 횟수가 경보 100회당 1회 초과')
+ // 300ms마다 조작한다. 구제권이 있을 때 중력파를 아끼는 경로와 회수만 포기하는 경로를 비교한다.
+ if(process.argv.includes('--recoil')){
+  for(const policy of ['wave','save','skip']){
+   const rows=[]
+   for(let seed=2044;seed<2068;seed++)rows.push(await fly(seed,null,null,policy))
+   const sum=key=>rows.reduce((n,r)=>n+Number(r[key]),0)
+   console.log('300ms',policy,{goals:sum('goal'),waves:sum('waves'),saves:sum('saves'),
+    offers:sum('offers'),taken:sum('taken'),recovered:Math.round(sum('recovered'))})
+   assert(sum('goal')>=20)
+   if(policy==='save')assert(sum('taken')>0&&sum('recovered')>0)
+   if(policy==='skip')assert.equal(sum('taken'),0)
+  }
+ }
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

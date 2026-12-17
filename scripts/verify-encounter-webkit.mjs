@@ -161,6 +161,40 @@ try{
   return {m,spent,once,reset:!S.salvage&&!S.waveUntil}
  })
  assert.deepEqual(outcome,{m:recoil.mass+recoil.amount,spent:true,once:true,reset:true})
+ // 충전량과 시간은 별개다. 충전할 때, 돌진할 때, 놓친 다음의 안내를 비교한다.
+ for(const lang of ['ko','en']){
+  for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[1440,900]]){
+   await page.setViewportSize({width,height})
+   const info=await page.evaluate(lang=>{
+    setLang(lang,false);view=readView();applyView(view);applyCameraView();window.recoil()
+    const pulse=$('actPulse'),bar=$('drain')
+    const read=()=>{
+     hud()
+     const r=bar.getBoundingClientRect(),b=pulse.getBoundingClientRect()
+     return {line:bar.textContent,label:$('surgeLab').textContent,off:pulse.getAttribute('aria-disabled'),
+      fit:bar.scrollWidth<=bar.clientWidth+1&&r.left>=0&&r.right<=innerWidth+1&&b.bottom<=innerHeight+1,
+      mark:pulse.classList.contains('reclaim'),remaining:parseFloat(pulse.style.getPropertyValue('--remaining'))}
+    }
+    S.energy=.58
+    const low=read();doPulse()
+    const held=salvageOpen()&&S.energy===.58
+    S.t+=1.1;S.energy=1;S.surgeT=.3
+    const dash=read()
+    S.surgeT=0
+    const ready=read()
+    S.t=S.salvageUntil;S.energy=.99;S.signal=''
+    const expired=read()
+    return {low,held,dash,ready,expired}
+   },lang)
+   const {low,held,dash,ready,expired}=info
+   const action=lang==='ko'?'당기기':'Pull'
+   assert(held&&low.mark&&low.off==='true'&&low.line.includes('42%')&&!low.line.includes(action),JSON.stringify(low))
+   assert(dash.off==='true'&&!dash.line.includes(action))
+   assert(ready.off==='false'&&ready.line.includes(action)&&ready.remaining<low.remaining&&ready.remaining>0)
+   assert(!expired.mark&&!expired.line.includes(action)&&!expired.remaining)
+   for(const state of [low,dash,ready,expired])assert(state.fit,lang+' '+width+' '+state.line)
+  }
+ }
  console.log('4판째 접근·양쪽 포위·무적 종료 예고·터치 만료·반동 회수와 재시작 통과')
  assert.deepEqual(errors,[])
  console.log('회피·충전 경계·강착·중복 승급 방지·터치 재도전 통과')

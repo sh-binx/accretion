@@ -711,8 +711,14 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 #massbar #drain.recover{color:#acf4d3}
 #bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
 body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block}
+#surge #actPulse.reclaim{position:relative;border-color:#f8cb87}
+#surge #actPulse.reclaim::after{content:"";position:absolute;left:3px;right:3px;bottom:2px;height:3px;transform-origin:left;transform:scaleX(var(--remaining));background:#f8cb87}
+#surge #actPulse.reclaim[aria-disabled="false"]::after{background:#08604b}
+#massbar #drain.waiting{color:#ffda9d;font-variant-numeric:tabular-nums}
 #surge #actPulse.reclaim[aria-disabled="false"]{background:#a5ffe0;border-color:#e5ffef;color:#062c27}
-#surge .gauge{position:relative}
+#surge .gauge{position:relative;background:#07101ee0;box-shadow:0 2px 0 #07101ee0}
+#surge .lab{padding-inline:4px}
+#surge .lab,#massbar #drain{text-shadow:0 1px 3px #020610,0 0 4px #020610}
 #surge.threat .gauge:after{content:"";position:absolute;left:50%;top:-3px;width:2px;height:10px;background:#ffcd99;box-shadow:0 0 3px #11050b}
 #surge.threat .lab,#massbar #drain.intercept{color:#ffbd9e}
 #surge.threat .fill{background:#ffbd9e}
@@ -3446,6 +3452,8 @@ function hud(){
  const ko=LANG==='ko',sig=S.signal
  let line
  const danger=S.intercept
+ const chargePct=S.energy>=1?100:clamp(Math.floor(S.energy*100+1e-8),0,99)
+ const reclaim=!danger&&salvageOpen(),pullReady=S.energy>=1&&S.surgeT<=0
  $('bearing').classList.toggle('on',!!danger)
  $('surge').classList.toggle('threat',!!danger)
  if(danger){
@@ -3456,9 +3464,12 @@ function hud(){
    const repel=COARSE?(ko?'중력파 탭':'Tap Wave'):(ko?'E 중력파':'E Wave')
    line=(ko?'포식 위험 · ':'Danger · ')+arrow+' '+move+(wave?' / '+repel+' 50%':'')
   }else line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
- }else if(salvageOpen()){
+ }else if(reclaim){
   const left=(Math.ceil((S.salvageUntil-S.t)*10)/10).toFixed(1)
-  line=(ko?'당기기 · 회수 +':'Pull · reclaim +')+fmtBig(S.salvage)+'  '+left+(ko?'초':'s')
+  const missing=100-chargePct
+  const cue=pullReady?(ko?'당기기 · 회수 +':'Pull · reclaim +')+fmtBig(S.salvage):
+   S.surgeT>0?(ko?'돌진 중 · 회수 대기':'Surging · wait'):(ko?'회수 · 충전 '+missing+'% 부족':'Reclaim · '+missing+'% short')
+  line=cue+'  '+left+(ko?'초':'s')
  }else if(sig==='low'){
   const sec=Math.max(.1,S.secondsLeft).toFixed(1)
   line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
@@ -3474,15 +3485,23 @@ function hud(){
   if(S.energy<1&&view.w>=660)line+=ko?' · 추가 충전':' · Extra charge'
  }
  else if(S.focusUntil>S.t)line=(ko?'집중 강착 · ':'Focused flow · ')+(S.focusUntil-S.t).toFixed(1)+(ko?'초':'s')
- else if(focusAvailable())line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
+ else if(focusAvailable()&&pullReady)line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
  hudText('drain',line)
  $('drain').classList.toggle('turned',!danger&&!salvageOpen()&&!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
  $('drain').classList.toggle('signal',!!sig)
  $('drain').classList.toggle('intercept',!!danger)
  $('actWave').classList.toggle('counter',!!danger)
- $('actPulse').classList.toggle('reclaim',salvageOpen()&&!danger)
- $('drain').classList.toggle('recover',!danger&&(salvageOpen()||sig==='feeding'||sig==='nebula'))
+ const pulse=$('actPulse')
+ if(reclaim){
+  pulse.classList.add('reclaim')
+  pulse.style.setProperty('--remaining',clamp((S.salvageUntil-S.t)/SALVAGE_WINDOW,0,1).toFixed(3))
+ }else if(pulse.classList.contains('reclaim')){
+  pulse.classList.remove('reclaim')
+  pulse.style.removeProperty('--remaining')
+ }
+ $('drain').classList.toggle('waiting',reclaim&&!pullReady)
+ $('drain').classList.toggle('recover',!danger&&(reclaim?pullReady:sig==='feeding'||sig==='nebula'))
  const progress=coreGoal?0:next?clamp((S.mass-lower)/(goal-lower),0,1):1
  $('mfill').style.width=(progress*100)+'%'
  $('phaseArc').style.strokeDashoffset=188.496*(1-progress)
@@ -3533,9 +3552,9 @@ function hud(){
  const activeDash=S.surgeT>0
  let chargeLabel=L(activeDash?'Surging':ready?'Ready':S.energy>0?'Charging':'Recharging')
  if(danger&&!activeDash)chargeLabel=ko?'중력파 · 50%':'Wave · 50%'
- else if(salvageOpen())chargeLabel=ko?'회수 · 100%':'Reclaim · 100%'
+ else if(reclaim&&!activeDash)chargeLabel=pullReady?(ko?'회수 가능':'Reclaim ready'):(ko?'회수 비용 100%':'Reclaim cost 100%')
  hudText('surgeLab',chargeLabel)
- hudText('surgePct',Math.floor(clamp(S.energy,0,1)*100)+'%')
+ hudText('surgePct',chargePct+'%')
  CHARGE_CONTROLS.forEach((el,i)=>{const off=String(!S.alive||(i===2?S.energy<waveCost():!ready)||(i===3?!jetsReady:activeDash));if(el.getAttribute('aria-disabled')!==off)el.setAttribute('aria-disabled',off)})
  $('actHold').classList.toggle('on',holdCap)
  if($('actHold').getAttribute('aria-pressed')!==String(holdCap))$('actHold').setAttribute('aria-pressed',String(holdCap))
@@ -3716,6 +3735,7 @@ function doWave(){
   banner({ko:'중력파 · 추격 차단',en:'Wave · pursuit broken'},{ko:'1.6초 동안 추격 중단',en:'Pursuit stalled for 1.6s'},4)
  }else banner('◎ GRAVITATIONAL WAVE','spacetime rings — orbits scatter');codexToast('gwave')
 }
+const SALVAGE_WINDOW=2.2
 function salvageOpen(){return S.salvage>0&&S.t<S.salvageUntil&&S.highTier<3}
 function doPulse(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지 // 두 번째 능력 — 대시(사냥)와 다른 선택지: 수확·탈출
@@ -4274,7 +4294,7 @@ function trySave(o){if(!(S.shield>0))return false
  S.mass=Math.max(S.evapFloor*1.8,before*.7);S.tidalT=0;S.combo=0
  // 구제권으로 흩어진 물질의 절반만 남는다. 퀘이사 이후와 일일 도전에는 적용하지 않는다.
  S.salvage=!S.daily&&S.formIdx===2&&S.peak>=LATE_MASS&&S.highTier<3?Math.max(0,(before-S.mass)/2):0
- S.salvageUntil=S.salvage?S.t+2.2:0
+ S.salvageUntil=S.salvage?S.t+SALVAGE_WINDOW:0
  S.invT=Math.max(S.invT,2.2);o.jetStun=Math.max(o.jetStun||0,2.5);o.nmCd=2.5
  S.shake=Math.min(S.shake+0.9,1.2);AU.boom();eatBurst(hole.position.x,hole.position.z,0xffd27a,16)
  const bh=S.formIdx===2,left=S.shield>0?'':(bh?' — no saves left':' — no saves left')
