@@ -715,6 +715,10 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  body:not(.touch) #surge .gauge{width:calc(100% - 112px)}
 }
 @media(max-aspect-ratio:9/10){
+ /* 제트가 열려도 중력파와 붙잡기는 제자리에 두고 경보 아래 빈칸을 쓴다. */
+ body.touch #surge .acts{grid-template-columns:repeat(2,78px)}
+ body.touch #surge .act{padding-inline:5px;gap:4px}
+ body.touch #surge #actFlare{position:absolute;top:0;right:calc(100% + 4px);width:78px}
  body #right .hud-line .lab{margin-top:0!important}
  body #right .hud-line .v{margin-top:0}
  body #right #sval{font-size:17px}
@@ -4682,6 +4686,13 @@ function queueView(){
   viewFrame=0
   const next=readView(),resized=next.w!==view.w||next.h!==view.h
   if(!resized&&next.x===view.x&&next.y===view.y)return
+  // 가로와 세로가 바뀌면 손가락 아래의 단추와 조이스틱 원점은 더 이상 유효하지 않다.
+  // 주소창이나 키보드로 높이만 달라질 때는 같은 방향의 조작을 유지한다.
+  if((next.w>next.h)!==(view.w>view.h)){
+   joyEnd()
+   chargeTouches.clear()
+   if(document.body.classList.contains('touch'))holdCap=false
+  }
   view=next
   applyView(view)
   if(resized){

@@ -25,6 +25,25 @@ try{
    target.dispatchEvent(event)
    return event.defaultPrevented
   }
+  window.dragAndArm=()=>{
+   S.energy=1;S.surgeT=0;hud()
+   const left=touch(3,canvas,70,160),moved=touch(3,canvas,126,160)
+   send('touchstart',canvas,[left],[left])
+   send('touchmove',canvas,[moved],[moved])
+   const buttons=[$('actPulse'),$('actWave')]
+   const points=()=>buttons.map((b,i)=>{
+    const r=b.getBoundingClientRect()
+    return touch(4+i,b,r.x+r.width/2,r.y+r.height/2)
+   })
+   const pressed=points()
+   buttons.forEach((b,i)=>send('touchstart',b,[moved,...pressed.slice(0,i+1)],[pressed[i]]))
+   window.releaseAfterTurn=()=>{
+    const released=points()
+    buttons.forEach((b,i)=>send('touchend',b,released.slice(i+1),[released[i]]))
+    return S.energy
+   }
+   return [steer().mag,chargeTouches.size]
+  }
   const left=touch(1,canvas,95,175),moved=touch(1,canvas,151,175)
   send('touchstart',canvas,[left],[left])
   send('touchmove',canvas,[moved],[moved])
@@ -65,6 +84,22 @@ try{
  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
  assert.deepEqual(await page.evaluate(()=>[S.pulseCount,S.energy,window.compatClicks]),[before+1,0,0])
+ for(const [width,height] of [[390,844],[844,390],[320,568],[568,320]]){
+  assert.deepEqual(await page.evaluate(()=>window.dragAndArm()),[1,2])
+  // 같은 방향에서 주소창만 움직이는 경우는 유지한다.
+  const size=page.viewportSize()
+  await page.setViewportSize({...size,height:size.height-10})
+  await page.waitForFunction(h=>view.h===h,size.height-10)
+  assert.deepEqual(await page.evaluate(()=>[steer().mag,chargeTouches.size]),[1,2])
+  await page.setViewportSize({width,height})
+  await page.waitForFunction(w=>view.w===w,width)
+  const after=await page.evaluate(()=>[steer().mag,chargeTouches.size,window.releaseAfterTurn()])
+  console.log(width,'회전 직후 조향, 예약 기술 수, 이전 손가락을 뗀 후 에너지',after)
+  assert.deepEqual(after,[0,0,1])
+  const before=await page.evaluate(()=>S.pulseCount)
+  await page.tap('#actPulse')
+  assert.deepEqual(await page.evaluate(()=>[S.pulseCount,S.energy]),[before+1,0])
+ }
  assert.deepEqual(errors,[])
  console.log('WebKit 4개 DOM 터치 스킬과 단일 터치 1회 발동 통과, 페이지 에러 0')
 }finally{

@@ -33,20 +33,26 @@ try{
     syncRings();hud()
     const r=$('bearing').getBoundingClientRect()
     const controls=[...document.querySelectorAll('#surge .act')].filter(e=>e.offsetWidth)
-    const gap=Math.min(...controls.map(el=>el.getBoundingClientRect().left))-r.right
-    return {active:!!S.intercept,angle:$('escapeArc').getAttribute('transform'),level:$('escapeArc').dataset.closing,gap,
+    const gap=Math.min(...controls.map(el=>{
+      const b=el.getBoundingClientRect()
+      return Math.max(b.left-r.right,b.top-r.bottom,r.left-b.right,r.top-b.bottom)
+    }))
+    const bounds=controls.concat($('pauseBtn'),$('mute')).map(el=>el.getBoundingClientRect())
+    const inside=b=>b.left>=0&&b.top>=0&&b.right<=view.w&&b.bottom<=view.h
+    const separate=(b,i)=>bounds.slice(i+1).every(d=>b.right<=d.left||d.right<=b.left||b.bottom<=d.top||d.bottom<=b.top)
+    return {inside:bounds.every(inside),separate:bounds.every(separate),active:!!S.intercept,angle:$('escapeArc').getAttribute('transform'),level:$('escapeArc').dataset.closing,gap,
       fits:controls.every(el=>el.clientWidth>=el.scrollWidth&&el.offsetHeight>=44)&&controls.length===(mass>12000?5:4)}
    }
   }
  })
- for(const [width,height] of [[568,320],[667,375],[740,360],[844,390]]){
+ for(const [width,height] of [[320,568],[360,740],[390,844],[430,932],[568,320],[667,375],[740,360],[844,390]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(w=>view.w===w,width)
   for(const lang of ['ko','en'])for(const mass of [600,18000]){
    await page.evaluate(([m,l])=>window.pursuit(m,l),[mass,lang])
    for(const [eta,level] of [[.95,'0'],[.45,'1'],[.15,'2']]){
     const d=await page.evaluate(t=>{const d=window.approach(t);render();return d},eta)
-    assert(d.active&&d.fits&&d.gap>=0,JSON.stringify({width,lang,mass,...d}))
+    assert(d.inside&&d.separate&&d.active&&d.fits&&d.gap>=0,JSON.stringify({width,lang,mass,...d}))
     assert.equal(d.level,level)
     assert.equal(d.angle,'rotate(180)')
     if(process.env.ACC_SHOTS&&lang==="ko"&&eta===.15) {
