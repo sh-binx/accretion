@@ -1,0 +1,63 @@
+// 초행 감속과 무관하게 조석 경계 도달 시간이 알려진 직선 접근을 만든다.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const {webkit}=createRequire(import.meta.url)('playwright')
+const base='http://127.0.0.1:3040/'
+const browser=await webkit.launch()
+try{
+ const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort())
+ await page.addInitScript(()=>{
+  const raf=requestAnimationFrame
+  window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f)
+ })
+ await page.goto(base+'?dev=1&lang=ko')
+ await page.evaluate(()=>{
+  AU.muted=true
+  writeRecord('acc_runs',4)
+  window.pursuit=(mass,lang)=>{
+   setLang(lang,false)
+   const a=__acc
+   a.begin();a.hideOnboard();a.clearField();a.setSpawn(false);a.setMass(mass)
+   a.step(2,25);a.clearField();nemesis=null;nemPending=0
+   S.shield=S.invT=S.vx=S.vz=0;S.energy=.6
+   a.spawnTagged(mass*13/9,6*rad(S.mass),0,'rival')
+   window.approach=(eta,side=1)=>{
+    const o=__accTag
+    o.g.position.x=hole.position.x+side*(1.55*rad(o.mass)+eta*rad(S.mass)*3)
+    o.g.position.z=hole.position.z
+    o.vx=-side*3*rad(S.mass);o.vz=0
+    o.approachAt=S.t-.2
+    syncRings();hud()
+    const r=$('bearing').getBoundingClientRect()
+    const controls=[...document.querySelectorAll('#surge .act')].filter(e=>e.offsetWidth)
+    const gap=Math.min(...controls.map(el=>el.getBoundingClientRect().left))-r.right
+    return {active:!!S.intercept,angle:$('escapeArc').getAttribute('transform'),level:$('escapeArc').dataset.closing,gap,
+      fits:controls.every(el=>el.clientWidth>=el.scrollWidth&&el.offsetHeight>=44)&&controls.length===(mass>12000?5:4)}
+   }
+  }
+ })
+ for(const [width,height] of [[568,320],[667,375],[740,360],[844,390]]){
+  await page.setViewportSize({width,height})
+  await page.waitForFunction(w=>view.w===w,width)
+  for(const lang of ['ko','en'])for(const mass of [600,18000]){
+   await page.evaluate(([m,l])=>window.pursuit(m,l),[mass,lang])
+   for(const [eta,level] of [[.95,'0'],[.45,'1'],[.15,'2']]){
+    const d=await page.evaluate(t=>{const d=window.approach(t);render();return d},eta)
+    assert(d.active&&d.fits&&d.gap>=0,JSON.stringify({width,lang,mass,...d}))
+    assert.equal(d.level,level)
+    assert.equal(d.angle,'rotate(180)')
+    if(process.env.ACC_SHOTS&&lang==="ko"&&eta===.15) {
+      await page.waitForFunction(()=>+getComputedStyle(document.getElementById("massbar")).opacity>.98)
+      await page.screenshot({path:process.env.ACC_SHOTS+'/'+width+'-'+mass+'.png'})
+    }
+   }
+   const angle=await page.evaluate(()=>window.approach(.15,-1).angle)
+   assert.equal(angle,'rotate(0)')
+  }
+  console.log(width,'한영 4·5버튼과 경보 3단계 통과')
+ }
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

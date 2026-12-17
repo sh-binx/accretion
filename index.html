@@ -694,6 +694,13 @@ body.low-view.touch #right .hud-line{display:flex;justify-content:flex-end;align
 body.low-view.touch #right .hud-line .lab{margin-top:0!important}
 body.low-view.touch #right .hud-line .v{margin-top:0}
 body.low-view.touch #surge .acts{grid-template-columns:repeat(3,minmax(74px,auto))}
+/* 작은 가로 화면에서도 추격자의 방위를 가리지 않고 중력파의 자리를 유지한다. */
+@media(max-width:760px){
+ body.low-view.touch #surge .acts{grid-template-columns:repeat(2,78px)}
+ body.low-view.touch #surge .act{padding-inline:5px;gap:4px}
+ body.low-view.touch #surge #actHold{grid-area:2/2}
+ body.low-view.touch #surge #actFlare{grid-column:1/-1;grid-row:3}
+}
 body.low-view.touch #apex{max-width:calc(39% - var(--edge-left) - 12px)}
 @media(max-width:730px){
  #surge .act kbd{display:none}
@@ -728,6 +735,8 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 #massbar #drain.recover{color:#acf4d3}
 #bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
 body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block}
+#escapeArc .closing,#escapeArc .urgent{visibility:hidden}
+#escapeArc:is([data-closing="1"],[data-closing="2"]) .closing,#escapeArc[data-closing="2"] .urgent{visibility:visible}
 #surge #actPulse.reclaim{position:relative;border-color:#f8cb87}
 #surge #actPulse.reclaim::after{content:"";position:absolute;left:3px;right:3px;bottom:2px;height:3px;transform-origin:left;transform:scaleX(var(--remaining));background:#f8cb87}
 #surge #actPulse.reclaim[aria-disabled="false"]::after{background:#08604b}
@@ -787,6 +796,8 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 <div id="vig"></div>
 <svg id="bearing" aria-hidden="true" viewBox="-100 -100 200 200" fill="none">
  <g id="escapeArc">
+  <path class="closing" d="M-83 -19L-68 0 -83 19 -75 0Z" fill="#ff7551" stroke="#340e22" stroke-width="2"/>
+  <path class="urgent" d="M-95 -19L-82 0 -95 19 -89 0Z" fill="#ffda91" stroke="#340e22" stroke-width="2"/>
   <path d="M-54 -44A70 70 0 0 0-54 44" stroke="#210e1e" stroke-width="8"/>
   <path d="M-54 -44A70 70 0 0 0-54 44" stroke="#ff775b" stroke-width="4" stroke-dasharray="16 3"/>
   <path d="M-83 -8L-71 0L-83 8Z" fill="#ffc3a1" stroke="#561626" stroke-width="2"/>
@@ -3467,6 +3478,10 @@ function escapeHeading(danger){
  }
  if(prior!==best)S.escapeAt=S.t
  S.escapeDir=best
+ // 한 프레임의 상대 속도로 예측한 조석권 도달 시간이다. 깜박임 없이 접근할수록 바깥에 표식이 더해진다.
+ const eta=approachTime(danger)
+ const closing=eta<=.25?'2':eta<=.5?'1':'0'
+ if($('escapeArc').dataset.closing!==closing)$('escapeArc').dataset.closing=closing
  $('escapeArc').setAttribute('transform','rotate('+Math.round(away*180/Math.PI)+')')
  $('escapeTip').setAttribute('transform','rotate('+best*45+')')
  return ['→','↘','↓','↙','←','↖','↑','↗'][best]

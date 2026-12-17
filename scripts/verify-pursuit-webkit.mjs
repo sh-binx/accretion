@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 const errors=[]
-async function fly(seed,previous,commands,policy,slot,guide=false){
+async function fly(seed,previous,commands,policy,slot,guide=false,interval=400){
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  try{
   page.on('pageerror',e=>errors.push(e.message))
@@ -18,7 +18,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false){
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands,policy,slot,guide})=>{
+  return await page.evaluate(({seed,commands,policy,slot,guide,interval})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
@@ -48,7 +48,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false){
      pull,wave:!reserve&&!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
    }
    const inputs=[]
-   const steps=slot!=null?16:policy?12:4
+   const steps=slot!=null?interval/25:policy?12:4
    const picks=[]
    let offers=0,taken=0,lastOffer=0,recovered=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
@@ -86,8 +86,8 @@ async function fly(seed,previous,commands,policy,slot,guide=false){
      }
     }
    }
-   return {tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
-  },{seed,commands,policy,slot,guide})
+   return {wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+  },{seed,commands,policy,slot,guide,interval})
  }finally{await page.close()}
 }
 try{
@@ -134,12 +134,15 @@ try{
    assert(guided.goal||guided.tip?.includes('50%'))
   }
  }
- if(process.argv.includes('--draft')){
+ // --guided는 실제 초행 감속을 반영하고 입력 간격만 바꿔 시간과 실패 경로를 기록한다.
+ const guided=process.argv.includes('--guided')
+ for(const interval of guided?[300,400]:process.argv.includes('--draft')?[400]:[]){
   const groups=[[],[],[]]
   for(let seed=2044;seed<2068;seed++){
    const choices=[]
    for(const slot of [0,1,2]){
-    const row=await fly(seed,null,null,null,slot)
+    const row=await fly(seed,null,null,null,slot,guided,interval)
+    if(!row.goal)console.log('미도달',interval,seed,slot,row.tip)
     groups[slot].push(row)
     assert(row.picks.length>0)
     const first=row.picks[0]
@@ -156,7 +159,7 @@ try{
   const median=a=>{a.sort((x,y)=>x-y);return (a[11]+a[12])/2}
   for(const [i,rows] of groups.entries()){
    const goals=rows.filter(r=>r.goal).length
-   console.log('초행',i+1,{goals,first:median(rows.map(r=>r.picks[0].time)),end:median(rows.map(r=>r.time))})
+   console.log('초행',interval,i+1,{goals,wall:median(rows.map(r=>r.wall)),first:median(rows.map(r=>r.picks[0].time)),end:median(rows.map(r=>r.time))})
    assert(goals>=20)
   }
  }
