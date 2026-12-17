@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 const errors=[]
-async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,resume=false){
+async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,resume=false,exit=false){
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  try{
   page.on('pageerror',e=>errors.push(e.message))
@@ -18,12 +18,13 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands,policy,slot,guide,interval,resume})=>{
+  return await page.evaluate(({seed,commands,policy,slot,guide,interval,resume,exit})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
    AU.muted=true;writeRecord('acc_runs',slot==null?3:0);__acc.begin();__acc.hideOnboard()
    // 위험 천체 가까이를 피하면서 질량을 모으고 은하 중심으로 접근한다.
+   const exits=[]
    function steer(){
     const hr=rad(S.mass),p=hole.position
     let best=Infinity,x=0,z=0
@@ -41,6 +42,11 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
     }
     if(S.mass>14500){x=galCore.position.x-p.x;z=galCore.position.z-p.z}
     if(S.intercept&&S.escapeDir!=null){x=Math.cos(S.escapeDir*Math.PI/4);z=Math.sin(S.escapeDir*Math.PI/4)}
+    if(exit&&!S.intercept&&coreEscape()){
+     hud()
+     const angle=Number($('escapeTip').getAttribute('transform').slice(7,-1))*Math.PI/180
+     exits.push(+S.t.toFixed(3));x=Math.cos(angle);z=Math.sin(angle)
+    }
     const len=Math.hypot(x,z)||1
     const pull=S.energy>=1&&(salvageOpen()?policy!=='skip':S.peak<1200)
     const reserve=(policy==='save'||policy==='skip')&&S.shield>0
@@ -125,8 +131,8 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
-  },{seed,commands,policy,slot,guide,interval,resume})
+   return {exits,capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+  },{seed,commands,policy,slot,guide,interval,resume,exit})
  }finally{await page.close()}
 }
 // 7624124의 자동 조향을 100ms 단위 입력으로 고정한다. 안내가 개선되면 새 조향은 같은 교대 지점을 지나지 않는다.
@@ -153,6 +159,20 @@ async function checkCrossings(){
 }
 try{
  await checkCrossings()
+ if(process.argv.includes('--core')){
+  let before=0,after=0
+  for(let seed=2044;seed<2068;seed++){
+   const saved=await fly(seed,null,null,'save')
+   const guided=await fly(seed,null,null,'save',null,false,300,false,true)
+   if(saved.goal)before++
+   if(guided.goal)after++
+   if(guided.exits.length||!saved.goal)console.log('중심 이탈',seed,guided.exits.slice(0,4),guided.exits.length,
+    saved.capture?.source||'도달',+saved.time.toFixed(3),guided.capture?.source||'도달',+guided.time.toFixed(3))
+   if(saved.capture?.source==='core')assert(guided.exits.length&&guided.goal,'중심 이탈 실패 '+seed)
+   if(saved.goal)assert(guided.goal,'기존 성공 경로 손실 '+seed)
+  }
+  console.log('구제 우선 24경로 전후',before,after)
+ }
  if(process.argv.includes('--losses')){
   const cases=[[2049,'core'],[2054,'rival'],[2056,'rival'],[2058,'core']]
   for(const [seed,source] of cases){

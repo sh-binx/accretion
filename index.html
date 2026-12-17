@@ -788,6 +788,7 @@ body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block;z-index:8}
 #surge.threat .gauge:after{content:"";position:absolute;left:50%;top:-3px;width:2px;height:10px;background:#ffcd99;box-shadow:0 0 3px #11050b}
 #surge.threat .lab,#massbar #drain.intercept{color:#ffbd9e}
 #surge.threat .fill{background:#ffbd9e}
+#massbar #drain.evacuate{width:fit-content;font-variant-numeric:tabular-nums;background:#090f20ed;box-shadow:0 0 0 3px #090f20ed}
 #massbar #drain.turned{color:#91f7ff;font-weight:650;font-variant-numeric:tabular-nums}
 #feedwrap{background:#02091cba;padding:6px 9px;border-radius:3px}
 #feedwrap #feedbar{background:#657a9b80}
@@ -3608,9 +3609,10 @@ function hudText(id,text){const el=$(id);if(el.textContent!==text)el.textContent
 // 0.1초씩 1초를 내다본다. 같은 방향을 유지할 때의 속도 수렴은 25ms 물리 4틱을 합산한다.
 function escapeHeading(danger){
  const p=hole.position,hr=rad(S.mass),speed=flightSpeed()
- const away=Math.atan2(p.z-danger.g.position.z,p.x-danger.g.position.x)
+ const origin=danger?danger.g.position:galCore.position
+ const away=Math.atan2(p.z-origin.z,p.x-origin.x)
  const first=(Math.round(away/(Math.PI/4))+8)%8
- const prior=S.escapeDir
+ const prior=danger?S.escapeDir:null
  // 은하 중심은 일반 천체 목록 바깥에 있다. 반동으로 티어를 잃은 직후에는 목표도 위험물이 된다.
  const coreR=coreBoundary(hr),cx=galCore.position.x-p.x,cz=galCore.position.z-p.z
  const lethal=galCore.visible&&!coreEaten&&S.tierIdx<3&&cx*cx+cz*cz<(coreR+speed+hr*6)**2
@@ -3672,15 +3674,25 @@ function escapeHeading(danger){
   if(risk<bestRisk){best=i;bestRisk=risk}
   if(!risk)break
  }
- if(prior!==best)S.escapeAt=S.t
- S.escapeDir=best
+ // 은하 중심은 반격 대상이 아니다. 추격자의 이전 퇴로와 교대 시각은 그대로 둔다.
+ if(danger){
+  if(prior!==best)S.escapeAt=S.t
+  S.escapeDir=best
+ }
  // 한 프레임의 상대 속도로 예측한 조석권 도달 시간이다. 깜박임 없이 접근할수록 바깥에 표식이 더해진다.
- const eta=approachTime(danger)
+ const eta=danger?approachTime(danger):(Math.hypot(cx,cz)-coreR)/speed
  const closing=eta<=.25?'2':eta<=.5?'1':'0'
  if($('escapeArc').dataset.closing!==closing)$('escapeArc').dataset.closing=closing
  $('escapeArc').setAttribute('transform','rotate('+Math.round(away*180/Math.PI)+')')
  $('escapeTip').setAttribute('transform','rotate('+best*45+')')
  return ['→','↘','↓','↙','←','↖','↑','↗'][best]
+}
+// 퀘이사 질량을 잃은 직후에는 목표 화살표를 따라가면 죽는다. 최대 속도 0.65초 이내에 퇴로로 바꾼다.
+function coreEscape(){
+ if(!S.alive||S.tierIdx>=3||coreEaten||!galCore.visible)return false
+ const p=hole.position,c=galCore.position
+ const limit=coreBoundary(rad(S.mass))+flightSpeed()*.65
+ return (c.x-p.x)**2+(c.z-p.z)**2<limit*limit
 }
 function hud(){
  hudText('mval',S.mass<1?S.mass.toFixed(2):fmtBig(S.mass))
@@ -3694,10 +3706,10 @@ function hud(){
  hudText('objectiveAt',coreGoal?'':next?fmtBig(goal)+' M☉':'')
  const ko=LANG==='ko',sig=S.signal
  let line
- const danger=S.intercept
+ const danger=S.intercept,exitCore=!danger&&coreEscape()
  const chargePct=S.energy>=1?100:clamp(Math.floor(S.energy*100+1e-8),0,99)
  const reclaim=!danger&&salvageOpen(),pullReady=S.energy>=1&&S.surgeT<=0
- $('bearing').classList.toggle('on',!!danger)
+ $('bearing').classList.toggle('on',!!danger||exitCore)
  $('surge').classList.toggle('threat',!!danger)
  if(danger){
   const arrow=escapeHeading(danger)
@@ -3707,6 +3719,10 @@ function hud(){
    const repel=COARSE?(ko?'중력파 탭':'Tap Wave'):(ko?'E 중력파':'E Wave')
    line=(ko?'포식 위험 · ':'Danger · ')+arrow+' '+move+(wave?' / '+repel+' 50%':'')
   }else line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
+ }else if(exitCore){
+  const arrow=escapeHeading(null)
+  const left=(Math.ceil(S.invT*10)/10).toFixed(1)
+  line=(ko?'중심 이탈 ':'Exit core ')+arrow+(S.invT>0?(ko?' · 보호 ':' · Safe ')+left+(ko?'초':'s'):'')
  }else if(reclaim){
   const left=(Math.ceil((S.salvageUntil-S.t)*10)/10).toFixed(1)
   const missing=100-chargePct
@@ -3733,9 +3749,10 @@ function hud(){
  else if(S.scaleUntil>S.t)line=(ko?'시야 확장 · 축척 ×':'View expanded · scale ×')+Math.pow(10,gridStep)
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
  hudText('drain',line)
- $('drain').classList.toggle('turned',!danger&&!salvageOpen()&&!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
+ $('drain').classList.toggle('turned',!exitCore&&!danger&&!salvageOpen()&&!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
  $('drain').classList.toggle('signal',!!sig)
- $('drain').classList.toggle('intercept',!!danger)
+ $('drain').classList.toggle('intercept',!!danger||exitCore)
+ $('drain').classList.toggle('evacuate',exitCore)
  $('actWave').classList.toggle('counter',!!danger)
  const pulse=$('actPulse')
  if(reclaim){
@@ -3745,8 +3762,8 @@ function hud(){
   pulse.classList.remove('reclaim')
   pulse.style.removeProperty('--remaining')
  }
- $('drain').classList.toggle('waiting',reclaim&&!pullReady)
- $('drain').classList.toggle('recover',!danger&&(reclaim?pullReady:sig==='feeding'||sig==='nebula'))
+ $('drain').classList.toggle('waiting',!exitCore&&reclaim&&!pullReady)
+ $('drain').classList.toggle('recover',!exitCore&&!danger&&(reclaim?pullReady:sig==='feeding'||sig==='nebula'))
  const progress=coreGoal?0:next?clamp((S.mass-lower)/(goal-lower),0,1):1
  $('mfill').style.width=(progress*100)+'%'
  $('phaseArc').style.strokeDashoffset=188.496*(1-progress)
