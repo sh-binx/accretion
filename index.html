@@ -2699,6 +2699,11 @@ let msgUntil=0, msgPri=0, activeFact=null
 function pushMsg(m){
  if(onbT)return                                   // 인트로는 모달 — 그동안은 아무것도 띄우지 않는다
  if(MSGQ.some(x=>x.key===m.key))return            // 같은 메시지 중복 대기 방지
+ // 같은 프레임에 들어온 제트와 포식 경보도 읽던 도감을 밀어낸다.
+ // 우선 알림이 만료 시각을 지우기 전에 한 번만 보관한다.
+ if(activeFact&&m.pri>msgPri&&msgUntil>performance.now()&&!MSGQ.some(x=>x.key===activeFact.key)){
+  MSGQ.push({...activeFact,resumed:true})
+ }
  MSGQ.push(m)
  MSGQ.sort((a,b)=>b.pri-a.pri)                    // 높은 우선순위가 앞으로
  if(MSGQ.length>4)MSGQ.length=4                   // 백로그가 길어지면 오래된 저순위부터 버린다
@@ -2714,8 +2719,8 @@ function pumpMsg(now){
   hideMsgs();msgUntil=msgPri=0
   pushMsg({...interrupted,resumed:true})
  }
- if(S.intercept&&msgPri<3&&(!MSGQ.length||MSGQ[0].pri<3)){
-  if(msgUntil){hideMsgs();msgUntil=0}
+ if(S.intercept&&(msgPri<3||now>=msgUntil)&&(!MSGQ.length||MSGQ[0].pri<3)){
+  if(msgUntil){hideMsgs();msgUntil=msgPri=0}
   return
  }
  if(now<msgUntil)return
@@ -4003,6 +4008,7 @@ function doFlare(){
   if(swept)popup(hole.position,trk('SWEPT')+' ×'+swept,'#bfe8ff')
   if(hit)banner({ko:'추격 차단',en:'Pursuit broken'},
    {ko:'라이벌이 '+stun+'초 동안 추격과 흡수를 멈춥니다',en:'Rivals stop chasing and feeding for '+stun+'s'},3)
+  else if(COARSE&&view.h<=360)banner({en:'Twin jets',ko:'양극 분출'},{en:'Recoil boost',ko:'반동으로 가속'},3)
   else banner('☄ JET FLARE','both poles blast — the axis is swept and you are kicked clear',3)}
  if(!S.flareSeen){S.flareSeen=true;codexToast('quasar')}
 }

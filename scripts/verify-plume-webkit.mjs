@@ -173,6 +173,53 @@ try{
    console.log(width,report.x,report.long,JSON.stringify(report))
    if(report.hole||report.arc||report.hit.length||report.clash.length||!report.resumed||!report.warning)row.conflicts.push('focus-'+x)
   }
+  // 도감이 열린 바로 그 프레임에 제트가 우선하면 단서를 잃거나 오래된 도움말이 남아서는 안 된다.
+  if(width>height)for(const hit of [false,true])for(const x of [72,120,160,175,230]){
+   const jet=await page.evaluate(([x,hit])=>{
+    S.intercept=null;S.feeds=[];hideMsgs();msgPri=msgUntil=0;MSGQ.length=0
+    joyStart({clientX:x,clientY:view.h-114,identifier:15})
+    pushMsg({kind:'c',type:'disk',pri:1,key:'entry'});hud()
+    if(!activeFact)throw Error('도감 진입 실패')
+    const now=performance.now()
+    S.feeds=Array.from({length:3},()=>({t:1,dur:2,deep:.16}))
+    const rival=objects.find(o=>o.type==='rival'&&!o.eaten)
+    if(!rival)throw Error('제트 표적 없음')
+    rival.mass=S.mass*2;rival.jetStun=0
+    rival.g.position.copy(hole.position);rival.g.position.x+=hit?20:2000
+    S.energy=1;S.flareSeen=true
+    banner('Jet unlocked','',2,'jetHelp')
+    doFlare();hud();pumpMsg(now+400);hud()
+    const notice=$('banner'),feed=$('feedwrap').getBoundingClientRect()
+    const panel=notice.getBoundingClientRect()
+    const overlaps=r=>r.left<panel.right&&r.right>panel.left&&r.top<panel.bottom&&r.bottom>panel.top
+    const shown=hit===(rival.jetStun>0)&&msgPri===3&&notice.style.opacity==='1'&&!MSGQ.some(m=>m.key==='jetHelp')
+    const clashes=['joy','surge','right','hud','pauseBtn'].filter(id=>overlaps($(id).getBoundingClientRect()))
+    if(overlaps(feed))clashes.push('feed')
+    if(feed.bottom>view.h/2-42&&feed.top<view.h/2+42&&feed.left<view.w/2+42&&feed.right>view.w/2-42)clashes.push('center')
+    window.jetAt=now
+    return {shown,clashes,hit}
+   },[x,hit])
+   if(process.env.ACC_SHOTS&&x===160){
+    await page.waitForFunction(()=>Number(getComputedStyle($('banner')).opacity)>.97)
+    await page.screenshot({path:process.env.ACC_SHOTS+(hit?'/jet-hit-':'/jet-')+width+'.png'})
+   }
+   jet.back=await page.evaluate(()=>{
+    const now=window.jetAt
+    // 제트 알림 직후에도 포식 경보가 유지되면 도감과 일반 알림은 가려야 한다.
+    S.intercept={};S.feeds=[]
+    banner('Feed','',2,'other')
+    pumpMsg(now+2300)
+    if($('banner').style.opacity==='1'||activeFact||MSGQ.filter(m=>m.key==='entry').length!==1)
+     throw Error('포식 경보를 일반 알림이 가림')
+    S.intercept=null
+    pumpMsg(now+2400);pumpMsg(now+4300);pumpMsg(now+4700)
+    const back=activeFact?.type==='disk'&&activeFact.resumed===true
+    joyEnd()
+    return back
+   })
+   console.log('제트',width,x,JSON.stringify(jet))
+   if(!jet.shown||jet.clashes.length||!jet.back)row.conflicts.push('jet-'+x)
+  }
   if(process.env.ACC_SHOTS&&width>height){
    for(const x of [120,175,230]){
     await page.evaluate(x=>{
@@ -185,8 +232,15 @@ try{
     },x)
     await page.waitForFunction(()=>getComputedStyle($('feedwrap')).opacity==='1'&&getComputedStyle($('codex')).opacity==='0')
     await page.screenshot({path:process.env.ACC_SHOTS+'/escape-'+width+'-'+x+'.png'})
-    await page.evaluate(()=>{S.intercept=null;S.feeds=[];hud()})
-    await page.waitForFunction(()=>$('codex').classList.contains('on')&&Number(getComputedStyle($('codex')).opacity)>.97,null,{timeout:4500})
+    const resume=await page.evaluate(()=>{
+     S.intercept=null;S.feeds=[];hud()
+     return {open:$('codex').classList.contains('on'),pending:MSGQ.map(m=>m.key),key:activeFact?.key}
+    })
+    assert.deepEqual(resume,{open:true,pending:[],key:'entry'})
+    await page.waitForFunction(()=>$('codex').classList.contains('on')&&Number(getComputedStyle($('codex')).opacity)>.97,null,{polling:50,timeout:6000}).catch(async e=>{
+     console.log('도감 전환 중단',width,x,await page.evaluate(()=>[$('codex').className,getComputedStyle($('codex')).opacity,document.visibilityState,$('codex').getAnimations().map(a=>[a.playState,a.currentTime])]))
+     throw e
+    })
     await page.screenshot({path:process.env.ACC_SHOTS+'/stick-'+width+'-'+x+'.png'})
    }
   }
