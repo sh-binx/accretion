@@ -698,9 +698,21 @@ body.low-view #apex{top:calc(105px + var(--safe-top))}
 :where(body.low-view) #combo{top:calc(62px + var(--safe-top));font-size:20px}
 body.low-view #codex{max-width:min(240px,calc(50vw - 94px - var(--edge-left)))}
 body.low-view.touch :is(#codex,#banner){bottom:calc(71px + var(--safe-bottom))}
-body.low-view #feedwrap{bottom:calc(69px + var(--safe-bottom));width:180px}
+body.low-view #feedwrap{bottom:calc(var(--feed-bottom,69px) + var(--safe-bottom));width:180px}
 body.low-view #choice .cc{padding:10px 11px}
 body.low-view #choice .cwhy{font-size:10.5px}
+/* 왼손과 안내가 겹치면 일시정지와 능력 사이에 가로로 배치한다. */
+body.low-view.touch :is(#banner,#codex).thumb-side{
+ max-width:var(--dock-width);padding:5px 7px;overflow-wrap:anywhere;line-height:1.35
+}
+body.low-view.touch #feedwrap.steer{left:var(--feed-x);width:var(--feed-width);transform:none}
+body.low-view.touch :is(#banner,#codex).thumb-dock{
+ font-size:11px;line-height:1.35;
+ left:var(--dock-x);bottom:calc(10px + var(--safe-bottom));width:var(--dock-width);max-width:none;
+ padding:5px 9px;background:#091628ed;border-radius:0 5px 5px 0;transform:none
+}
+body.low-view.touch .thumb-dock :is(.b,.s,b,span){display:inline;margin:0;line-height:1.35}
+body.low-view.touch .thumb-dock :is(.b,b){font-size:12px;margin-right:8px}
 /* Compact the flight instruments before a three-row ability grid crowds the HUD. */
 body.low-view.touch #right .hud-line{display:flex;justify-content:flex-end;align-items:baseline;gap:7px}
 body.low-view.touch #right .hud-line .lab{margin-top:0!important}
@@ -1492,9 +1504,6 @@ function comboOn(){return S.combo>=2&&S.alive&&(performance.now()-S.comboAt<comb
 // 최대 회전 커 블랙홀(a = M)은 이론적 한계까지 회전한 상태다. 더는 스핀업이 불가능하고
 // 강착 효율이 42%에 이른다 — 문자 그대로 '완전한' 블랙홀. 강착으로 스핀업하고, 이후 스핀다운한다.
 // 콤보 단계는 먹기를 멈추면 바로 풀리므로, 최상단만은 '10초 래치'로 붙잡아 절정을 느끼게 한다.
-const SCALE_TIP={m:{en:'◇ SCALE ×10',ko:'◇ 축척 ×10'},
- s:{en:'the view pulls back ten-fold — you have outgrown this neighbourhood',
-    ko:'시야가 열 배 물러났다 — 이 동네를 넘어섰다'}}   // 5.19에서 그리드를 없앴는데 문구가 '격자 한 칸'을 말하고 있었다(2026-09-26 수리)
 const HOLD_TIP={m:{en:'◍ NEW — HOLD TO BANK',ko:'◍ 새 동작 — 붙잡아 쌓기'},
  s:{en:'hold C (or ◍ HOLD) to catch bodies into orbit instead of eating — slower, but worth far more',
     ko:'C(또는 ◍ 붙잡기)를 누르고 있으면 먹는 대신 궤도에 붙잡는다 — 느리지만 훨씬 많이 번다'},
@@ -2450,7 +2459,43 @@ let joyTouchId=null,joyOn=false,joyOx=0,joyOy=0,joyX=0,joyZ=0,joyMag=0
 const chargeTouches=new Map()
 let chargeSpent=0
 // 조향 원점은 손을 떼기 전까지 고정된다. 거리 경보가 가려질 쪽이면 건너편에 붙인다.
+// 화면을 매 프레임 측정하지 않는다. 새 안내나 새 조향 원점에서만 빈자리를 찾는다.
+function dockMessage(el){
+ $('feedwrap').style.removeProperty('--feed-bottom')
+ el.classList.remove('thumb-dock','thumb-side')
+ if(!joyOn||!document.body.classList.contains('low-view'))return
+ const rect=el.getBoundingClientRect(),joy=joyEl.getBoundingClientRect()
+ if(joy.right+12<rect.left||joy.left-12>rect.right||joy.bottom+12<rect.top||joy.top-12>rect.bottom)return
+ const start=Math.max($('pauseBtn').getBoundingClientRect().right+8,joy.right+20)
+ const end=$('surge').getBoundingClientRect().left-8
+ if(end-start<135){
+  const space=joy.left-rect.left-8
+  if(space>=90){
+   el.style.setProperty('--dock-width',space+'px')
+   el.classList.add('thumb-side')
+  }
+  return
+ }
+ el.style.setProperty('--dock-x',(start-view.x)+'px')
+ el.style.setProperty('--dock-width',Math.min(420,end-start)+'px')
+ el.classList.add('thumb-dock')
+ const height=el.offsetHeight
+ if(height>53)$('feedwrap').style.setProperty('--feed-bottom',(height+16)+'px')
+}
 function dockAlert(){
+ const feed=$('feedwrap')
+ feed.classList.remove('steer')
+ if(joyOn&&document.body.classList.contains('low-view')){
+  const joy=joyEl.getBoundingClientRect(),r=feed.getBoundingClientRect()
+  const x=joy.right+8,end=$('surge').getBoundingClientRect().left-8
+  if(joy.bottom+12>r.top&&joy.left<r.right&&x>r.left&&end-x>=86){
+   feed.style.setProperty('--feed-x',(x-view.x)+'px')
+   feed.style.setProperty('--feed-width',Math.min(180,end-x)+'px')
+   feed.classList.add('steer')
+  }
+ }
+ if($('banner').style.opacity==='1')dockMessage($('banner'))
+ if($('codex').classList.contains('on'))dockMessage($('codex'))
  document.body.classList.toggle('stick-left',joyOn&&joyOx-view.x<view.w*.5&&joyOy-view.y<(view.h<=430?215:350))
 }
 function joyStart(t){joyTouchId=t.identifier;joyMag=0;joyOx=t.clientX;joyOy=t.clientY;joyEl.style.left=(t.clientX-view.x)+'px';joyEl.style.top=(t.clientY-view.y)+'px';joyEl.classList.remove('off');joyThumb.style.transform='translate(-50%,-50%)';joyOn=true;dockAlert()}
@@ -2657,7 +2702,7 @@ function pushMsg(m){
  if(MSGQ.length>4)MSGQ.length=4                   // 백로그가 길어지면 오래된 저순위부터 버린다
  if(m.pri>msgPri||m.key==='salvage')msgUntil=0                       // 더 중요한 게 왔으면 즉시 교체
 }
-function hideMsgs(){$('banner').style.opacity=0;$('codex').classList.remove('on')}
+function hideMsgs(){$('feedwrap').style.removeProperty('--feed-bottom');$('banner').style.opacity=0;$('codex').classList.remove('on')}
 function pumpMsg(now){
  if(onbT){hideMsgs();return}
  if(S.intercept&&msgPri<3&&(!MSGQ.length||MSGQ[0].pri<3)){
@@ -2674,11 +2719,13 @@ function pumpMsg(now){
  if(m.kind==='b'){
   $('banner').dataset.key=m.key
   $('bmain').textContent=m.main;$('bsub').textContent=m.sub||'';$('banner').style.opacity=1
+  dockMessage($('banner'))
   msgUntil=now+1700; banT=msgUntil
  }else{
   const nu=CODEX.count(),tot=CODEX.total()
   $('codex').innerHTML='<b>'+trk('◆ CODEX')+' '+nu+'/'+tot+' · '+esc(cName(m.type)||m.type)+'</b><span>'+esc(cFact(m.type)||'')+'</span>'
   $('codex').classList.add('on')
+  dockMessage($('codex'))
   msgUntil=now+3200; codexT=msgUntil
   AU.ui()
  }
@@ -3445,22 +3492,23 @@ function updateCamera(dt){
  // 평면의 지평선(가로선)과 시선축 격자선(세로선)이 '십자 아티팩트'로 보인다 — 구도 전환과 같은 속도로 페이드.
  // 오너가 그리드를 네 번 물었다(사각형 점 · 효용 · 중간에 나옴 · 왜 필요한가).
  // 네 번 설명이 필요한 장치는 실패한 장치다. 기능(유일한 절대 기준자)은 남기되
- // '눈에 걸리는 물건'이 되지 않도록 존재감을 절반 이하로 낮춘다 — 축척 전환 배너가 성장을 말해 준다.
- const gWant=0   // 그리드 제거(오너 4회 질의) — 축척 전환 배너가 성장을 말하는 역할을 대신한다
+ // '눈에 걸리는 물건'이 되지 않도록 존재감을 절반 이하로 낮춘다 — 축척 전환 안내가 성장을 말해 준다.
+ const gWant=0   // 그리드 제거(오너 4회 질의) — 축척 전환 안내가 성장을 말하는 역할을 대신한다
  // 그리드 눈금은 고정 26이었다 — 고질량(camDist 535)에서 셀이 화면에 너무 촘촘해
  // 선이 가늘어지고 불규칙해졌다(오너: 어느 순간부터 그리드가 끊긴다).
  // 지도처럼 10배씩 축척을 전환한다. 부수 효과가 본질이다 — 전환되는 순간 세상이 한 단계
  // 물러나며 '내가 그만큼 커졌다'가 눈에 보인다. 고정 눈금은 그걸 못 보여줬다.
  {const camD=cam.position.distanceTo(hole.position)
   const k=Math.max(0,Math.round(Math.log10(Math.max(1,camD/54))))
-  if(k!==gridStep){gridStep=k
+  if(k!==gridStep){
+   // 숫자는 현재 축척이다. 질량을 잃어 시야가 좁아질 때에는 성장 안내를 취소한다.
+   S.scaleUntil=k>gridStep&&S.alive?S.t+3:0
+   gridStep=k
    const cell=GRID_CELL*Math.pow(10,k)
    const rep=(GRID_CELL*4000)/cell
    gridTex.repeat.set(rep,rep);gridTex.offset.set(0.5,0.5)
    gridFlash=1
-   // 말없이 반짝이기만 하면 '왜 갑자기 격자가 나오지?'로 읽힌다(오너 리포트) —
-   // 이 전환이 곧 성장 신호이므로 그렇게 말해 준다.
-   if(k>0&&S.alive)banner(T(SCALE_TIP.m),T(SCALE_TIP.s).replace('{n}',fmtBig(cell)),3)}}   // 보이는 변화엔 설명이 따라야 한다
+  }}
  if(gridFlash>0)gridFlash=Math.max(0,gridFlash-(dt||0.016)*2.2)   // 전환을 한 번 반짝여 '의도된 일'로 읽히게
  gridMesh.material.opacity+=(gWant-gridMesh.material.opacity)*Math.min(1,(dt||0.016)*3)
  gridMesh.material.opacity=Math.min(1,gridMesh.material.opacity*(1+1.1*gridFlash))
@@ -3635,6 +3683,8 @@ function hud(){
  }
  else if(S.focusUntil>S.t)line=(ko?'집중 강착 · ':'Focused flow · ')+(S.focusUntil-S.t).toFixed(1)+(ko?'초':'s')
  else if(focusAvailable()&&pullReady)line=ko?'당기기 · 2초간 흡수 강화':'Pull · boost gas yield for 2s'
+ // 조향 원점을 가리는 별도 배너 대신 일반 증발 안내 자리를 잠시 쓴다.
+ else if(S.scaleUntil>S.t)line=(ko?'시야 확장 · 축척 ×':'View expanded · scale ×')+Math.pow(10,gridStep)
  else line=L(['Absorb bodies with unbroken rings','Feed to offset stellar wind','Feed to offset evaporation'][form])
  hudText('drain',line)
  $('drain').classList.toggle('turned',!danger&&!salvageOpen()&&!sig&&!!(S.turnTarget||S.turnWonUntil>S.t))
@@ -4488,7 +4538,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
- S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
+ S.scaleUntil=0;S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
  S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=1+(typeof metaLv==='function'?metaLv('shield'):0);S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
