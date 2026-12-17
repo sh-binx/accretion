@@ -3113,7 +3113,10 @@ function syncRings(){
   const food=canConsume(o),rival=o.type==='rival'
   // 모든 블랙홀에 경보를 제공한다. 보호가 끝나는 순간에 겹칠 추격자도 미리 보여 준다.
   if(rival&&!food&&S.formIdx===2&&S.invT<=.4&&S.surgeT<=0&&S.t>=S.waveUntil){
-   const t=approachTime(o),current=S.intercept===o
+   // 진입 경계(1.55배)를 스칠 때 같은 적의 경보가 매 조향마다 사라지지 않게 한다.
+   // 초행 감속 구간은 이미 예고 시간이 길어 해제 거리를 추가로 늘리지 않는다.
+   const current=S.intercept===o
+   const t=approachTime(o,current&&!guided?1.59:1.55)
    // 먼 궤도는 0.14초 연속으로 조석권에 들어올 때만 알린다. 근접·급접근과 초행자의 정면 위험은 즉시 알린다.
    if(t<(guided?1.35:1.15)+(current ? .12 : 0)){
     if(o.approachAt==null)o.approachAt=S.t
@@ -3613,12 +3616,18 @@ function escapeHeading(danger){
  const chase=4.6*huntRamp()*(1+hr*.6)
  const decay=.875**4,drift=.025*.875/(1-.875)*(1-decay)
  let best=first,bestRisk=Infinity
- for(const offset of [0,-1,1,-2,2]){
+ // 추격자가 교대해 새 후보 다섯 곳이 모두 위험하면 방금 안내한 퇴로도 다시 평가한다.
+ // 마지막 예측 표본에서의 포식 비용이 확장 기준이다. 첫 위험이 바뀌어도 막힌 쪽으로 꺾지 않는다.
+ const lethalCost=12,decayPerStep=.04
+ const recent=prior!=null&&S.t-S.escapeAt<.15
+ const previousOffset=recent?(prior-first+12)%8-4:0
+ for(const offset of Math.abs(previousOffset)>2?[0,-1,1,-2,2,previousOffset]:[0,-1,1,-2,2]){
+  if(Math.abs(offset)>2&&bestRisk<lethalCost*(1-9*decayPerStep))break
   const i=(first+offset+8)%8,angle=i*Math.PI/4
   const ux=Math.cos(angle)*speed,uz=Math.sin(angle)*speed
   // 방향을 바꾼 뒤 0.15초 안에 추격자가 교대해도 기존 퇴로가 여전히 안전하면 유지한다.
   // 포식·충돌 비용이 커진 경우에는 시간 잠금 없이 다른 길을 고른다.
-  const turn=prior!=null&&prior!==i&&S.t-S.escapeAt<.15
+  const turn=recent&&prior!==i
   let risk=Math.abs(offset)*.22+(turn ? .52 : 0)
   if(lethal){
    let x=cx,z=cz,lag=1,worst=0
@@ -3647,8 +3656,8 @@ function escapeHeading(danger){
     const d=Math.sqrt(x*x+z*z)
     const depth=Math.max(0,1.25-d/radius)
     // 포식 경계를 넘는 경로를 우선 피하고, 차선으로 조석 손실과 충돌을 줄인다.
-    const cost=rival?depth*depth*6+(d<.72*o.r?12:0):depth*1.5
-    worst=Math.max(worst,cost*(1-.04*n))
+    const cost=rival?depth*depth*6+(d<.72*o.r?lethalCost:0):depth*1.5
+    worst=Math.max(worst,cost*(1-decayPerStep*n))
     if(rival){
      const pull=o.jetStun>n*.1?0:chase*(o.nemesis?1.35:1)/Math.max(.01,d)
      vx-=(vx+x*pull)*.15;vz-=(vz+z*pull)*.15

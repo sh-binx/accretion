@@ -51,6 +51,8 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
    const steps=slot!=null?interval/25:policy?12:4
    const picks=[]
    let offers=0,taken=0,lastOffer=0,recovered=0
+   const corridor=[]
+   let previousThreat=null,endedAt=-1,startedAt=-1,brief=0,reappeared=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
    for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
     const c=commands?commands[i]:steer()
@@ -71,14 +73,24 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      if(salvageOpen()&&S.salvageUntil!==lastOffer){offers++;lastOffer=S.salvageUntil}
      if(S.intercept){
       const dir=escapeHeading(S.intercept)
-      if(last===null)alerts++
+      if(seed===2065&&S.t>=58.37&&S.t<=58.53)corridor.push(dir)
+      if(last===null){
+       alerts++
+       if(previousThreat===S.intercept&&S.t-endedAt<.2)reappeared++
+       startedAt=S.t
+      }
       else if(last!==dir){
        changes++
        if(prior===dir&&S.t<until)flips++
        prior=last;until=S.t+.15
       }
       last=dir
-     }else last=prior=null
+      previousThreat=S.intercept
+      endedAt=S.t
+     }else{
+      if(last!==null&&S.t-startedAt<=.1+1e-7)brief++
+      last=prior=null
+     }
      updateCore(dt);updateCamera(dt);cam.updateMatrixWorld()
      if(choiceOpen){
       const cards=window.__choicePick,card=cards[(slot??0)%cards.length]
@@ -89,7 +101,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+   return {brief,reappeared,corridor,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
   },{seed,commands,policy,slot,guide,interval,resume})
  }finally{await page.close()}
 }
@@ -101,7 +113,21 @@ try{
   const next=await fly(seed,null,prior?.inputs)
   if(prior){
    old.push(prior)
-   for(const k of ['alerts','goal','time','mass'])assert.equal(next[k],prior[k],seed+' 동일 입력 '+k)
+   // 교대 시험에서는 짧은 경보 두 개가 하나로 이어질 수 있다. 실제 진행과 소비한 파동은 동일해야 한다.
+   const same=process.argv.includes('--handover')?['goal','time','mass','waves','saves']:['alerts','goal','time','mass']
+   for(const k of same)assert.equal(next[k],prior[k],seed+' 동일 입력 '+k)
+  }
+  if(seed===2065){
+   console.log('추격자 교대 25ms',prior?.corridor,next.corridor)
+   assert(next.corridor.length>=4&&!next.corridor.includes('←'),'추격자 교대 중 포식 경로로 유도')
+   if(process.argv.includes('--handover')){
+    const live=previous?await fly(seed):next
+    for(const row of [prior,live].filter(Boolean)){
+     const {time,goal,alerts,brief,reappeared,flips}=row
+     console.log('화살표를 따라간 판',seed,{time,goal,alerts,brief,reappeared,flips})
+    }
+    assert(live.goal&&live.flips===0)
+   }
   }
   results.push(next)
  }
@@ -110,7 +136,16 @@ try{
   return {goals:total('goal'),alerts:total('alerts'),changes:total('changes'),flips:total('flips')}
  }
  const now=summary(results)
- if(previous)console.log('기존',summary(old))
+ if(previous){
+  console.log('기존',summary(old))
+  if(process.argv.includes('--handover')){
+   const total=(rows,k)=>rows.reduce((n,row)=>n+row[k],0)
+   for(const key of ['alerts','brief','reappeared','flips']){
+    console.log(key,total(old,key),total(results,key))
+    assert(total(results,key)<=total(old,key),'추격자 교대 후 증가 '+key)
+   }
+  }
+ }
  console.log('네 번째 판 24경로',now)
  assert.ok(now.alerts>100&&now.goals>=22)
  assert.ok(now.flips<=now.alerts*.01,'150ms 안에 같은 방향으로 돌아온 횟수가 경보 100회당 1회 초과')
