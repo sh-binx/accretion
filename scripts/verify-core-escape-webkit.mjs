@@ -20,7 +20,7 @@ try{
    window.recoil=(x,z)=>{
     const a=__acc
     a.begin();a.hideOnboard();a.clearField();a.setSpawn(false);a.setMass(15000)
-    a.step(2,25);a.clearField();nemesis=null;nemPending=999
+    a.step(2,25);a.clearField();nemesis=null;nemPending=S.t+12
     S.shield=1;S.invT=S.vx=S.vz=0;S.energy=.6
     const r=coreBoundary(rad(10500))-2
     hole.position.set(galCore.position.x+x*r,0,galCore.position.z+z*r)
