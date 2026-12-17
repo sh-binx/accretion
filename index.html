@@ -1580,7 +1580,7 @@ function applyJets(){const on=S.formIdx===2&&S.tierIdx>=3
  if(on&&!jetsReady&&S.alive&&!S.jetSeen){S.jetSeen=true
   banner({en:'Jet unlocked',ko:'제트 개방'},COARSE?
    {en:'Tap Jet to blast both poles and recoil away.',ko:'제트를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'}:
-   {en:'Press F to blast both poles and recoil away.',ko:'F를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'},3)}
+   {en:'Press F to blast both poles and recoil away.',ko:'F를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'},2,'jetHelp')}
  jetsReady=on
  // 평상시엔 보이지 않는다(오너). 정지 상태의 제트는 플레어보다 수십 배 어두워 실제로도 잘 안 보인다.
  if(!on)jets.visible=false
@@ -2670,6 +2670,7 @@ function pumpMsg(now){
  if((m.kind==='c'&&$('banner').style.opacity==='1')||(m.kind==='b'&&$('codex').classList.contains('on'))){hideMsgs();MSGQ.unshift(m);msgUntil=now+320;return}
  hideMsgs();msgPri=m.pri
  if(m.kind==='b'){
+  $('banner').dataset.key=m.key
   $('bmain').textContent=m.main;$('bsub').textContent=m.sub||'';$('banner').style.opacity=1
   msgUntil=now+1700; banT=msgUntil
  }else{
@@ -2872,7 +2873,7 @@ function localizeControls(){
  $('mute').setAttribute('aria-label',L('Mute'))
  renderFullscreen()
 }
-function banner(main,sub,pri){pushMsg({kind:'b',pri:pri||2,main:L(main),sub:L(sub),key:'b:'+L(main)})}   // 키는 문자열로 — {en,ko} 객체가 '[object Object]'로 뭉쳐 서로를 중복으로 지우던 것 방지
+function banner(main,sub,pri,key){pushMsg({kind:'b',pri:pri||2,main:L(main),sub:L(sub),key:key||'b:'+L(main)})}   // 키는 문자열로 — {en,ko} 객체가 '[object Object]'로 뭉쳐 서로를 중복으로 지우던 것 방지
 function codexToast(type){
  if(!CODEX.discover(type))return                  // 발견은 항상 기록한다(표시는 큐가 결정)
  pushMsg({kind:'c',pri:1,type,key:'c:'+type})
@@ -3169,6 +3170,11 @@ function update(dt){
    const e2=Math.max(1,ex*ex+ez*ez), g2=a2.mass/e2
    if(g2>o.domR){o.domR=g2;o.domA=a2}}}
  for(let i=objects.length-1;i>=0;i--){const o=objects[i]
+  if(o.ejected){ // 제트에 실린 잔해는 흡수 애니메이션과 중력에서 제외한다.
+   o.g.position.x+=o.vx*dt;o.g.position.z+=o.vz*dt;o.g.rotation.y+=o.spin*dt*4
+   o.g.scale.multiplyScalar(Math.exp(-7*dt))
+   o.eatT-=dt;if(o.eatT<=0)releaseObj(o)
+   continue}
   if(o.eaten){ // 먹은 주체 쪽으로 빨려든다 — 라이벌이 먹은 것까지 플레이어에게 날아오던 버그 수리
    const dst=(o.eatBy&&!o.eatBy.eaten&&objects.indexOf(o.eatBy)>=0)?o.eatBy.g.position:hole.position
    o.g.position.lerp(dst,Math.min(1,dt*(o.eatFast?16:9)));o.g.scale.multiplyScalar(Math.pow(0.001,dt));o.eatT-=dt;if(o.eatT<=0)releaseObj(o);continue}
@@ -3867,21 +3873,24 @@ function doFlare(){
  // ── 축 양쪽을 한 번에 청소 ──
  {const hr0=rad(S.mass)
   const ax=Math.cos(jets.rotation.y),az=-Math.sin(jets.rotation.y)
+  // 이미 쏜 제트의 조작 안내와 직전 포획 표시는 실시간 결과와 겹치지 않게 내린다.
+  const help=MSGQ.findIndex(m=>m.key==='jetHelp')
+  if(help>=0)MSGQ.splice(help,1)
+  if($('banner').dataset.key==='jetHelp'&&$('banner').style.opacity==='1')msgUntil=0
   const fired=launchDisk(ax,az)   // 쌓아 둔 원반을 탄약으로 — 제트는 안쪽 원반에서 쏘아 올려진다
  const reach=hr0*(JET_LEN+0.1)*fm,wide=hr0*JET_TIP*1.35*fm
-  let swept=0
+  const stun=3+Math.min(6,fired)*.25
+  let swept=0,hit=false
   for(let k=objects.length-1;k>=0;k--){const o=objects[k]
    if(o.eaten||feedOf(o))continue
    const ox=o.g.position.x-hole.position.x,oz=o.g.position.z-hole.position.z
    const along=ox*ax+oz*az, perp=Math.abs(ox*az-oz*ax)
    if(Math.abs(along)>reach||perp>wide)continue        // abs → 양쪽 모두
    if(o.type==='rival'){                               // 블랙홀은 밀 수 없다 — 원반만 날린다
-    if(!o.jetStun){eatBurst(o.g.position.x,o.g.position.z,0x9fd8ff,6)
-     if(!S.jetStunSeen){S.jetStunSeen=true;banner('☄ DISK STRIPPED','your jet blew its gas away — it cannot feed',3)}}
-    o.jetStun=3.0;continue}
-   const dd=Math.max(0.001,Math.hypot(ox,oz)),nx=ox/dd,nz=oz/dd
-   o.vx+=nx*(52+hr0*2.4);o.vz+=nz*(52+hr0*2.4)         // 축 밖으로 날려 보낸다
-   o.eaten=true;o.eatT=0.34;o.eatBy=null;o.eatFast=false
+    if(!(o.jetStun>0))eatBurst(o.g.position.x,o.g.position.z,0x9fd8ff,6)
+    hit=true;o.jetStun=Math.max(o.jetStun||0,stun);continue}
+   const dd=Math.hypot(ox,oz)
+   ejectBody(o,dd?ox/dd:ax,dd?oz/dd:az,52+hr0*2.4,.34)
    // 질량은 안 들어온다(제트는 뿜는 것) — 풀려난 에너지만 점수.
    // 점수는 '먹었다면 얻었을 것'에 묶는다. 절대 질량에 비례시켰더니 후반에 폭주해
    // 초당 380만점이 나왔고(상한 12만/초) 정상 플레이가 조작으로 거부될 수준이었다.
@@ -3889,8 +3898,10 @@ function doFlare(){
    S.score+=Math.round(eatEq*13*0.35)                  // 먹었을 때의 35% — 질량을 못 얻는데 더 후하면 앞뒤가 안 맞는다
    eatBurst(o.g.position.x,o.g.position.z,0xbfe8ff,8);swept++}
   S.sweptLast=swept
-  if(swept)popup(hole.position,trk('SWEPT')+' ×'+swept,'#bfe8ff')}
- banner('☄ JET FLARE','both poles blast — the axis is swept and you are kicked clear',3)
+  if(swept)popup(hole.position,trk('SWEPT')+' ×'+swept,'#bfe8ff')
+  if(hit)banner({ko:'추격 차단',en:'Pursuit broken'},
+   {ko:'라이벌이 '+stun+'초 동안 추격과 흡수를 멈춥니다',en:'Rivals stop chasing and feeding for '+stun+'s'},3)
+  else banner('☄ JET FLARE','both poles blast — the axis is swept and you are kicked clear',3)}
  if(!S.flareSeen){S.flareSeen=true;codexToast('quasar')}
 }
 function doWave(){
@@ -4222,15 +4233,21 @@ function updateDisk(dt){
 }
 function clearDisk(){for(const d of (S.disk||[]))if(d.g)disposeBody(d.g);if(S.disk)S.disk.length=0}
 // 제트는 안쪽 원반에서 쏘아 올려진다 — 쌓아 둔 것을 탄약으로 쓴다
+function ejectBody(o,dx,dz,speed,ttl){
+ o.eaten=true;o.ejected=true;o.eatT=ttl
+ o.g.userData.halo.visible=false
+ o.vx=dx*speed;o.vz=dz*speed
+}
 function launchDisk(ax,az){
  const D=S.disk;if(!D||!D.length)return 0
+ const slot=popSlot.findIndex(p=>p?.group==='capture')
+ if(slot>=0){clearInterval(popSlot[slot].iv);popSlot[slot].el.remove();popSlot[slot]=null}
  let n=0
  for(const d of D){
   if(d.g){d.g.position.set(hole.position.x+Math.cos(d.ang)*d.r,0,hole.position.z+Math.sin(d.ang)*d.r)
-   spawnObj('rock',Math.max(0.3,d.mass),d.g.position.x,d.g.position.z)
-   const o=objects[objects.length-1]
-   const sp=42+rad(S.mass)*2.2
-   o.vx=ax*sp+rnd(-6,6);o.vz=az*sp+rnd(-6,6)
+   const o=spawnObj('rock',Math.max(0.3,d.mass),d.g.position.x,d.g.position.z)
+   const x=Math.cos(d.ang),z=Math.sin(d.ang),pole=x*ax+z*az<0?-1:1
+   ejectBody(o,ax*pole+.25*x,az*pole+.25*z,42+rad(S.mass)*2.2,.55)
    eatBurst(d.g.position.x,d.g.position.z,0xbfe4ff,8)
    disposeBody(d.g)}
   n++
@@ -4449,7 +4466,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  S.waveCount=0;S.nmCount=0;S.wormCount=0;S.surgeCount=0;S.remCount=0;S.crashCount=0;S.nebCount=0;S.pulseCount=0 // 업적용 런 카운터
  for(let k=0;k<popSlot.length;k++){if(popSlot[k]){clearInterval(popSlot[k].iv);popSlot[k].el.remove();popSlot[k]=null}}
  S.boost=0;S.grazeSeen=false;S.jetSeen=false
- placeCore();S.markIdx=0;S.spinX=0;S.spinZ=0;S.spinTarget=null;S.jetStunSeen=false
+ placeCore();S.markIdx=0;S.spinX=0;S.spinZ=0;S.spinTarget=null
  NO_SPAWN=false;FORCE_UI=false;MSGQ.length=0;msgUntil=0;msgPri=0   // 새 판은 항상 스폰 켜짐·메시지 비움(검증용 플래그가 다음 판까지 남던 누수 수리)
  gainEl=null;gainSum=0;gainT=0;gainSlot=-1
  S.recoilUntil=0
