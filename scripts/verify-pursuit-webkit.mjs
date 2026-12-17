@@ -51,7 +51,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
    const steps=slot!=null?interval/25:policy?12:4
    const picks=[]
    let offers=0,taken=0,lastOffer=0,recovered=0
-   const corridor=[]
+   const corridor=[],charge=[]
    let previousThreat=null,endedAt=-1,startedAt=-1,brief=0,reappeared=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
    for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
@@ -73,7 +73,9 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      if(salvageOpen()&&S.salvageUntil!==lastOffer){offers++;lastOffer=S.salvageUntil}
      if(S.intercept){
       const dir=escapeHeading(S.intercept)
-      if(seed===2065&&S.t>=58.37&&S.t<=58.53)corridor.push(dir)
+      if((seed===2065&&S.t>=58.37&&S.t<=58.53)||(seed===2064&&S.t>=56.57&&S.t<=56.79)){
+       corridor.push(dir);charge.push([S.energy,waveCost(),S.counterSince])
+      }
       if(last===null){
        alerts++
        if(previousThreat===S.intercept&&S.t-endedAt<.2)reappeared++
@@ -101,11 +103,34 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {brief,reappeared,corridor,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+   return {brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
   },{seed,commands,policy,slot,guide,interval,resume})
  }finally{await page.close()}
 }
+// 7624124의 자동 조향을 100ms 단위 입력으로 고정한다. 안내가 개선되면 새 조향은 같은 교대 지점을 지나지 않는다.
+// 한 자리마다 가로 3방향, 세로 3방향, 흡인과 파동 두 비트를 담는다.
+const crossings={
+ 2064:'55555566111155885865555558777221121202222120030a11111101333333333305113333333333337877077776551111188887h777776788336361188875858778c3333333366666866677655588222222225252525555555572g78788787782666663366363633c25252525252566666776676767888222272222222222b52222800013330322133c66666777777773370777611066666000003778878777777600000333666777557822276667555555222222111155552525033351112120800032201113368885110663333066373077701011112000333222000000333355l5555333333377776683055l5251111012222111135511111111111p11111p11111717181111111q111111p111116111p111117222161726172372',
+ 2065:'555555661111558858666663633333311110336b22225533330300303112000000355555555111102222777887875555522h5555527776677666767688h885550000000001010010100022211h22155a58858857777278768777773655h6666333666611112122255211112252332221122211110311001112333002235533022366363636300066671112000002338888885i5551111888552220022588557711277i7776652776667787717777583366111333362222222221o22888i88888j855555857666678222222255111111p111111111q11111771717177171p111117777338303555555555588888855322111o111118171711775555558665k558850117171555558558555577766677711p11111p1111171717171717171717717177738383'
+}
+async function checkCrossings(){
+ for(const seed of [2064,2065]){
+  const commands=Array.from(crossings[seed],letter=>{
+   const k=parseInt(letter,36)
+   return {x:k%3-1,z:Math.floor(k/3)%3-1,pull:!!(Math.floor(k/9)&1),wave:k>=18}
+  })
+  const run=await fly(seed,null,commands)
+  console.log('고정 입력 교대',seed,run.corridor,run.flips)
+  assert(run.corridor.length>=4&&run.flips===0,'교대 중 경보 재반전 또는 경로 누락 '+seed)
+  if(seed===2064){
+   assert(run.charge.every(([energy,cost,since])=>energy<cost&&cost===.5&&since==null),'충전 미달을 반격 기회로 기록')
+   console.log('2064 충전',run.charge.map(([energy])=>Math.round(energy*100)))
+  }
+  if(seed===2065)assert(!run.corridor.includes('←'),'추격자 교대 중 포식 경로로 유도')
+ }
+}
 try{
+ await checkCrossings()
  const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
  const results=[],old=[]
  for(let seed=2044;seed<2068;seed++){
@@ -119,7 +144,7 @@ try{
   }
   if(seed===2065){
    console.log('추격자 교대 25ms',prior?.corridor,next.corridor)
-   assert(next.corridor.length>=4&&!next.corridor.includes('←'),'추격자 교대 중 포식 경로로 유도')
+   if(next.corridor.length)assert(!next.corridor.includes('←'),'추격자 교대 중 포식 경로로 유도')
    if(process.argv.includes('--handover')){
     const live=previous?await fly(seed):next
     for(const row of [prior,live].filter(Boolean)){

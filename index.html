@@ -3620,6 +3620,8 @@ function escapeHeading(danger){
  // 마지막 예측 표본에서의 포식 비용이 확장 기준이다. 첫 위험이 바뀌어도 막힌 쪽으로 꺾지 않는다.
  const lethalCost=12,decayPerStep=.04
  const recent=prior!=null&&S.t-S.escapeAt<.15
+ // 중력파를 쓸 충전이 모이지 않았을 때는 위협이 교대한 직후에도 방향 전환 비용을 적용한다.
+ const switching=S.energy<.5&&S.t-S.alertAt<.15
  const previousOffset=recent?(prior-first+12)%8-4:0
  for(const offset of Math.abs(previousOffset)>2?[0,-1,1,-2,2,previousOffset]:[0,-1,1,-2,2]){
   if(Math.abs(offset)>2&&bestRisk<lethalCost*(1-9*decayPerStep))break
@@ -3627,7 +3629,7 @@ function escapeHeading(danger){
   const ux=Math.cos(angle)*speed,uz=Math.sin(angle)*speed
   // 방향을 바꾼 뒤 0.15초 안에 추격자가 교대해도 기존 퇴로가 여전히 안전하면 유지한다.
   // 포식·충돌 비용이 커진 경우에는 시간 잠금 없이 다른 길을 고른다.
-  const turn=recent&&prior!==i
+  const turn=prior!=null&&prior!==i&&(recent||switching)
   let risk=Math.abs(offset)*.22+(turn ? .52 : 0)
   if(lethal){
    let x=cx,z=cz,lag=1,worst=0
