@@ -48,6 +48,15 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      pull,wave:!reserve&&!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
    }
    const inputs=[]
+   // 패배 화면이 현재 추격자를 지우기 직전에 원인과 마지막 연속 반격 시간을 읽는다.
+   let capture=null
+   const record=reportLoss
+   reportLoss=(cause,mass,source,attacker)=>{
+    const pursuit=attacker&&attacker===S.intercept
+    capture={seed,cause,source,t:+S.t.toFixed(3),energy:+S.energy.toFixed(2),shield:S.shield,saves:S.saves,pursuit:!!pursuit,
+     warn:pursuit?Math.round((S.t-S.alertAt)*1000):null,ready:pursuit&&S.counterSince!=null?Math.round((S.t-S.counterSince)*1000):null}
+    record(cause,mass,source,attacker)
+   }
    const steps=slot!=null?interval/25:policy?12:4
    const picks=[]
    let offers=0,taken=0,lastOffer=0,recovered=0
@@ -116,7 +125,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+   return {capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
   },{seed,commands,policy,slot,guide,interval,resume})
  }finally{await page.close()}
 }
@@ -144,6 +153,20 @@ async function checkCrossings(){
 }
 try{
  await checkCrossings()
+ if(process.argv.includes('--losses')){
+  const cases=[[2049,'core'],[2054,'rival'],[2056,'rival'],[2058,'core']]
+  for(const [seed,source] of cases){
+   const saved=await fly(seed,null,null,'save')
+   const wave=await fly(seed,null,null,'wave')
+   console.log('구제 우선',seed,saved.capture??'도달',saved.tip??'', '중력파 우선 도달',wave.goal)
+   // 생존 경로가 새로 생겨도 허용한다. 다른 원인으로 패배하면 다시 분석한다.
+   assert(wave.goal)
+   if(!saved.goal){
+    assert.equal(saved.capture?.source,source)
+    if(saved.tip?.includes('쓸 수 있었습니다'))assert(saved.capture.ready>=150)
+   }
+  }
+ }
  const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
  const results=[],old=[]
  for(let seed=2044;seed<2068;seed++){
