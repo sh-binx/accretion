@@ -705,6 +705,8 @@ body.low-view #choice .cwhy{font-size:10.5px}
 body.low-view.touch :is(#banner,#codex).thumb-side{
  max-width:var(--dock-width);padding:5px 7px;overflow-wrap:anywhere;line-height:1.35
 }
+body.low-view.touch #feedwrap.clear-center{bottom:calc(11px + var(--safe-bottom))}
+body.low-view.touch #feedwrap.clear-center #feedlbl{white-space:nowrap;letter-spacing:0}
 body.low-view.touch #feedwrap.steer{left:var(--feed-x);width:var(--feed-width);transform:none}
 body.low-view.touch :is(#banner,#codex).thumb-dock{
  font-size:11px;line-height:1.35;
@@ -763,7 +765,7 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 #massbar #drain.signal{font-size:12px;font-weight:650;color:#ffb497;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #080917}
 #massbar #drain.recover{color:#acf4d3}
 #bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
-body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block}
+body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block;z-index:8}
 #escapeArc .closing,#escapeArc .urgent{visibility:hidden}
 #escapeArc:is([data-closing="1"],[data-closing="2"]) .closing,#escapeArc[data-closing="2"] .urgent{visibility:visible}
 #surge #actPulse.reclaim{position:relative;border-color:#f8cb87}
@@ -2693,7 +2695,7 @@ let codexT=0
 // 배너·코덱스가 각자 독립 발화해 좁은 화면에서 겹쳤다. 이제 한 번에 하나만 띄우고 나머지는 줄 선다.
 // 우선순위: 3=전이/마일스톤 같은 사건, 2=일반 배너, 1=코덱스 발견. 높은 게 오면 낮은 건 밀린다.
 const MSGQ=[]
-let msgUntil=0, msgPri=0
+let msgUntil=0, msgPri=0, activeFact=null
 function pushMsg(m){
  if(onbT)return                                   // 인트로는 모달 — 그동안은 아무것도 띄우지 않는다
  if(MSGQ.some(x=>x.key===m.key))return            // 같은 메시지 중복 대기 방지
@@ -2702,14 +2704,25 @@ function pushMsg(m){
  if(MSGQ.length>4)MSGQ.length=4                   // 백로그가 길어지면 오래된 저순위부터 버린다
  if(m.pri>msgPri||m.key==='salvage')msgUntil=0                       // 더 중요한 게 왔으면 즉시 교체
 }
-function hideMsgs(){$('feedwrap').style.removeProperty('--feed-bottom');$('banner').style.opacity=0;$('codex').classList.remove('on')}
+function hideMsgs(){activeFact=null;$('feedwrap').style.removeProperty('--feed-bottom');$('banner').style.opacity=0;$('codex').classList.remove('on')}
 function pumpMsg(now){
  if(onbT){hideMsgs();return}
+ // 읽다가 경보가 뜬 도감은 한 번만 대기열로 돌린다. 조향 중에는 중앙 시야부터 확보한다.
+ const deferFact=!!S.intercept||(COARSE&&view.h<=360&&S.feeds.length>0)
+ if(deferFact&&activeFact&&now<msgUntil){
+  const interrupted=activeFact
+  hideMsgs();msgUntil=msgPri=0
+  pushMsg({...interrupted,resumed:true})
+ }
  if(S.intercept&&msgPri<3&&(!MSGQ.length||MSGQ[0].pri<3)){
   if(msgUntil){hideMsgs();msgUntil=0}
   return
  }
  if(now<msgUntil)return
+ if(deferFact&&MSGQ[0]?.kind==='c'){
+  if(msgUntil){hideMsgs();msgUntil=msgPri=0}
+  return
+ }
  if(!salvageOpen()&&MSGQ[0]?.key==='salvage')MSGQ.shift()
  const m=MSGQ.shift()
  if(!m){if(msgUntil){hideMsgs();msgUntil=0;msgPri=0}return}
@@ -2724,10 +2737,11 @@ function pumpMsg(now){
  }else{
   const nu=CODEX.count(),tot=CODEX.total()
   $('codex').innerHTML='<b>'+trk('◆ CODEX')+' '+nu+'/'+tot+' · '+esc(cName(m.type)||m.type)+'</b><span>'+esc(cFact(m.type)||'')+'</span>'
+  activeFact=m
   $('codex').classList.add('on')
   dockMessage($('codex'))
   msgUntil=now+3200; codexT=msgUntil
-  AU.ui()
+  if(!m.resumed)AU.ui()
  }
 }
 // ── 배너·힌트 한국어 사전 ──
@@ -3718,7 +3732,10 @@ function hud(){
   // 동시 흡수 수를 라벨에 — 슬롯이 늘어난 게 보여야 성장이 체감된다
   // 파고들면 조석력(1/r³)으로 빨라진다 — 규칙이 있어도 안 보이면 없는 것과 같다.
   const fast=S.feeds.some(f=>f.deep>0.12)
-  $('feedlbl').textContent=trk('DEVOURING')+(S.feeds.length>1?' ×'+S.feeds.length:'')+(fast?trk(' · CLOSER = FASTER'):'')
+  const count=S.feeds.length>1?' ×'+S.feeds.length:''
+  const compact=COARSE&&view.h<=360
+  hudText('feedlbl',compact?(fast?(ko?'가속 흡수':'Fast'):(ko?'흡수':'Absorb'))+count
+   :trk('DEVOURING')+count+(fast?trk(' · CLOSER = FASTER'):''))
   $('feedlbl').style.color=fast?'#ffcf4a':''
   $('feedfill').style.filter=fast?'brightness(1.5)':''}
  else fw.classList.remove('on')
@@ -3752,6 +3769,9 @@ function hud(){
   cel.style.color=cb?cb.col:'#ffcf4a'}
  if(onbT&&performance.now()>onbT)hideOnboard()
  pumpMsg(performance.now())
+ // 아래에 놓인 긴급 안내와 충돌하지 않을 때만 게이지를 내린다.
+ fw.classList.toggle('clear-center',COARSE&&view.h<=360&&S.feeds.length>0&&
+  !($('banner').style.opacity==='1'&&$('banner').classList.contains('thumb-dock')))
  const su=$('surge');su.classList.toggle('on',S.alive)
  $('surgeFill').style.width=(S.energy*100)+'%'
  const ready=S.energy>=1;su.classList.toggle('ready',ready)

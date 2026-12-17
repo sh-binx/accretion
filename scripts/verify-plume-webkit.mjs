@@ -134,16 +134,59 @@ try{
    if(a.getBoundingClientRect().left>=view.w/2)conflicts.push('release')
    return conflicts
   })
+  if(width>height)for(const x of [72,120,160,175,230]){
+   const report=await page.evaluate(x=>{
+    S.intercept=null;S.feeds=[];hideMsgs();msgPri=msgUntil=0;MSGQ.length=0
+    joyStart({clientX:x,clientY:view.h-114,identifier:15})
+    const long=Object.keys(FACTS).sort((a,b)=>cFact(b).length-cFact(a).length)[0]
+    pushMsg({kind:'c',type:long,pri:1,key:'entry'});hud()
+    S.feeds=Array.from({length:3},()=>({t:1,dur:2,deep:.16}))
+    hud()
+    const feed=$('feedwrap'),codex=$('codex')
+    const overlap=(a,b)=>a.right>b.left&&b.right>a.left&&a.top<b.bottom&&b.top<a.bottom
+    const central=(el,r)=>{
+     const b=el.getBoundingClientRect()
+     return Math.hypot(Math.max(b.left-view.w/2,view.w/2-b.right,0),Math.max(b.top-view.h/2,view.h/2-b.bottom,0))<r
+    }
+    const clips=()=>['joy','surge','pauseBtn','mute','apex','right','hud'].filter(id=>overlap(feed.getBoundingClientRect(),$(id).getBoundingClientRect()))
+    const blocked=central(feed,42)||(codex.classList.contains('on')&&central(codex,42))
+    const hit=clips()
+    const count=$('feedlbl')
+    if(!count.textContent.includes('×3')||count.scrollWidth>count.clientWidth+1)hit.push('count')
+    if(codex.classList.contains('on')&&overlap(feed.getBoundingClientRect(),codex.getBoundingClientRect()))hit.push('codex')
+    // 8방위 어느 쪽으로 회피해도 비워둘 원 전체를 검사한다.
+    S.intercept={g:{position:hole.position.clone().add(new THREE.Vector3(0,0,-130))},mass:S.mass*2,r:rad(S.mass*2),vx:0,vz:0}
+    hud()
+    const radius=$('bearing').getBoundingClientRect().width/2
+    if(!radius||$('codex').classList.contains('on'))hit.push('obscured')
+    if(Number(getComputedStyle($('bearing')).zIndex)<=Number(getComputedStyle($('joy')).zIndex))hit.push('behind-stick')
+    for(let i=0;i<10;i++)hud()
+    if(MSGQ.filter(m=>m.key==='entry').length!==1)hit.push('queue')
+    const arc=central(feed,radius)
+    const clash=clips()
+    const warning=$('drain').classList.contains('intercept')
+    S.intercept=null;S.feeds=[];hud();pumpMsg(performance.now()+400)
+    const resumed=codex.classList.contains('on')&&codex.textContent.includes(cFact(long))
+    joyEnd()
+    return {x,long,hole:blocked,hit,arc,clash,resumed,warning}
+   },x)
+   console.log(width,report.x,report.long,JSON.stringify(report))
+   if(report.hole||report.arc||report.hit.length||report.clash.length||!report.resumed||!report.warning)row.conflicts.push('focus-'+x)
+  }
   if(process.env.ACC_SHOTS&&width>height){
    for(const x of [120,175,230]){
     await page.evaluate(x=>{
      joyStart({clientX:x,clientY:view.h-114,identifier:15})
      hideMsgs();msgPri=msgUntil=0;MSGQ.length=0
      pushMsg({kind:'c',type:'rival',pri:1,key:'entry'});hud()
-     $('feedwrap').classList.add('on')
-     $('feedlbl').textContent=trk('DEVOURING')+' ×3'+trk(' · CLOSER = FASTER')
+     S.feeds=Array.from({length:3},()=>({t:1,dur:2,deep:.16}))
+     S.intercept={g:{position:hole.position.clone().add(new THREE.Vector3(0,0,-130))},mass:S.mass*2,r:rad(S.mass*2),vx:0,vz:0}
+     hud()
     },x)
-    await page.waitForFunction(()=>getComputedStyle($('codex')).opacity==='1')
+    await page.waitForFunction(()=>getComputedStyle($('feedwrap')).opacity==='1'&&getComputedStyle($('codex')).opacity==='0')
+    await page.screenshot({path:process.env.ACC_SHOTS+'/escape-'+width+'-'+x+'.png'})
+    await page.evaluate(()=>{S.intercept=null;S.feeds=[];hud()})
+    await page.waitForFunction(()=>$('codex').classList.contains('on')&&Number(getComputedStyle($('codex')).opacity)>.97,null,{timeout:4500})
     await page.screenshot({path:process.env.ACC_SHOTS+'/stick-'+width+'-'+x+'.png'})
    }
   }
