@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 const errors=[]
-async function fly(seed,previous,commands,policy,slot){
+async function fly(seed,previous,commands,policy,slot,guide=false){
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  try{
   page.on('pageerror',e=>errors.push(e.message))
@@ -18,7 +18,7 @@ async function fly(seed,previous,commands,policy,slot){
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands,policy,slot})=>{
+  return await page.evaluate(({seed,commands,policy,slot,guide})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
@@ -63,7 +63,10 @@ async function fly(seed,previous,commands,policy,slot){
     }
     if(c.wave)doWave()
     for(let j=0;j<steps&&S.alive&&!coreEaten;j++){
-     ms+=25;update(.025)
+     ms+=25
+     // 초행 감속 중에도 입력 간격은 벽시계 기준으로 유지한다.
+     const dt=guide?flightDelta(.025):.025
+     update(dt)
      if(salvageOpen()&&S.salvageUntil!==lastOffer){offers++;lastOffer=S.salvageUntil}
      if(S.intercept){
       const dir=escapeHeading(S.intercept)
@@ -75,7 +78,7 @@ async function fly(seed,previous,commands,policy,slot){
       }
       last=dir
      }else last=prior=null
-     updateCore(.025);updateCamera(.025);cam.updateMatrixWorld()
+     updateCore(dt);updateCamera(dt);cam.updateMatrixWorld()
      if(choiceOpen){
       const cards=window.__choicePick,card=cards[(slot??0)%cards.length]
       picks.push({time:S.t,card:card.id,options:cards.map(b=>b.id)})
@@ -83,8 +86,8 @@ async function fly(seed,previous,commands,policy,slot){
      }
     }
    }
-   return {inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
-  },{seed,commands,policy,slot})
+   return {tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+  },{seed,commands,policy,slot,guide})
  }finally{await page.close()}
 }
 try{
@@ -122,6 +125,15 @@ try{
   }
  }
  // 초행 설정에서 400ms 간격으로 조작하고, 같은 판에서 다른 위치의 카드를 계속 골라 본다.
+ if(process.argv.includes('--feedback')){
+  for(const [seed,slot,tip] of [[2049,1,'다음엔'],[2057,0,'남기고'],[2064,0,'쓸 수']]){
+   const fixed=await fly(seed,null,null,null,slot)
+   assert(!fixed.goal&&fixed.tip?.includes(tip),seed+' '+fixed.tip)
+   const guided=await fly(seed,null,null,null,slot,true)
+   console.log('초행 감속',seed,guided.goal?'도달':guided.tip)
+   assert(guided.goal||guided.tip?.includes('50%'))
+  }
+ }
  if(process.argv.includes('--draft')){
   const groups=[[],[],[]]
   for(let seed=2044;seed<2068;seed++){

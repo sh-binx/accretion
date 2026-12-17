@@ -232,6 +232,29 @@ try{
    for(const state of [low,dash,ready,expired])assert(state.fit,lang+' '+width+' '+state.line)
   }
  }
+ // 같은 포식자를 두고 충전과 경보의 순서만 바꾼다. 마지막 프레임의 흡수는 입력 기회가 아니다.
+ for(const lang of ['ko','en']){
+  const feedback=await page.evaluate(lang=>{
+   setLang(lang,false)
+   function loss(energy,readyFor,swap=false){
+    window.encounter(6,energy);__acc.step(.2,25)
+    const rival=S.intercept
+    if(!rival)throw Error('접근 경보 누락')
+    S.energy=.7
+    if(readyFor>0){
+     if(swap)S.intercept=null
+     syncRings()
+     S.t+=readyFor
+    }
+    gameOver('eaten',rival.mass,'rival',rival)
+    return $('overMsg').querySelector('.result-note').textContent
+   }
+   return [loss(.5,0),loss(.49,0),loss(.49,.025),loss(.49,.2),loss(.5,.025,true)]
+  },lang)
+  const ready=lang==='ko'?'중력파를 쓸 수':'Wave was ready'
+  assert.deepEqual(feedback.map(t=>t.includes(ready)),[true,false,false,true,false],feedback.join(' / '))
+  assert(feedback.every(t=>t.includes('50%')))
+ }
  console.log('4판째 접근·양쪽 포위·무적 종료 예고·터치 만료·반동 회수와 재시작 통과')
  assert.deepEqual(errors,[])
  console.log('회피·충전 경계·강착·중복 승급 방지·터치 재도전 통과')

@@ -2997,6 +2997,9 @@ function syncRings(){
   S.nextAlert=S.t+1.4
  }
  if(incoming&&guided&&!S.shield&&S.invT<=0&&!S.guideUntil)S.guideUntil=S.t+.45
+ // 직전 살아 있던 프레임까지 같은 경보에서 연속으로 반격할 수 있었던 구간만 기록한다.
+ if(!incoming||S.energy<.5||S.surgeT>0)S.counterSince=null
+ else if(S.intercept!==incoming||S.counterSince==null)S.counterSince=S.t
  if(S.intercept!==incoming)S.alertAt=S.t
  if(!incoming)S.escapeDir=null
  S.intercept=incoming
@@ -4307,7 +4310,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
- S.highTier=0;S.intercept=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
+ S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
  S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=1+(typeof metaLv==='function'?metaLv('shield'):0);S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
@@ -4363,7 +4366,9 @@ function refreshShield(){const el=$('shieldPip');if(el)el.textContent=S.alive&&S
 // 0.2초 간격으로 보관한 직전 약 12초만 그린다. 마지막 점은 실제 사망 프레임이다.
 function reportLoss(cause,byMass,source,attacker){
  const ko=LANG==='ko',late=S.peak>=LATE_MASS,evap=cause==='evaporated'
- const caught=attacker&&attacker===S.intercept,charged=caught&&S.energy>=.5&&S.surgeT<=0
+ const caught=attacker&&attacker===S.intercept
+ // 마지막 흡수로 게이지가 뛰거나 경보가 스친 경우에는 다음 판의 조작만 안내한다.
+ const charged=caught&&S.counterSince!=null&&S.t-S.counterSince>=.15&&S.energy>=.5&&S.surgeT<=0
  const time=t=>t.toFixed(1)+(ko?'초':'s')
  const m=v=>fmtBig(v)+' M☉'
  let reason,tip
@@ -4380,6 +4385,7 @@ function reportLoss(cause,byMass,source,attacker){
   const who=source==='apex'?(ko?'최상위 포식자':'Apex hunter'):(ko?'블랙홀':'Black hole')
   reason=ko?who+' '+m(byMass)+'에 잡혔습니다. 마지막 질량 '+m(S.mass):who+' · '+m(byMass)+' overtook you at '+m(S.mass)+'.'
   if(charged)tip=ko?'중력파를 쓸 수 있었습니다. 포식 경보 때 충전 50%로 추격을 끊으세요.':'Wave was ready. Spend 50% charge at the predator alert to break pursuit.'
+  else if(caught&&S.energy>=.5)tip=ko?'다음엔 경보가 뜨면 옆으로 피하세요. 충전 50%부터 중력파로 밀어낼 수 있습니다.':'Dodge sideways at the alert. At 50% charge, use Wave to push the hunter away.'
   else if(late)tip=ko?'포식 경보에 대비해 충전 50%를 남기고 회피 화살표를 따라가세요.':'Keep 50% for Wave and follow the escape arrow at the alert.'
   else tip=ko?'네 조각 붉은 고리를 피해 옆으로 빠지세요.':'Turn aside before you reach the four red arcs.'
  }
