@@ -264,6 +264,28 @@ try{
   const ready=lang==='ko'?'중력파를 쓸 수':'Wave was ready'
   assert.deepEqual(feedback.map(t=>t.includes(ready)),[true,false,false,true,false],feedback.join(' / '))
   assert(feedback.every(t=>t.includes('50%')))
+  const swaps=await page.evaluate(()=>{
+   function replay(other,gap,age){
+    window.encounter(6,.42);__acc.step(.2,25)
+    const first=S.intercept
+    if(!first)throw Error('첫 경보 누락')
+    first.eaten=true;syncRings()
+    S.t+=gap
+    if(other){
+     __acc.spawnTagged(first.mass,2*rad(S.mass),0,'rival')
+     __accTag.vx=-3*rad(S.mass)
+    }else first.eaten=false
+    syncRings()
+    const rival=S.intercept
+    if(!rival||other===(rival===first))throw Error('교대 대상 불일치')
+    S.t+=age
+    gameOver('eaten',rival.mass,'rival',rival)
+    return $('overMsg').querySelector('.result-note').textContent
+   }
+   return [replay(false,.1,.2),replay(true,.6,.2),replay(true,.1,.6),replay(true,.1,.2)]
+  })
+  const switched=lang==='ko'?'추격자가 바뀌었습니다':'A second hunter'
+  assert.deepEqual(swaps.map(t=>t.includes(switched)),[false,false,false,true],swaps.join(' / '))
  }
  console.log('4판째 접근·양쪽 포위·무적 종료 예고·터치 만료·반동 회수와 재시작 통과')
  assert.deepEqual(errors,[])

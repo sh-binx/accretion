@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 const errors=[]
-async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,resume=false,exit=false){
+async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,resume=false,exit=false,reaction=null){
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  try{
   page.on('pageerror',e=>errors.push(e.message))
@@ -18,7 +18,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands,policy,slot,guide,interval,resume,exit})=>{
+  return await page.evaluate(({seed,commands,policy,slot,guide,interval,resume,exit,reaction})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
@@ -53,13 +53,14 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
     return {x:Math.abs(x)/len>.41?Math.sign(x):0,z:Math.abs(z)/len>.41?Math.sign(z):0,
      pull,wave:!reserve&&!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
    }
+   let initialHunter=null,firstDir=null,follow=null
    const inputs=[]
    // 패배 화면이 현재 추격자를 지우기 직전에 원인과 마지막 연속 반격 시간을 읽는다.
    let capture=null
    const record=reportLoss
    reportLoss=(cause,mass,source,attacker)=>{
     const pursuit=attacker&&attacker===S.intercept
-    capture={seed,cause,source,t:+S.t.toFixed(3),energy:+S.energy.toFixed(2),shield:S.shield,saves:S.saves,pursuit:!!pursuit,
+    capture={seed,cause,source,changed:!!initialHunter&&attacker!==initialHunter,t:+S.t.toFixed(3),energy:+S.energy.toFixed(2),shield:S.shield,saves:S.saves,pursuit:!!pursuit,
      warn:pursuit?Math.round((S.t-S.alertAt)*1000):null,ready:pursuit&&S.counterSince!=null?Math.round((S.t-S.counterSince)*1000):null}
     record(cause,mass,source,attacker)
    }
@@ -71,7 +72,11 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
    let waveAtStart,saveAtStart,tidal,collision,shortWave=0,shortSave=0,shortTidal=0,shortCrash=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
    for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
-    const c=commands?commands[i]:steer()
+    let c=commands?commands[i]:steer()
+    if(reaction&&Math.abs(S.t-64.5)<1e-6){
+     if(reaction.hold){c.x=0;c.z=1}
+     follow=[c.x,c.z]
+    }
     inputs.push(c)
     const direction=()=>{keys.ArrowRight=c.x>0;keys.ArrowLeft=c.x<0;keys.ArrowDown=c.z>0;keys.ArrowUp=c.z<0}
     direction()
@@ -82,6 +87,13 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
     }
     if(c.wave)doWave()
     for(let j=0;j<steps&&S.alive&&!coreEaten;j++){
+     // 2056번의 마지막 접근에서 첫 반응과 다음 정규 입력 한 번만 바꾼다.
+     if(reaction&&!initialHunter&&S.intercept&&S.t>=64.25+reaction.delay/1000-1e-6){
+      initialHunter=S.intercept
+      firstDir=S.escapeDir
+      c=steer()
+      direction()
+     }
      ms+=25
      // 초행 감속 중에도 입력 간격은 벽시계 기준으로 유지한다.
      const dt=guide?flightDelta(.025):.025
@@ -131,8 +143,8 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {exits,capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
-  },{seed,commands,policy,slot,guide,interval,resume,exit})
+   return {firstDir,follow,exits,capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+  },{seed,commands,policy,slot,guide,interval,resume,exit,reaction})
  }finally{await page.close()}
 }
 // 7624124의 자동 조향을 100ms 단위 입력으로 고정한다. 안내가 개선되면 새 조향은 같은 교대 지점을 지나지 않는다.
@@ -159,6 +171,23 @@ async function checkCrossings(){
 }
 try{
  const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
+ if(process.argv.includes('--reaction')){
+  for(const delay of [0,25,50,75]){
+   for(const hold of [false,true]){
+    const r=await fly(2056,previous,null,'save',null,false,300,false,true,{delay,hold})
+    console.log('반응',delay,hold,r.firstDir,r.follow,r.capture?.changed,r.time,r.tip)
+    assert.equal(r.firstDir,2)
+    // 후반의 다른 조우에서 패배할 수 있다. 최초 접근을 벗어난 사실만 확인한다.
+    if(hold||delay>=50)assert(r.time>65)
+    else if(!r.goal&&r.time<=65){
+     assert.deepEqual(r.follow,[-1,-1])
+     assert(r.capture.changed&&r.capture.energy<.5)
+     if(!previous)assert(r.tip.includes('추격자가 바뀌었습니다'))
+    }
+   }
+  }
+  assert.deepEqual(errors,[])
+ }else{
  await checkCrossings()
  if(process.argv.includes('--core')){
   let before=0,after=0
@@ -299,4 +328,5 @@ try{
   }
  }
  assert.deepEqual(errors,[])
+ }
 }finally{await browser.close()}

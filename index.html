@@ -3163,6 +3163,14 @@ function syncRings(){
   h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
  }
  if(!incoming)incoming=nearby
+ // 표시가 잠깐 끊겼다가 같은 적이 다시 잡혀도 마지막으로 상대가 바뀐 시각을 보존한다.
+ if(incoming){
+  if(S.lastHunter!==incoming){
+   S.hunterSwitchAt=S.lastHunter&&S.t-S.hunterSeenAt<.4 ? S.t : -Infinity
+   S.lastHunter=incoming
+  }
+  S.hunterSeenAt=S.t
+ }
  if(incoming&&!S.intercept)pursuitId++
  if(incoming&&!S.intercept&&S.t>=S.nextAlert){
   AU.tone(392,.16,'triangle',.06,294);AU.tone(294,.19,'triangle',.055,196,.12)
@@ -4618,6 +4626,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
+ S.lastHunter=null;S.hunterSeenAt=S.hunterSwitchAt=-Infinity
  S.scaleUntil=0;S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
@@ -4695,6 +4704,9 @@ function reportLoss(cause,byMass,source,attacker){
   reason=ko?who+' '+m(byMass)+'에 잡혔습니다. 마지막 질량 '+m(S.mass):who+' · '+m(byMass)+' overtook you at '+m(S.mass)+'.'
   if(charged)tip=ko?'중력파를 쓸 수 있었습니다. 포식 경보 때 충전 50%로 추격을 끊으세요.':'Wave was ready. Spend 50% charge at the predator alert to break pursuit.'
   else if(caught&&S.energy>=.5)tip=ko?'다음엔 경보가 뜨면 옆으로 피하세요. 충전 50%부터 중력파로 밀어낼 수 있습니다.':'Dodge sideways at the alert. At 50% charge, use Wave to push the hunter away.'
+  else if(caught&&attacker===S.lastHunter&&S.t-S.hunterSwitchAt<.5){
+   tip=ko?'추격자가 바뀌었습니다. 충전 50%를 남기고 새 화살표 쪽으로 피하세요.':'A second hunter closed in. Follow the new arrow and keep 50% charge for Wave.'
+  }
   else if(late)tip=ko?'포식 경보에 대비해 충전 50%를 남기고 회피 화살표를 따라가세요.':'Keep 50% for Wave and follow the escape arrow at the alert.'
   else tip=ko?'네 조각 붉은 고리를 피해 옆으로 빠지세요.':'Turn aside before you reach the four red arcs.'
  }
