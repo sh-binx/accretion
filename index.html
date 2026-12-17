@@ -265,6 +265,10 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #hud .mass{font-weight:500;color:#fff3d5;text-shadow:0 1px 7px #030710}
 #right .hud-line{display:flex;justify-content:flex-end;align-items:baseline;gap:12px}
 #right .v{min-width:54px}
+#diskRow #diskMass{font-size:11px;color:#8fd0ff}
+#diskRow #dval{color:#bfeaff;white-space:nowrap}
+#diskRow.loaded #diskLabel,#diskRow.loaded #dval{color:#ffc080}
+#diskRow.loaded #diskLabel{font-weight:700;border-bottom:2px solid currentColor}
 #right #sval{font-size:23px;color:#ffe0ad}
 #massbar .track{height:4px;border-radius:0;background:#354559}
 #massbar .fill{position:relative;background:linear-gradient(90deg,#c3844e,#ffeac0);box-shadow:0 0 9px #ffb556}
@@ -773,7 +777,7 @@ body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block}
 #feedwrap{background:#02091cba;padding:6px 9px;border-radius:3px}
 #feedwrap #feedbar{background:#657a9b80}
 #feedwrap #feedfill{background:linear-gradient(90deg,#749cda,#cbf6ff)}
-.pop{font:650 14px var(--sans);text-shadow:0 1px 3px #03050c,0 0 6px #000}
+.pop{white-space:nowrap;font:650 14px var(--sans);text-shadow:0 1px 3px #03050c,0 0 6px #000}
 @media(max-height:500px){
  body.playing #combo{display:flex;align-items:center;gap:8px;top:calc(71px + var(--safe-top));font-size:16px}
  body.playing #combo .cl{margin:0;font-size:9px}
@@ -800,7 +804,7 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
  <div class="hud-line"><div class="lab">SCORE</div><div class="v" id="sval">0</div></div>
  <div class="hud-line"><div class="lab" style="margin-top:7px">TIME</div><div class="v" id="tval">0.0s</div></div>
  <div class="hud-line"><div class="lab" style="margin-top:7px">PEAK</div><div class="v" id="pval">–</div></div>
- <div class="hud-line" id="diskRow" style="display:none"><div class="lab" style="margin-top:7px">DISK</div><div class="v" id="dval">–</div></div>
+ <div class="hud-line" id="diskRow" style="display:none"><div class="lab" id="diskLabel" style="margin-top:7px">DISK</div><div class="v" id="dval"><span id="diskCount"></span> <b id="diskMass"></b></div></div>
  <div class="hud-line" id="coreRow" style="display:none"><div class="lab" style="margin-top:7px">Galactic core</div><div class="v" id="cval">–</div></div>
 </div>
 <div id="apex"></div>
@@ -2497,26 +2501,41 @@ function streamPart(x,z,nx,nz,col){ // 강착 흐름 입자 — 천체에서 뜯
  const tan=rnd(-1,1)*4.5          // 접선 성분 → 곧장 떨어지지 않고 나선을 그린다(각운동량)
  particles.push({s:sp,x,z,vx:nx*rnd(5,9)-nz*tan,vz:nz*rnd(5,9)+nx*tan,life:rnd(.3,.5),max:.5,sz:rnd(.35,.7)})
 }
-function popup(worldPos,txt,color){if(onbT)return // 인트로 중엔 팝업도 멈춘다
+function popup(worldPos,txt,color,group){if(onbT)return // 인트로 중엔 팝업도 멈춘다
  const v=worldPos.clone().project(cam)
- let idx=popSlot.findIndex(x=>!x)
+ let idx=group?popSlot.findIndex(x=>x&&x.group===group):-1,count=1
+ if(idx>=0){
+  const prior=popSlot[idx]
+  count=prior.count+1
+  clearInterval(prior.iv);prior.el.remove()
+  txt+=' ×'+count
+ }else idx=popSlot.findIndex(x=>!x)
  if(idx<0){let oldest=0;for(let k=1;k<popSlot.length;k++)if(popSlot[k].seq<popSlot[oldest].seq)oldest=k
   clearInterval(popSlot[oldest].iv);popSlot[oldest].el.remove();idx=oldest}
  const off=POP_SLOTS[idx]
  const el=document.createElement('div');el.className='pop';el.textContent=txt;el.style.color=color||'#7bed4a'
- const px=(v.x*.5+.5)*view.w+off[0]
+ document.body.appendChild(el)
+ const pad=Math.min(view.w*.5,el.offsetWidth*.5+8)
+ const px=Math.max(pad,Math.min(view.w-pad,(v.x*.5+.5)*view.w+off[0]))
  el.style.left=px+'px'
  let py=(-v.y*.5+.5)*view.h+off[1]
  const bn=$('banner') // 가장자리 안내와 실제로 겹치는 경우에만 위로 밀어낸다.
  if(bn&&parseFloat(getComputedStyle(bn).opacity)>0.05){const br=bn.getBoundingClientRect()
   if(px>br.left-view.x-32&&px<br.right-view.x+32&&py>br.top-view.y-26&&py<br.bottom-view.y+12)py=br.top-view.y-18}
  py=Math.max(96,Math.min(py,view.h-152)) // 상단 HUD·하단 토스트 침범 방지
+ const ap=$('apex')
+ if(ap.classList.contains('on')){
+  const r=ap.getBoundingClientRect()
+  if(px+pad>r.left-view.x&&px-pad<r.right-view.x&&py>=r.top-view.y-14&&py<=r.bottom-view.y+26){
+   const above=r.top-view.y-18,below=r.bottom-view.y+28
+   py=above>=Math.max(96,view.h*.32)?above:below
+  }
+ }
  el.style.top=py+'px'
- document.body.appendChild(el)
  let y=0,op=1
  const iv=setInterval(()=>{y-=2.6;op-=0.045;el.style.transform='translate(-50%,'+(y-50)+'%)';el.style.opacity=op
   if(op<=0){clearInterval(iv);el.remove();if(popSlot[idx]&&popSlot[idx].el===el)popSlot[idx]=null}},16)
- popSlot[idx]={el,iv,seq:popSeq++};popLast=idx
+ popSlot[idx]={el,iv,group,count,seq:popSeq++};popLast=idx
 }
 let onbT=0
 let banT=0
@@ -2819,7 +2838,7 @@ const KO3={
  'SWALLOW':'삼킴','REACH':'영향권','MOVE':'이동','JET':'제트','DEVOUR':'흡수','COMBO':'콤보',
  // HUD·팝업
  'DEVOURING':'흡수 중',' · CLOSER = FASTER':' · 가까울수록 빠르다','DEVOURING…':'흡수 중…','DEVOURED':'포식당함',
- 'NEBULA':'성운','STREAMS PULLED':'흐름 당김','CAPTURED':'포획','GRAZE':'스침','SWEPT':'쓸어냄',' swept':' 쓸어냄',
+ 'NEBULA':'성운','STREAMS PULLED':'흐름 당김','FULL':'가득','CAPTURED':'포획','GRAZE':'스침','SWEPT':'쓸어냄',' swept':' 쓸어냄',
  'SPACE · SHIFT · E':'스페이스 · 시프트 · E','SPACE · SHIFT · E · F':'스페이스 · 시프트 · E · F',
  '★ APEX VULNERABLE ▸ ':'★ 포식자 약화 ▸ ',' — CONSUME IT':' — 삼켜라','☠ APEX ▸ ':'☠ 포식자 ▸ ',
  // 결과
@@ -3625,8 +3644,13 @@ function hud(){
  else fw.classList.remove('on')
  {const dr=$('diskRow'),ds=(S.disk||[]).length   // 궤도에 들고 있는 것 — 내 질량이 아니라는 걸 보여야 저울질이 된다
   dr.style.display=(S.alive&&(ds||holdCap))?'':'none'
-  if(dr.style.display===''){$('dval').innerHTML=ds+'/'+diskCap()+' <b style="font-size:11px;color:#8fd0ff">'+fmtBig(diskMass())+'</b>'
-   $('dval').style.color=ds>=diskCap()?'#ff9a5a':'#7bed4a'}}
+  if(dr.style.display===''){
+   const cap=diskCap(),full=ds>=cap&&cap>0
+   dr.classList.toggle('loaded',full)
+   hudText('diskLabel',full?trk('FULL'):trk('DISK'))
+   hudText('diskCount',ds+'/'+cap)
+   hudText('diskMass',fmtBig(diskMass()))
+  }}
  // 은하 중심 나침반 — 목적지는 보여야 끌어당긴다(초대질량부터). 방위 8칸 + 남은 거리.
  {const cw=$('coreRow')   // coreState()는 DEV 훅이라 프로덕션에 없다 — 실제 상태를 직접 읽는다
   const on=S.alive&&S.tierIdx>=2&&galCore.visible&&!coreEaten
@@ -4158,6 +4182,8 @@ function captureBody(o){
  if(!S.disk)S.disk=[]
  if(S.disk.length>=diskCap())return false
  const hr=rad(S.mass)
+ // 포획 후에는 충돌 후보에서 빠진다. 마지막 흡입 프레임의 늘어난 몸과 표식을 궤도에 남기지 않는다.
+ o.g.userData.halo.visible=false
  S.disk.push({mass:o.mass,ang:Math.atan2(o.g.position.z-hole.position.z,o.g.position.x-hole.position.x),
               r:hr*2.6+rad(o.mass)*1.2,spin:rnd(1.2,2.0),g:o.g})
  // 소유권을 원반으로 넘긴다: objects에서만 빼고 씬에는 남긴다.
@@ -4168,10 +4194,12 @@ function captureBody(o){
  S.combo=(performance.now()-S.comboAt<comboWin())?S.combo+1:1;S.comboAt=performance.now()
  S.comboMax=Math.max(S.comboMax,S.combo);noteBoon()
  S.energy=Math.min(1,S.energy+(S.chargeMul||1)*(0.10))
- popup(o.g.position,trk('CAPTURED'),'#8fd0ff');codexToast('disk')
+ // 한 번에 여러 개를 잡아도 화면 양옆으로 포획 문구가 넘치지 않게 한 줄로 갱신한다.
+ popup(o.g.position,trk('CAPTURED'),'#8fd0ff','capture');codexToast('disk')
  AU.swallow();S.capCount=(S.capCount||0)+1
  return true
 }
+const orbitScale=new THREE.Vector3()
 function updateDisk(dt){
  const D=S.disk;if(!D||!D.length)return
  const hr=rad(S.mass)
@@ -4180,7 +4208,9 @@ function updateDisk(dt){
   const want=hr*2.6+rad(d.mass)*1.2
   d.r+=(want-d.r)*Math.min(1,dt*2)
   if(d.g){d.g.position.set(hole.position.x+Math.cos(d.ang)*d.r,0,hole.position.z+Math.sin(d.ang)*d.r)
-   d.g.rotation.y+=dt*1.6}
+   d.g.rotation.y+=dt*1.6
+   const radius=rad(d.mass)*1.15
+   d.g.scale.lerp(orbitScale.setScalar(radius),1-Math.exp(-dt*13))}
   // 각운동량을 버리며 안쪽으로 — 궤도 질량이 나에게 내려온다(삼키는 것보다 총량이 크다)
   // 궤도가 살아 있는 동안은 계속 흡수 중이다 — 콤보 시계를 끊지 않는다
   if(S.combo>=2)S.comboAt=Math.max(S.comboAt,performance.now()-comboWin()*0.55)
