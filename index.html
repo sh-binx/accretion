@@ -326,6 +326,7 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #surge .act[id="actHold"]{background:#343847;color:#e1e9f8}
 #surge .act[id="actHold"].on{background:var(--copper);color:#2d1920}
 #surge .act[aria-disabled="false"]:is(:hover,:active){background:#effbff}
+#surge #actFlare.first-jet{background:#ffe3a5;color:#302111;border-color:#fff4d0;box-shadow:inset 0 -3px #c78b43}
 #surge .act .icon{width:18px;height:18px;flex:none}
 #surge .act[aria-disabled="true"] .icon{color:#88bff2}
 #surge .act[aria-disabled="false"]{border-color:#e4faff;box-shadow:0 0 16px #68d0ff44}
@@ -743,6 +744,15 @@ body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block}
 #escapeArc:is([data-closing="1"],[data-closing="2"]) .closing,#escapeArc[data-closing="2"] .urgent{visibility:visible}
 #surge #actPulse.reclaim{position:relative;border-color:#f8cb87}
 #surge #actPulse.reclaim::after{content:"";position:absolute;left:3px;right:3px;bottom:2px;height:3px;transform-origin:left;transform:scaleX(var(--remaining));background:#f8cb87}
+@media(max-aspect-ratio:9/10) and (max-height:680px){
+ #choice .choice-head{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
+ #choice .ct{font-size:22px}
+ #choice .cs{margin:0;font-size:12px}
+ #choice .cc{padding:9px 12px}
+ #choice .cn{min-height:25px;padding-bottom:4px}
+ #choice .csum{padding-bottom:6px}
+ #choice .cwhy{margin-top:1px;padding-top:4px}
+}
 #surge #actPulse.reclaim[aria-disabled="false"]::after{background:#08604b}
 #massbar #drain.waiting{color:#ffda9d;font-variant-numeric:tabular-nums}
 #surge #actPulse.reclaim[aria-disabled="false"]{background:#a5ffe0;border-color:#e5ffef;color:#062c27}
@@ -1430,7 +1440,9 @@ function openChoice(tierName){
   '<span class="cwhy">'+T(b.w)+'</span></button>').join('')
  ;[...$('choiceWrap').children].forEach(el=>el.onclick=e=>{e.stopPropagation();takeBoon(pick[+el.dataset.i])})
  window.__choicePick=pick
- $('choice').classList.add('on');choiceOpen=true;chargeTouches.clear()
+ // 승급 전 누른 포획·이동·기술은 새 조합을 고른 뒤 재생하지 않는다.
+ clearSteering()
+ $('choice').classList.add('on');choiceOpen=true
  document.body.classList.add('intro')            // 뒤 UI를 비운다(인트로 카드와 같은 규칙)
  $('choiceTitle').focus({preventScroll:true})
 }
@@ -1538,7 +1550,9 @@ for(const sx of [1,-1]){
 jets.visible=false;hole.add(jets)
 function applyJets(){const on=S.formIdx===2&&S.tierIdx>=3
  if(on&&!jetsReady&&S.alive&&!S.jetSeen){S.jetSeen=true
-  banner({en:'☄ RELATIVISTIC JETS',ko:'☄ 상대론적 제트'},COARSE?{en:'tap ☄ JET — one burst sweeps both poles and kicks you clear',ko:'☄ 제트를 탭하라 — 한 번의 분출이 양극을 쓸고 당신을 밀어낸다'}:{en:'press F — one burst sweeps both poles and kicks you clear',ko:'F를 눌러라 — 한 번의 분출이 양극을 쓸고 당신을 밀어낸다'},3)}
+  banner({en:'Jet unlocked',ko:'제트 개방'},COARSE?
+   {en:'Tap Jet to blast both poles and recoil away.',ko:'제트를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'}:
+   {en:'Press F to blast both poles and recoil away.',ko:'F를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'},3)}
  jetsReady=on
  // 평상시엔 보이지 않는다(오너). 정지 상태의 제트는 플레어보다 수십 배 어두워 실제로도 잘 안 보인다.
  if(!on)jets.visible=false
@@ -2396,7 +2410,7 @@ const keys={}
 let pendingPullShift=null,chargePress=null
 // e.code = 물리 키(레이아웃·IME 무관) — 한글 입력기에서도 WASD 작동(e.key면 ㅈㅁㄴㅇ로 들어와 실패)
 const typing=e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.target&&e.target.tagName)
-addEventListener('keydown',e=>{if(typing(e)||PAUSE.on||choiceOpen||coreFinishing()||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;keys[e.code]=1;if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault()})
+addEventListener('keydown',e=>{if(typing(e)||e.repeat||PAUSE.on||choiceOpen||coreFinishing()||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;keys[e.code]=1;if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault()})
 addEventListener('keyup',e=>{keys[e.code]=0})
 function setMouse(cx,cy){ndc.x=((cx-view.x)/view.w)*2-1;ndc.y=-((cy-view.y)/view.h)*2+1;ray.setFromCamera(ndc,cam);const hit=new THREE.Vector3();if(ray.ray.intersectPlane(plane,hit)){target.copy(hit);mouseActive=true}}
 // 마우스 조종은 제거했다(2026-07-28) — 시작 즉시 커서 위치로 끌려가 의도치 않게 움직였다.
@@ -3604,6 +3618,9 @@ function hud(){
  let chargeLabel=L(activeDash?'Surging':ready?'Ready':S.energy>0?'Charging':'Recharging')
  if(danger&&!activeDash)chargeLabel=ko?'중력파 · 50%':'Wave · 50%'
  else if(reclaim&&!activeDash)chargeLabel=pullReady?(ko?'회수 가능':'Reclaim ready'):(ko?'회수 비용 100%':'Reclaim cost 100%')
+ const firstJet=jetsReady&&ready&&!activeDash&&!danger&&!reclaim&&!S.flareCount
+ if(firstJet)chargeLabel=ko?(COARSE?'제트 준비':'제트 준비 · F'):(COARSE?'Jet ready':'Jet ready · F')
+ $('actFlare').classList.toggle('first-jet',firstJet)
  hudText('surgeLab',chargeLabel)
  hudText('surgePct',chargePct+'%')
  CHARGE_CONTROLS.forEach((el,i)=>{const off=String(!S.alive||(i===2?S.energy<waveCost():!ready)||(i===3?!jetsReady:activeDash));if(el.getAttribute('aria-disabled')!==off)el.setAttribute('aria-disabled',off)})
@@ -4578,7 +4595,7 @@ function expiredIntent(press){
  const up=()=>{holdCap=false}
  hb.addEventListener('pointerdown',dn);hb.addEventListener('pointerup',up)
  hb.addEventListener('lostpointercapture',up);hb.addEventListener('pointercancel',up)
- hb.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(S.alive&&!PAUSE.on&&!choiceOpen&&!coreFinishing())holdCap=true}})
+ hb.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat&&S.alive&&!PAUSE.on&&!choiceOpen&&!coreFinishing())holdCap=true}})
  hb.addEventListener('keyup',e=>{if(e.code==='Enter'||e.code==='Space')up()})
  hb.addEventListener('blur',up)}
 $('pauseBtn').onclick=()=>showPause(true)
@@ -4658,7 +4675,7 @@ addEventListener('keydown',e=>{
   if(document.activeElement===edge||(e.shiftKey&&!items.includes(document.activeElement))){e.preventDefault();(e.shiftKey?items[items.length-1]:items[0]).focus()}
   return
  }
- if(PAUSE.on)return
+ if(PAUSE.on||e.repeat)return
  if(choiceOpen){if(/^Digit[123]$/.test(e.code)&&window.__choicePick)takeBoon(window.__choicePick[+e.code.slice(5)-1]);return}
  if(coreFinishing())return
  if(e.code==='KeyC'&&S.alive)holdCap=true
