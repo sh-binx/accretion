@@ -293,21 +293,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  body.touch #surge{left:auto;transform:none}
  @keyframes sp{0%,100%{opacity:.55}50%{opacity:1}}
  /* ===== codex collection screen ===== */
- #codexGrid{width:min(560px,92vw);max-height:44%;overflow-y:auto;margin:16px 0 10px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
- @media(max-width:520px){#codexGrid{grid-template-columns:1fr}}
- #codexGrid::-webkit-scrollbar{width:6px}#codexGrid::-webkit-scrollbar-thumb{background:rgba(120,150,220,.3);border-radius:3px}
- .cdx{text-align:left;padding:9px 12px;border-radius:9px;background:rgba(120,150,220,.05);border:1px solid rgba(120,150,220,.12)}
- .cdx.got{background:linear-gradient(180deg,rgba(53,180,255,.09),rgba(120,150,220,.05));border-color:rgba(120,150,220,.28)}
- .cdx .cn{font-family:'AccKo',ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:1.2px;color:#5d6889;font-weight:700}
- .cdx.got .cn{color:#8fd0ff}
- .cdx .cf{font-size:11.5px;color:#4a5474;margin-top:3px;line-height:1.45}
- .cdx.got .cf{color:#c4cfe8}
- #skinRow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:2px 0 6px}
- .skin{display:flex;align-items:center;gap:7px;cursor:pointer;font-family:'AccKo',ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:1px;font-weight:700;color:#c4cfe8;background:rgba(120,150,220,.08);border:1px solid rgba(120,150,220,.22);border-radius:8px;padding:7px 11px;pointer-events:auto}
- .skin .sw{width:16px;height:16px;border-radius:50%;box-shadow:0 0 8px rgba(255,255,255,.25)}
- .skin.sel{border-color:#ffcf4a;color:#ffcf4a;box-shadow:0 0 12px rgba(255,207,74,.3)}
- .skin.lk{opacity:.45;cursor:not-allowed;color:#5d6889}
- .skinlab{font-size:10px;letter-spacing:2px;color:#7c88ad;margin-top:10px}
  .tabs{display:flex;gap:6px;justify-content:center;margin-top:12px}
  .tabs .tab{pointer-events:auto;cursor:pointer;font-family:'AccKo',ui-monospace,Menlo,monospace;font-size:10.5px;font-weight:800;letter-spacing:1.4px;
   color:#93a0c4;background:rgba(16,22,44,.7);border:1px solid rgba(130,160,225,.24);border-radius:8px;padding:7px 14px}
@@ -990,6 +975,107 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 #graphics p{font-size:14px;line-height:1.55;margin-top:9px;color:#bed6e9;word-break:keep-all}
 #graphics button{margin:16px 0 0;padding:10px 18px;min-height:46px;font-size:15px}
 #graphics button[hidden]{display:none}
+/* 수집 기록. 조작부를 고정하고 항목만 스크롤한다. */
+dialog.center{width:100%;height:100%;max-width:none;max-height:none;border:0;color:var(--paper);margin:0}
+dialog.center::backdrop{background:#030813}
+dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
+#codexScreen{
+ --gap:clamp(16px,3.6vw,60px);
+ background:#060c16;color:var(--paper);text-align:left;
+ padding:max(8px,var(--safe-top)) max(var(--gap),var(--edge-right)) max(12px,var(--safe-bottom)) max(var(--gap),var(--edge-left))
+}
+#codexScreen:not(.off){
+ display:grid;grid-template-columns:minmax(0,780px) minmax(200px,340px);
+ grid-template-rows:auto minmax(112px,1fr) auto;column-gap:var(--gap);
+ align-items:stretch;justify-content:center
+}
+#codexScreen header{
+ grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+ border-bottom:1px solid #334255;margin-bottom:clamp(8px,2vh,24px)
+}
+#codexClose{display:grid;place-items:center;cursor:pointer;width:46px;height:46px;flex:none;background:none;color:var(--paper);border:0}
+#codexClose:hover{color:var(--copper)}
+#codexTabs{margin:0;gap:clamp(14px,3vw,40px)}
+#codexTabs .tab{
+ display:flex;align-items:center;gap:8px;min-height:clamp(46px,8vh,76px);position:relative;
+ border:none;border-radius:0;padding:0 4px;background:none;color:var(--muted);
+ font:650 clamp(16px,2.1vw,23px)/1.1 var(--sans);letter-spacing:-.02em
+}
+#codexTabs .sel{color:var(--copper);box-shadow:0 2px var(--copper)}
+#codexTabs .tab span{font:500 clamp(12px,1.6vw,15px)/1 var(--number)}
+#codexGrid{
+ grid-row:2/4;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#526984 transparent;
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-content:start;
+ padding:0 10px 0 0;column-gap:24px;list-style:none
+}
+#codexGrid::-webkit-scrollbar{width:5px}
+#codexGrid::-webkit-scrollbar-thumb{background:#526984;border-radius:2px}
+.cdx{display:flex;align-items:center;gap:14px;border-bottom:1px solid #223144;padding:16px 4px;min-width:0}
+.cdx svg{width:42px;flex:none;color:#90a9bf}
+.cdx .cn svg{width:18px;vertical-align:-3px;margin-right:5px;color:#afc4da}
+.cdx.got svg{color:var(--copper)}
+.cdx .cn{position:relative;font:700 15px/1.35 var(--sans);color:#becde0}
+.cdx.got .cn{color:var(--ice)}
+.cdx .cf{font-size:14px;color:#abbad0;line-height:1.5;margin-top:4px}
+.cdx.got .cf{color:#d4dfec}
+#catalogSide{display:flex;min-height:0;flex-direction:column;justify-content:center;gap:14px}
+#catalogSky{position:relative;flex:1;min-height:0;max-height:330px;overflow:hidden;isolation:isolate}
+#catalogSky img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;mask-image:radial-gradient(ellipse,#000 34%,transparent 74%)}
+#catalogSky[data-current=solar] img{filter:sepia(.95) saturate(2)}
+#catalogSky[data-current=aurora] img{filter:hue-rotate(85deg)}
+#catalogSky::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:78%;aspect-ratio:1;border-radius:50%;border:1px dashed #bbdaff42}
+#codexMsg{font:650 16px/1.35 var(--sans);color:var(--paper)}
+#codexMsg small{display:block;font:400 14px/1.5 var(--sans);color:var(--muted);margin-top:5px}
+#skinRow{display:grid;gap:2px}
+#skinRow[hidden]{display:none}
+.skin{
+ display:flex;align-items:center;gap:10px;cursor:pointer;font:600 14px var(--sans);
+ color:var(--muted);background:none;border:1px solid transparent;padding:4px 12px;min-height:46px;text-align:left
+}
+.skin .sw{width:21px;height:21px;flex:none;border-radius:50%;box-shadow:inset -3px -5px 7px #05081180}
+.skin.sel{border-color:#bc986b;color:var(--copper);background:#ffcf910c}
+.skin .status{margin-left:auto;font-size:12px}
+.skin.lk{cursor:default;color:#a2b6cd}
+.skin.lk .sw{opacity:.54}
+.skin:not(.lk):hover{background:#182536}
+#codexPlay{border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);margin:16px 0 0;width:100%}
+#codexPlay:focus-visible{outline-color:#26151a;outline-offset:-5px}
+@media(max-height:560px) and (min-width:540px){
+ #codexScreen:not(.off){grid-template-columns:minmax(0,1fr) minmax(166px,29%);--gap:clamp(12px,2.6vw,30px)}
+ #codexScreen header{margin-bottom:6px}
+ #catalogSide{gap:6px}
+ #codexMsg{font-size:14px}
+ #codexMsg small{font-size:13px}
+ .cdx{padding:11px 3px;gap:10px}
+ .cdx svg{width:34px}
+ .cdx .cf{margin-top:2px;font-size:13px}
+ #codexPlay{margin-top:6px}
+ .skin{padding:3px 7px;gap:6px;font-size:13px;min-height:44px}
+}
+@media(max-height:365px) and (min-width:540px){
+ #catalogSide:not(.awards) #catalogSky{display:none}
+}
+@media(max-height:300px) and (min-width:540px){
+ #catalogSide:not(.awards) #codexMsg{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+}
+@media(max-width:539px){
+ #codexScreen:not(.off){grid-template-columns:100%;grid-template-rows:auto minmax(112px,1fr) auto auto;--gap:12px}
+ #codexGrid{grid-row:2;padding-right:3px}
+ #codexTabs{gap:10px}
+ #codexTabs .tab{gap:5px;font-size:15px;padding:0 2px}
+ #catalogSide{border-top:1px solid #405269;padding-top:9px;gap:6px}
+ #catalogSky{display:none}
+ .cdx{padding:12px 3px;gap:10px}
+ .cdx svg{width:33px}
+ #skinRow{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .skin{display:grid;grid-template-columns:auto auto;gap:3px 5px;justify-content:center;min-height:54px;padding:4px;font-size:13px}
+ .skin .sw{width:15px;height:15px}
+ .skin .status{grid-column:1/-1;margin:0;text-align:center}
+ #codexMsg{font-size:14px}
+ #codexMsg small{font-size:13px}
+ #codexPlay{margin-top:9px}
+}
+.catalogState{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 </style></head><body>
 <dialog id="graphics" aria-labelledby="graphicsTitle" aria-describedby="graphicsHelp">
  <h2 id="graphicsTitle"></h2><p id="graphicsHelp" role="status"></p>
@@ -1179,8 +1265,8 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
  <button class="screen-toggle" id="pauseFullscreen" type="button" data-fullscreen hidden>Fullscreen</button>
  <p class="screen-status" id="pauseFullscreenStatus" role="status"></p>
 </div></section>
-<div class="center off" id="upScreen">
- <div class="big" style="font-size:clamp(24px,5vw,40px)"><span>UP</span><span class="a">GRADES</span></div>
+<dialog class="center off" id="upScreen" aria-labelledby="upTitle">
+ <div id="upTitle" class="big" style="font-size:clamp(24px,5vw,40px)"><span>UP</span><span class="a">GRADES</span></div>
  <div class="tagline" id="upBal" aria-live="polite">–</div>
  <div class="msg" id="upStreak" style="margin-top:6px;max-width:38ch"></div>
  <div id="upList"></div>
@@ -1188,9 +1274,9 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
   <button class="btn" id="upPlay" style="margin-top:0">▶ PLAY</button>
   <button class="btn" id="upClose" style="margin-top:0;background:transparent;color:#8fd0ff;box-shadow:none;border:1px solid rgba(143,208,255,.4)">CLOSE</button>
  </div>
-</div>
+</dialog>
 
-<div class="center off" id="board">
+<dialog class="center off" id="board" aria-labelledby="boardTitle">
  <div class="big" id="boardTitle" style="font-size:clamp(24px,5vw,40px)">LEADER<span class="a">BOARD</span></div>
  <div class="tagline" id="boardSub">ALL TIME · TOP 100</div>
  <div class="tabs" id="boardTabs"></div>
@@ -1199,21 +1285,23 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
   <button class="btn" id="boardPlay" style="margin-top:0">▶ PLAY</button>
   <button class="btn" id="boardClose" style="margin-top:0;background:transparent;color:#8fd0ff;box-shadow:none;border:1px solid rgba(143,208,255,.4)">CLOSE</button>
  </div>
-</div>
+</dialog>
 
-<div class="center off" id="codexScreen">
- <div class="big" id="codexTitle" style="font-size:clamp(24px,5vw,40px)">CO<span class="a">DEX</span></div>
- <div class="tagline" id="codexSub">0 / 20 DISCOVERED</div>
- <div class="tabs" id="codexTabs"></div>
- <div class="msg" id="codexMsg" style="margin-top:8px;max-width:34ch">Discover cosmic bodies &amp; phenomena as you play — each teaches real astrophysics. Collect them to unlock black-hole skins.</div>
- <div id="codexGrid"></div>
- <div class="skinlab">◆ BLACK HOLE SKIN</div>
- <div id="skinRow"></div>
- <div style="display:flex;gap:12px;margin-top:8px">
-  <button class="btn" id="codexPlay" style="margin-top:0">▶ PLAY</button>
-  <button class="btn" id="codexClose" style="margin-top:0;background:transparent;color:#8fd0ff;box-shadow:none;border:1px solid rgba(143,208,255,.4)">CLOSE</button>
+<dialog class="center off" id="codexScreen">
+ <header>
+  <div class="tabs" id="codexTabs"></div>
+  <button type="button" id="codexClose" aria-label="Close">
+   <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" stroke="currentColor" stroke-width="1.7"/></svg>
+  </button>
+ </header>
+ <ul id="codexGrid" tabindex="0"></ul>
+ <div id="catalogSide">
+  <div id="catalogSky"><img id="catalogArt" alt=""></div>
+  <p id="codexMsg"></p>
+  <div id="skinRow" role="group" aria-labelledby="codexMsg"></div>
  </div>
-</div>
+ <button type="button" class="btn" id="codexPlay">Begin run</button>
+</dialog>
 
 <script src="three.min.js"></script>
 <script>
@@ -3002,7 +3090,7 @@ const SKIN_ORDER=['void','solar','aurora']
 function paintDisk(cAh,cRh){ // 스킨 색 = 셰이더 유니폼(정점색 → 유니폼으로 이전)
  for(const m of [disk.material,diskArc.material]){m.uniforms.uCA.value.set(cAh);m.uniforms.uCR.value.set(cRh)}}
 function skinUnlocked(id){return CODEX.count()>=(SKINS[id]?SKINS[id].need:1e9)}
-function curSkin(){let id=null;try{id=localStorage.getItem('acc_skin')}catch(e){}return (id&&SKINS[id]&&skinUnlocked(id))?id:'void'}
+function curSkin(){const id=readRecord('acc_skin');return (id&&SKINS[id]&&skinUnlocked(id))?id:'void'}
 // ── 원반 색온도 — 질량이 커질수록 원반이 식는다 ──
 // 얇은 원반 이론(Shakura–Sunyaev): 같은 에딩턴 비에서 T ∝ M^(-1/4).
 // 항성질량 블랙홀의 원반은 X선으로 타는 청백색(~10^7 K), 초대질량은 자외선·가시광의
@@ -4526,7 +4614,7 @@ function doPulse(){
  // 흡수 중이라면 흐름도 함께 당긴다 — 프레임 드래깅은 원반 안쪽 물질을 실제로 끌어당긴다.
  // 흡수를 '보는 것'에서 '개입하는 것'으로 바꾸는 장치(오너: 후반이 무료하다).
  if(!S.alive||S.surgeT>0||S.energy<1)return
- chargeSpent++;S.energy=0;S.invT=Math.max(S.invT,0.4);S.pulseCount=(S.pulseCount||0)+1;learnVerb('pull')
+ chargeSpent++;S.energy=0;S.invT=Math.max(S.invT,0.4);S.pulseCount=(S.pulseCount||0)+1;learnVerb('pull');codexToast('framedrag')
  if(S.feeds.length){for(const f of S.feeds)f.t+=f.dur*0.38   // 진행 중인 모든 흐름을 38% 앞당긴다
   popup(hole.position,trk('STREAMS PULLED'),'#8fd0ff')}
  const hr=rad(S.mass),R=hr*7.5,isBH=S.formIdx===2
@@ -4600,10 +4688,10 @@ function todayMod(){return DAILY_MODS[((dayIndex()%DAILY_MODS.length)+DAILY_MODS
 const esc=s=>String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))
 let lastRun=null
 let boardMode='global'
-async function openBoard(daily){
+async function openBoard(daily,origin){
  if(!LB_ENABLED)return   // 출시 빌드: 보드 없음
  boardMode=daily===true?'daily':(typeof daily==='string'?daily:'global')
- $('board').classList.remove('off');renderBoardTabs()
+ renderBoardTabs();enterMenu('board',origin,$('boardTabs').querySelector('.sel'))
  const M=boardMode
  $('boardTitle').innerHTML=M==='daily'?'DAILY<span class="a"> BOARD</span>':(M==='weekly'?'WEEKLY<span class="a"> BOARD</span>':'LEADER<span class="a">BOARD</span>')
  $('boardSub').textContent=M==='daily'?('TODAY · '+todayMod().name):(M==='weekly'?'THIS WEEK · TOP 100':'ALL TIME · TOP 100')
@@ -4620,45 +4708,164 @@ function renderBoardTabs(){
  const el=$('boardTabs');if(!el)return
  el.innerHTML=[['global','ALL TIME'],['weekly','THIS WEEK'],['daily','DAILY']]
   .map(([k,l])=>'<button class="tab'+(boardMode===k?' sel':'')+'" data-bm="'+k+'">'+l+'</button>').join('')
- el.querySelectorAll('.tab').forEach(b=>b.onclick=()=>openBoard(b.dataset.bm))
+ el.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  openBoard(b.dataset.bm)
+  el.querySelector('.sel')?.focus({preventScroll:true})
+ })
 }
-function closeBoard(){$('board').classList.add('off')}
-/* ===== 코덱스 수집화면 + 스킨 선택 ===== */
-function closeCodex(){$('codexScreen').classList.add('off');refreshStrip();refreshCodexBtn()} // 수집·스킨 변경 반영
-function openCodex(){$('codexScreen').classList.remove('off');renderCodex()}
+// 전면 창을 닫으면 진입한 버튼으로 돌아간다. 시작·결과 화면은 창이 열린 동안 입력을 받지 않는다.
+let menuOrigin=null
+const menuIds=['upScreen','board','codexScreen']
+function enterMenu(id,origin,first){
+ const dialog=$(id)
+ if(dialog.open)return
+ menuOrigin=origin||document.activeElement
+ dialog.classList.remove('off')
+ dialog.showModal()
+ dialog.scrollTop=0
+ first?.focus({preventScroll:true})
+}
+function leaveMenu(id,restore=true){
+ const dialog=$(id)
+ if(!dialog.open)return
+ dialog.close()
+ dialog.classList.add('off')
+ if(restore&&menuOrigin?.isConnected)menuOrigin.focus({preventScroll:true})
+ menuOrigin=null
+}
+function closeBoard(){leaveMenu('board')}
+function closeCodex(){leaveMenu('codexScreen');refreshStrip();refreshCodexBtn()}
+function openCodex(origin){
+ $('catalogArt').src=$('diskPlate').src
+ $('codexClose').setAttribute('aria-label',L('CLOSE'))
+ $('codexPlay').textContent=LANG==='ko'?'시작':'Begin run'
+ renderCodex()
+ enterMenu('codexScreen',origin,$('codexTabs').querySelector('.sel'))
+}
 let codexTab='codex'
+const catalogShapes={
+ rock:'<path d="m5 22 6-11 12-5 14 8 4 14-9 11-16 2L6 31zM11 11l10 7 16-4M6 31l15-13 7 13-12 10m12-10 13-3"/>',
+ planet:'<circle cx="24" cy="24" r="14"/><path d="M11 19q9 6 24-4M14 34q5-6 24-7M9 25C-16 55 62 10 39 22" transform="rotate(8 24 24)"/>',
+ star:'<circle cx="24" cy="24" r="10"/><path d="M24 1v15m0 16v15M1 24h15m16 0h15M9 9l6 6m18 18 6 6M9 39l6-6m18-18 6-6"/>',
+ orbit:'<circle cx="24" cy="24" r="10"/><ellipse cx="24" cy="24" rx="23" ry="5" transform="rotate(-25 24 24)"/><path d="M21 7a17 17 0 0 1 20 16M27 41a17 17 0 0 1-20-16"/>',
+ wave:'<path d="M4 24q10-34 20 0t20 0M4 24q10 34 20 0t20 0M3 24h42"/><circle cx="24" cy="24" r="18" stroke-dasharray="1 5"/>',
+ medal:'<path d="m10 4 7 15m21-15-7 15M17 4l7 13 7-13"/><circle cx="24" cy="30" r="13"/><path d="m24 22 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
+ lock:'<circle cx="24" cy="24" r="18" stroke-dasharray="2 5"/><rect x="16" y="22" width="16" height="12" rx="2"/><path d="M19 22v-4a5 5 0 0 1 10 0v4m-5 5v2"/>'
+}
+function catalogIcon(key,got){
+ let type='orbit'
+ if(key==='lock'||(!got&&key==='award'))type='lock'
+ else if(key==='award')type='medal'
+ else if(['rock','comet','remnant'].includes(key))type='rock'
+ else if(['planet','giant','collision'].includes(key))type='planet'
+ else if(['star','neutron','pulsar','protostar','mainsequence','redgiant','whitedwarf','binary','hypergiant','supernova'].includes(key))type='star'
+ else if(['surge','tidal','framedrag','gwave','stream','blast','eddington'].includes(key))type='wave'
+ return '<svg aria-hidden="true" viewBox="0 0 48 48" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">'+catalogShapes[type]+'</svg>'
+}
+function catalogHint(k){
+ const hints={
+  rock:['처음 만나는 작은 바위부터 흡수하세요.','Start by absorbing a small rock.'],
+  planet:['항성이 되면 작은 행성을 찾아 흡수하세요.','As a star, look for a smaller planet to absorb.'],
+  star:['나보다 가벼운 별을 흡수하세요.','Consume a star lighter than you.'],
+  neutron:['작고 푸른빛이 강한 별을 흡수하세요.','Absorb a compact star with a blue glow.'],
+  pulsar:['빛줄기를 돌리는 별을 찾아 흡수하세요.','Absorb the star with rotating beams.'],
+  rival:['블랙홀이 된 뒤 더 작은 블랙홀과 합쳐지세요.','Become a black hole and merge with a smaller one.'],
+  comet:['원시별일 때 꼬리가 긴 천체를 흡수하세요.','As a protostar, consume a body with a long tail.'],
+  giant:['항성이 되면 고리가 있는 행성을 흡수하세요.','As a star, absorb a ringed planet.'],
+  remnant:['폭발이 지나간 자리에 남은 물질을 흡수하세요.','Collect the material left behind by an explosion.'],
+  stream:['별들이 띠를 이루는 현상을 관찰하세요.','Stay in flight until a stellar stream forms.'],
+  blast:['이웃 별의 폭발을 목격하세요.','Witness a nearby star explode.'],
+  extremal:['연속 흡수 '+EXTREMAL.at+'회를 달성하세요.','Reach a ×'+EXTREMAL.at+' combo.'],
+  tde:['블랙홀로 별을 찢어 흡수하세요.','Tear a star apart as a black hole.'],
+  eddington:['흡수 효율이 절반 아래로 내려갈 때까지 성장하세요.','Grow until accretion efficiency drops below half.'],
+  collision:['더 무거운 천체와 충돌할 때 기록됩니다.','Recorded on collision with a heavier body.'],
+  devoured:['더 큰 블랙홀에 삼켜지면 기록됩니다.','Recorded when a larger black hole swallows you.'],
+  evaporate:['질량을 다 잃으면 기록됩니다.','Recorded when your mass runs out.'],
+  quasar:['블랙홀로 성장해 플레어를 사용하세요.','Release a flare as a black hole.'],
+  surge:['충전 후 대시를 사용하세요.','Dash with a full charge.'],
+  framedrag:['충전 후 당기기를 사용하세요.','Use Pull with a full charge.'],
+  gwave:['중력파를 방출하세요.','Release a gravitational wave.'],
+  tidal:['큰 블랙홀 가까이에서 벗어나세요.','Graze a larger black hole and escape.'],
+  nebula:['성운 안에서 재충전하세요.','Refuel inside a nebula.'],
+  wormhole:['웜홀을 통과하세요.','Travel through a wormhole.'],
+  protostar:['첫 비행을 시작하세요.','Start your first run.'],
+  mainsequence:['질량을 모아 항성이 되세요.','Gain mass to ignite a star.'],
+  disk:['천체를 원반에 포획하세요.','Capture a body in your disk.'],
+  supernova:['별에서 블랙홀로 진화하세요.','Evolve from a star to a black hole.']
+ }
+ if(hints[k])return hints[k][LANG==='ko'?0:1]
+ const tier={intermediate:1,supermassive:2,ultramassive:4}[k]
+ if(tier){
+  const mass=TIERS[tier-1].max.toLocaleString()+' M☉'
+  return LANG==='ko'?mass+'까지 성장하세요.':'Grow to '+mass+'.'
+ }
+ const habitat={whitedwarf:0,redgiant:0,binary:1,hypergiant:1,gascloud:2,cluster:2,sstar:3,nucleus:4}[k]
+ if(habitat!=null){
+  const stage=L(TIERS[habitat].n)
+  return LANG==='ko'?stage+' 단계에서 찾아 흡수하세요.':'Look for it to absorb during the '+stage+' stage.'
+ }
+ return LANG==='ko'?'비행 중 이 현상을 발견하세요.':'Encounter this phenomenon in flight.'
+}
 function renderCodex(){
- if(codexTab==='awards')return renderAwards()
- const nu=CODEX.count(),tot=CODEX.total()
- $('codexSub').textContent=nu+' / '+tot+trk(' DISCOVERED')
- $('codexGrid').innerHTML=CODEX_ORDER.map(k=>{const got=CODEX.seen.has(k)
-  return '<div class="cdx'+(got?' got':'')+'"><div class="cn">'+(got?esc(cName(k)):trk('??? · LOCKED'))+'</div><div class="cf">'+(got?esc(cFact(k)):trk('Discover it in play.'))+'</div></div>'}).join('')
- renderCodexTabs()
- $('codexTitle').innerHTML=trk('CO')+'<span class="a">'+trk('DEX')+'</span>'
- $('codexMsg').textContent=trk('Discover cosmic bodies & phenomena as you play — each teaches real astrophysics. Collect them to unlock black-hole skins.')
- $('skinRow').style.display='';document.querySelector('.skinlab').style.display=''
- const cs=curSkin()
- $('skinRow').innerHTML=SKIN_ORDER.map(id=>{const s=SKINS[id],un=skinUnlocked(id)
-  const hx=n=>('000000'+n.toString(16)).slice(-6)
+ const awards=codexTab==='awards',ko=LANG==='ko'
+ const tabs=$('codexTabs'),list=$('codexGrid')
+ const entries=awards?ACH.map(a=>{
+  const [name,desc]=ko&&ACH_KO[a.id]||[a.n,a.d]
+  return {key:'award',name,desc,got:AWARDS.has(a.id)}
+ }):CODEX_ORDER.map(k=>({key:k,name:cName(k),got:CODEX.seen.has(k),desc:CODEX.seen.has(k)?cFact(k):catalogHint(k)}))
+ tabs.innerHTML=[['codex',trk('CODEX'),CODEX.count(),CODEX.total()],['awards',trk('AWARDS'),AWARDS.count(),ACH.length]]
+  .map(([k,label,n,total])=>'<button class="tab'+(codexTab===k?' sel':'')+'" aria-pressed="'+(codexTab===k)+'" data-ct="'+k+'">'+label+'<span>'+n+'/'+total+'</span></button>').join('')
+ for(const tab of tabs.children)tab.onclick=()=>{
+  if(codexTab===tab.dataset.ct)return
+  codexTab=tab.dataset.ct
+  renderCodex()
+  tabs.querySelector('.sel').focus({preventScroll:true})
+ }
+ // 첫 비행 전에 시작하면 바로 기록되는 원시별을 먼저 보여 준다.
+ if(!awards&&!CODEX.count())entries.unshift(entries.splice(entries.findIndex(item=>item.key==='protostar'),1)[0])
+ const label=trk(awards?'AWARDS':'CODEX')
+ $('codexScreen').setAttribute('aria-label',label)
+ list.setAttribute('aria-label',label)
+ const gotLabel=awards?(ko?'달성':'Earned'):(ko?'발견':'Discovered')
+ const lockedLabel=ko?'잠김':'Locked'
+ list.innerHTML=entries.sort((a,b)=>Number(b.got)-Number(a.got)).map(({key,name,got,desc})=>
+  '<li class="cdx'+(got?' got':'')+'">'+catalogIcon(key,got)+'<div><div class="cn"><span class="catalogState">'+(got?gotLabel:lockedLabel)+' </span>'+(!got&&!awards?catalogIcon('lock',false):'')+esc(name)+'</div><div class="cf">'+esc(desc)+'</div></div></li>').join('')
+ list.scrollTop=0
+ $('catalogSide').classList.toggle('awards',awards)
+ $('catalogSky').dataset.current=curSkin()
+ const msg=$('codexMsg')
+ $('skinRow').hidden=awards
+ if(awards){
+  $('skinRow').replaceChildren()
+  const next=entries.find(a=>!a.got)
+  msg.textContent=next?(ko?'다음 목표':'Next objective'):(ko?'모든 업적 달성':'All awards earned')
+  if(next){
+   const hint=document.createElement('small')
+   hint.textContent=next.desc
+   msg.append(hint)
+  }
+  return
+ }
+ msg.textContent=ko?'블랙홀 스킨':'Black hole skin'
+ renderSkins()
+}
+function renderSkins(){
+ const cs=curSkin(),ko=LANG==='ko'
+ $('catalogSky').dataset.current=cs
+ const hx=n=>('000000'+n.toString(16)).slice(-6)
+ $('skinRow').innerHTML=SKIN_ORDER.map(id=>{
+  const s=SKINS[id],un=skinUnlocked(id),chosen=cs===id
   const sw='<span class="sw" style="background:linear-gradient(135deg,#'+hx(s.cA)+' 25%,#'+hx(s.cR)+')"></span>'
-  return '<button class="skin'+(cs===id?' sel':'')+(un?'':' lk')+'" data-skin="'+id+'"'+(un?'':' disabled')+'>'+sw+trk(s.name)+(un?'':' · '+s.need+'/'+tot)+'</button>'}).join('')
- $('skinRow').querySelectorAll('.skin[data-skin]:not([disabled])').forEach(b=>b.onclick=()=>{try{localStorage.setItem('acc_skin',b.dataset.skin)}catch(e){}renderCodex()})
-}
-function renderCodexTabs(){
- const el=$('codexTabs');if(!el)return
- el.innerHTML=[['codex',trk('◆ CODEX')+' '+CODEX.count()+'/'+CODEX.total()],['awards',trk('★ AWARDS')+' '+AWARDS.count()+'/'+ACH.length]]
-  .map(([k,l])=>'<button class="tab'+(codexTab===k?' sel':'')+'" data-ct="'+k+'">'+l+'</button>').join('')
- el.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{codexTab=b.dataset.ct;renderCodex()})
-}
-function renderAwards(){
- renderCodexTabs()
- $('codexTitle').innerHTML=trk('A')+'<span class="a">'+trk('WARDS')+'</span>'
- $('codexMsg').textContent=trk('Feats earned by how you play — a second collection beside the codex.')
- $('codexSub').textContent=AWARDS.count()+' / '+ACH.length+trk(' EARNED')
- $('codexGrid').innerHTML=ACH.map(a=>{const got=AWARDS.has(a.id)
-  const ak=(LANG==='ko'&&ACH_KO[a.id])||[a.n,a.d]
-  return '<div class="cdx'+(got?' got':'')+'"><div class="cn">'+(got?'★ '+esc(ak[0]):trk('☆ LOCKED'))+'</div><div class="cf">'+esc(ak[1])+'</div></div>'}).join('')
- $('skinRow').innerHTML='';$('skinRow').style.display='none';document.querySelector('.skinlab').style.display='none'
+  const status=chosen?(ko?'사용 중':'Active'):un?(ko?'적용':'Equip'):(ko?(s.need-CODEX.count())+'개 더':(s.need-CODEX.count())+' more')
+  return '<button class="skin'+(chosen?' sel':'')+(un?'':' lk')+'" aria-pressed="'+chosen+'" data-skin="'+id+'"'+(un?'':' disabled')+'>'+sw+trk(s.name)+'<span class="status">'+status+'</span></button>'
+ }).join('')
+ for(const b of $('skinRow').children)b.onclick=()=>{
+  const id=b.dataset.skin
+  if(!skinUnlocked(id))return
+  writeRecord('acc_skin',id)
+  renderSkins()
+  $('skinRow').querySelector('[data-skin="'+id+'"]').focus({preventScroll:true})
+ }
 }
 function refreshCodexBtn(){const b=$('overCodex');if(b)b.textContent=trk('◆ CODEX')+' '+CODEX.count()+'/'+CODEX.total()} // 시작화면은 칩이 담당
 /* ===== 업적 — 코덱스 옆의 두 번째 수집축(플레이 방식에 이름을 붙여준다) ===== */
@@ -4688,8 +4895,9 @@ const AWARDS={
  got:new Set((()=>{try{return (localStorage.getItem('acc_ach')||'').split(',').filter(Boolean)}catch(e){return[]}})()),
  has(id){return this.got.has(id)},
  count(){return ACH.filter(a=>this.got.has(a.id)).length},
- unlock(id){if(this.got.has(id)||!ACH.some(a=>a.id===id))return false
+ unlock(id,silent=false){if(this.got.has(id)||!ACH.some(a=>a.id===id))return false
   this.got.add(id);try{localStorage.setItem('acc_ach',[...this.got].join(','))}catch(e){}
+  if(silent)return true
   const a=ACH.find(x=>x.id===id),ak=ACH_KO[id]||[a.n,a.d];banner({en:'★ '+a.n,ko:'★ '+ak[0]},{en:a.d,ko:ak[1]},1);AU.tierUp();return true}   // 업적은 최저 우선순위 — 사건 배너 뒤에 줄 선다(중앙 동시 표시 1개)
 }
 function checkAch(){ // 자주 불려도 안전(이미 얻은 건 즉시 반환)
@@ -4709,10 +4917,14 @@ function checkAch(){ // 자주 불려도 안전(이미 얻은 건 즉시 반환)
  if((S.remCount||0)>=3)AWARDS.unlock('rem3')
  if((S.nebCount||0)>=1)AWARDS.unlock('nebula')
  if(S.formIdx>=2&&(S.crashCount||0)===0)AWARDS.unlock('unbroken')
- if(CODEX.count()>=10)AWARDS.unlock('codex10')
- if(CODEX.count()>=CODEX.total())AWARDS.unlock('codexall')
  if(S.score>=1000000)AWARDS.unlock('score1m')
- if(SKIN_ORDER.every(id=>skinUnlocked(id)))AWARDS.unlock('skinall')
+ checkCollection()
+}
+function checkCollection(silent=false){
+ const count=CODEX.count()
+ if(count>=10)AWARDS.unlock('codex10',silent)
+ if(count>=CODEX.total())AWARDS.unlock('codexall',silent)
+ if(SKIN_ORDER.every(id=>count>=SKINS[id].need))AWARDS.unlock('skinall',silent)
 }
 /* ===== 메인 성과 스트립 — 돌아올 이유를 메뉴에 상시 노출 ===== */
 // 점수 스케일 리셋 — 진화 아크·에딩턴 이후 이전 점수는 비교 불가(폭주 버그 기록 포함).
@@ -4948,6 +5160,11 @@ const HINTS=[{t:0.6,m:'◆ MOVE',s:COARSE?'drag anywhere to steer':'WASD · arro
 // 동사는 '쓸 수 있게 된 순간' 가르친다(시작 카드는 조종·대시만). 에너지가 처음 차면 세 능력을 알려 주고,
 // 셋 다 한 번씩 써 본 플레이어에겐 더 이상 띄우지 않는다.
 const VERBS=(()=>{try{return new Set((localStorage.getItem('acc_verbs')||'').split(',').filter(Boolean))}catch(e){return new Set()}})()
+// 이전 판에서 실제 당기기 성공을 기록한 경우만 누락된 항목과 수집 업적을 복원한다.
+if(VERBS.has('pull')){
+ CODEX.discover('framedrag')
+ checkCollection(true)
+}
 function learnVerb(v){if(VERBS.has(v))return;VERBS.add(v);try{localStorage.setItem('acc_verbs',[...VERBS].join(','))}catch(e){}}
 function verbTick(){if(S.verbHinted||S.energy<1||!S.alive)return
  S.verbHinted=true
@@ -5035,7 +5252,9 @@ function continueAfterCore(){
 }
 $('coreContinue').onclick=continueAfterCore
 $('coreRestart').onclick=()=>{if(PAUSE.result&&!PAUSE.interrupted)begin()}
-function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');document.body.classList.remove('modal-paused');clearSteering()
+function begin(){
+ for(const id of menuIds)leaveMenu(id,false)
+ AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');document.body.classList.remove('modal-paused');clearSteering()
  for(const o of objects.slice())releaseObj(o);clearParticles();clearFeats()
  choiceSkip=false
  evShock.visible=false;pendingBlast=null;blastWarning.visible=false
@@ -5064,7 +5283,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  S.hintIdx=0;S.verbHinted=false;S.grazeChain=0;S.grazeMax=0;S.boonAt=0;S.boons=[];closeChoice();S.feeds=[];hideAllFeedVis();S.tidalT=0;S.tidalSeen=false;S.jetFire=0;S.flareCount=0;S.flareSeen=false
  S.modDensity=1;S.modRivals=1;S.modEvap=1;S.modHunted=false;S.modFrenzy=false;S.mergedOnce=false // 모디파이어 리셋
  if(S.daily){S.daily.fx(S);banner(trk('◆ DAILY').replace('◆ ','')+' · '+trk(S.daily.name),trk(S.daily.desc))} // 데일리 모디파이어 적용 + 안내
- applyMetaRun();S.trace=[[0,S.mass]];S.codexAtStart=CODEX.count();$('upScreen').classList.add('off') // 영구 업그레이드(시작 질량·증발·충전) · 이번 판 발견 수 기준점
+ applyMetaRun();S.trace=[[0,S.mass]];S.codexAtStart=CODEX.count() // 영구 업그레이드(시작 질량·증발·충전) · 이번 판 발견 수 기준점
  hole.position.set(0,0,0);cam.position.set(0,44,34);target.set(0,0,0);mouseActive=false;joyEnd()
  // 첫 두 갈래. 작은 암석을 먹고 직전에 피하던 행성을 추격하거나, 혜성 무리를 따라간다.
  // 초기 흡입권 밖에 두어 가만히 있어도 자동으로 성장하지 않는다.
@@ -5079,7 +5298,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  }
  topUp();AU.startAmbient();syncGameplay() // 포털 gameplayStart — 중복 없이(이미 진행 중이면 보내지 않는다)
  document.body.classList.add('playing') // HUD 노출(메뉴에선 숨김)
- $('start').classList.add('off');$('over').classList.add('off');$('board').classList.add('off');$('codexScreen').classList.add('off');refreshShield();showOnboard()}
+ $('start').classList.add('off');$('over').classList.add('off');refreshShield();focusFlight();showOnboard()}
 /* ===== 한 번의 생존(2026-10-09) — 초보 봇 26판 중 24판이 2~29초(중앙 11초)에 '먹혀' 끝났다.
  * 1분도 못 버티면 포털 전환율(1분 이상 플레이)에서 빠진다. 판마다 한 번은 살려 보내고 그 이유를 실제 물리로 말한다:
  * 별·원시별 = 부분 조석 파괴(겉껍질만 뜯기고 핵은 산다 — 실제 관측되는 TDE 유형),
@@ -5184,7 +5403,7 @@ $('startBtn').onclick=()=>{S.daily=null;begin()};$('retryBtn').onclick=()=>{
  const peak=S.peak
  PORTAL.midgameAd(()=>{begin();S.retryMass=peak})
 } // AGAIN — 자연스러운 휴지점에서만 광고(쿨다운 120s·워치독 15s)
-$('startBoard').onclick=()=>openBoard(false);$('overBoard').onclick=()=>openBoard(!!S.daily) // 게임오버 보드는 방금 모드 기준
+$('startBoard').onclick=e=>openBoard(false,e.currentTarget);$('overBoard').onclick=e=>openBoard(!!S.daily,e.currentTarget) // 게임오버 보드는 방금 모드 기준
 $('boardPlay').onclick=()=>{S.daily=null;begin()};$('boardClose').onclick=closeBoard
 /* ===== 메타 진행 — 별먼지 · 영구 업그레이드 · 데일리 연속 (2026-10-09) =====
  * CrazyGames Basic Launch: D1 재방문 2.3%(하위 20%) · 평균 4분 43초. 판과 판 사이에 '남는 것'이 수집(코덱스·업적·스킨)뿐이라
@@ -5263,18 +5482,27 @@ function renderUp(){const b=dustBal(),st=streakInfo()
   const bt=document.createElement('button')
   bt.textContent=c==null?L('MAX'):c+' ✧';bt.disabled=c==null||c>b
   bt.setAttribute('aria-label',[name,label,current,next,c==null?L('MAX'):c+' '+L('STARDUST')].join(' '))
-  bt.onclick=()=>{if(buyUp(u.id)){renderUp();refreshDustUI()}}
+  bt.dataset.up=u.id
+  bt.onclick=()=>{
+   if(!buyUp(u.id))return
+   renderUp();refreshDustUI()
+   const again=list.querySelector('[data-up="'+u.id+'"]:enabled')
+   ;(again||$('upClose')).focus({preventScroll:true})
+  }
   row.appendChild(bt);list.appendChild(row)
  }}
-function openUp(){$('upScreen').classList.remove('off');renderUp()}
-function closeUp(){$('upScreen').classList.add('off');refreshDustUI()}
+function openUp(e){
+ renderUp()
+ enterMenu('upScreen',e?.currentTarget,$('upClose'))
+}
+function closeUp(){leaveMenu('upScreen');refreshDustUI()}
 $('startUp').onclick=openUp;$('overUp').onclick=openUp;$('upClose').onclick=closeUp
 $('upPlay').onclick=()=>{closeUp();begin()}
 refreshDustUI()
-$('startCodex').onclick=()=>{codexTab='codex';openCodex()};$('overCodex').onclick=()=>{codexTab='codex';openCodex()}
-$('startAwards').onclick=()=>{codexTab='awards';openCodex()}
+$('startCodex').onclick=e=>{codexTab='codex';openCodex(e.currentTarget)};$('overCodex').onclick=e=>{codexTab='codex';openCodex(e.currentTarget)}
+$('startAwards').onclick=e=>{codexTab='awards';openCodex(e.currentTarget)}
 $('codexPlay').onclick=()=>{S.daily=null;begin()};$('codexClose').onclick=closeCodex
-$('ribbon').onclick=()=>{S.daily=todayMod();begin()};$('startDailyBoard').onclick=()=>openBoard(true)
+$('ribbon').onclick=()=>{S.daily=todayMod();begin()};$('startDailyBoard').onclick=e=>openBoard(true,e.currentTarget)
 S.daily=null // 기본=일반런
 function refreshDailyBtn(){const m=todayMod(),el=$('ribbonTxt');if(el)el.innerHTML=trk('◆ DAILY').replace('◆ ','')+' · <b style="color:#fff">'+trk(m.name)+'</b>'}
 refreshDailyBtn()
@@ -5422,6 +5650,21 @@ function renderSound(){ $('mute').setAttribute('aria-pressed',String(AU.muted)) 
 function toggleSound(){AU.toggleMute();renderSound()}
 renderSound()
 $('mute').onclick=e=>{AU.unlock();toggleSound();returnPointerFocus(e)}
+for(const [id,dismiss] of [['upScreen',closeUp],['board',closeBoard],['codexScreen',closeCodex]]){
+ const menu=$(id)
+ menu.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
+ menu.addEventListener('keydown',e=>{
+  e.stopPropagation()
+  if(e.key==='Escape'){e.preventDefault();dismiss();return}
+  if(e.key!=='Tab')return
+  const items=[...menu.querySelectorAll('button:enabled,[tabindex="0"]')].filter(el=>el.getClientRects().length)
+  const index=items.indexOf(document.activeElement)
+  if(!items.length)return
+  e.preventDefault()
+  const next=e.shiftKey?(index<=0?items.length-1:index-1):(index+1)%items.length
+  items[next].focus()
+ })
+}
 addEventListener('blur',clearSteering)
 const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
 addEventListener('keydown',e=>{
