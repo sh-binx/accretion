@@ -307,6 +307,7 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #apex{top:calc(124px + var(--safe-top));left:var(--edge-left);font-size:12px;font-weight:600;letter-spacing:0;border-radius:0 10px 10px 0;padding:7px 10px;max-width:calc(100vw - var(--edge) * 2);white-space:normal}
 body.stick-left #apex{left:auto;right:var(--edge-right);max-width:min(43vw,290px)}
 #apex.hunt{background:#351f28;border:0;border-left:3px solid #f39aa7;text-shadow:none;animation:none;color:#fbd0d7}
+#apex.recover{background:#192b39;border:0;border-left:3px solid #96d9ff;text-shadow:none;color:#d6efff;font-variant-numeric:tabular-nums}
 #apex.vuln{background:#152e29;border:0;border-left:3px solid #90c9ac;text-shadow:none;color:#d3f2dc}
 #codex,body.touch #codex{
  left:var(--edge-left);right:auto;top:auto;bottom:calc(100px + var(--safe-bottom));width:max-content;
@@ -1675,13 +1676,14 @@ function coreFinishing(){return coreFinishTime!==0}
 function placeCore(){ // 플레이어에서 충분히 떨어진 고정 좌표 — 성장해야 닿는다
  galCore.position.set(0,0,-rad(CORE_MASS)*9)
  galCore.visible=true;coreEaten=false;resetCoreResult()}
+function coreBoundary(hr){return rad(CORE_MASS)*.62+hr*1.9}
 function updateCore(dt){
  if(!S.alive||!galCore.visible||coreEaten)return
  galCore.userData.disk.material.uniforms.uT.value+=dt*0.35
  galCore.userData.photon.quaternion.copy(cam.quaternion)
  const dx=galCore.position.x-hole.position.x,dz=galCore.position.z-hole.position.z
- const d=Math.hypot(dx,dz)||1, cr=rad(CORE_MASS)*0.62, hr2=rad(S.mass)
- if(d<cr+hr2*1.9){
+ const d=Math.hypot(dx,dz)||1
+ if(d<coreBoundary(rad(S.mass))){
   // 조건은 '질량 2,365,000'이었다 — 실측 544런 중 도달 0건, 역대 최고도 209,304(8.8%)로
   // 게임이 종착점이라 부르는 곳에 아무도 닿은 적이 없었다. 이제 퀘이사 티어에 오르면 도전할 수 있다.
   // (물리: 합체에 '더 커야 한다'는 조건은 없다. 다만 질량비가 극단이면 인스파이럴이 우주 시간을 먹는다 —
@@ -3165,7 +3167,7 @@ function update(dt){
  // 조석 지배(tidal dominance)와 같은 개념. 프레임마다 '가장 센 라이벌'을 미리 구해 둔다.
  for(const o of objects){o.domR=0;o.domA=null
   if(o.eaten||o.type==='rival')continue
-  for(const a2 of objects){if(a2===o||a2.eaten||a2.type!=='rival')continue
+  for(const a2 of objects){if(a2===o||a2.eaten||a2.type!=='rival'||a2.diskStripped)continue
    const ex=o.g.position.x-a2.g.position.x,ez=o.g.position.z-a2.g.position.z
    const e2=Math.max(1,ex*ex+ez*ez), g2=a2.mass/e2
    if(g2>o.domR){o.domR=g2;o.domA=a2}}}
@@ -3184,7 +3186,7 @@ function update(dt){
    for(const bm of o.g.userData.beams)bm.material.opacity=op}
   const dx=o.g.position.x-hole.position.x,dz=o.g.position.z-hole.position.z,d=Math.hypot(dx,dz)
   if(!o.nemesis&&d>(22+rad(S.mass)*7)*2.8){releaseObj(o);continue} // 뷰 밖 표류 → 재활용(네메시스는 예외 — 끝까지 쫓아옴)
-  if(o.nemesis){if(!(o.supplyUntil>S.t))o.mass+=(S.mass*1.35-o.mass)*Math.min(1,dt*0.35);o.r=rad(o.mass);o.g.scale.setScalar(o.r*1.15)} // 네메시스=내 1.35× 지연추종(급성장 시 잠깐 추월→되먹을 창)
+  if(o.nemesis){if(!o.diskStripped&&!(o.supplyUntil>S.t))o.mass+=(S.mass*1.35-o.mass)*Math.min(1,dt*0.35);o.r=rad(o.mass);o.g.scale.setScalar(o.r*1.15)} // 네메시스=내 1.35× 지연추종(급성장 시 잠깐 추월→되먹을 창)
   // 원반 가스가 날아간 라이벌은 나를 쫓지 않는다 — 굶은 블랙홀은 가스를 찾아 흩어진다(AGN 피드백의 결과).
   // 적을 '밀어내는' 게 아니라 '추격을 끊는' 것이라, 제트가 위기 탈출 수단이 된다(오너 의도).
   if(o.type==='rival'&&o.jetStun>0){o.vx*=Math.max(0,1-dt*1.6);o.vz*=Math.max(0,1-dt*1.6)}
@@ -3269,7 +3271,8 @@ function update(dt){
      tl.scale.setScalar(0.55+near*0.9)
      tl.material.opacity=(tl.userData.tilt?0.10:0.20)+near*(tl.userData.tilt?0.14:0.26)}}}
   if(o.nmCd>0)o.nmCd-=dt
-  if(o.jetStun>0)o.jetStun-=dt
+  // 중력파와 구제권은 추격·성장만 멎는다. 제트로 원반을 잃었을 때만 먹이 경쟁에서도 빠진다.
+  if(o.jetStun>0&&!o.diskStripped)o.jetStun-=dt
   // 상호작용
   // ── 큰 천체는 '입'이 아니라 로슈 한계에서 붙잡힌다 ──
   // 조석 파괴는 강착원반 바깥에서 시작된다. 예전엔 입에 닿아야 흡수가 시작돼, 시작 순간 이미
@@ -3345,6 +3348,12 @@ function update(dt){
  // 필드가 스스로 정리돼 "거대 블랙홀만 쌓이는" 문제가 완화되고, 남의 싸움을 이용할 수 있다.
  for(const a of objects){
   if(a.type!=='rival'||a.eaten)continue
+  // 추격과 먹이 선점은 같은 틱에 재개한다. 질량만 고정하면 옆의 먹이가 계속 사라진다.
+  if(a.diskStripped){
+   a.jetStun=a.jetStun<=dt+1e-9?0:a.jetStun-dt
+   if(!a.jetStun)a.diskStripped=false
+   continue
+  }
   const ar=rad(a.mass),reach=ar*1.7
   for(const bq of objects){
    if(bq===a||bq.eaten||bq.mass>=a.mass)continue
@@ -3516,6 +3525,9 @@ function escapeHeading(danger){
  const away=Math.atan2(p.z-danger.g.position.z,p.x-danger.g.position.x)
  const first=(Math.round(away/(Math.PI/4))+8)%8
  const prior=S.escapeDir
+ // 은하 중심은 일반 천체 목록 바깥에 있다. 반동으로 티어를 잃은 직후에는 목표도 위험물이 된다.
+ const coreR=coreBoundary(hr),cx=galCore.position.x-p.x,cz=galCore.position.z-p.z
+ const lethal=galCore.visible&&!coreEaten&&S.tierIdx<3&&cx*cx+cz*cz<(coreR+speed+hr*6)**2
  const chase=4.6*huntRamp()*(1+hr*.6)
  const decay=.875**4,drift=.025*.875/(1-.875)*(1-decay)
  let best=first,bestRisk=Infinity
@@ -3526,6 +3538,18 @@ function escapeHeading(danger){
   // 포식·충돌 비용이 커진 경우에는 시간 잠금 없이 다른 길을 고른다.
   const turn=prior!=null&&prior!==i&&S.t-S.escapeAt<.15
   let risk=Math.abs(offset)*.22+(turn ? .52 : 0)
+  if(lethal){
+   let x=cx,z=cz,lag=1,worst=0
+   for(let n=1;n<=10;n++){
+    x-=.1*ux+drift*(S.vx-ux)*lag
+    z-=.1*uz+drift*(S.vz-uz)*lag
+    lag*=decay
+    if(n*.1<S.invT)continue
+    const gap=Math.hypot(x,z)-coreR
+    worst=Math.max(worst,(gap<0?12:0)+Math.max(0,1-gap/hr)*2)
+   }
+   risk+=worst
+  }
   for(const o of objects){
    if(o.eaten||canConsume(o))continue
    const rival=o.type==='rival'
@@ -3666,8 +3690,10 @@ function hud(){
    const ARR=['↑','↗','→','↘','↓','↙','←','↖']
    const gl=ARR[((Math.round(ang/(Math.PI/4))%8)+8)%8]
    const ready=S.tierIdx>=3   // 퀘이사부터 도전 가능 — 그 전엔 반대로 잡아먹힌다
-   $('cval').innerHTML=gl+' '+fmtBig(Math.hypot(dx,dz))
-   $('cval').style.color=ready?'#7bed4a':'#ffcf4a'}}   // 삼킬 수 있을 만큼 크면 초록
+   const gap=Math.hypot(dx,dz)-coreBoundary(rad(S.mass))
+   const unsafe=!ready&&gap<flightSpeed()*1.2
+   hudText('cval',unsafe?L({ko:'접근 위험',en:'Keep out'}):gl+' '+fmtBig(Math.hypot(dx,dz)))
+   $('cval').style.color=ready?'#7bed4a':unsafe?'#ff9c95':'#ffcf4a'}}   // 삼킬 수 있을 만큼 크면 초록
  const cel=$('combo'),active=comboOn()   // 1400ms 하드코딩이 MAD 보온(+60%)·FRENZY 모드를 무시해, 콤보가 살아 있는데 표시만 사라졌다
  cel.style.opacity=active?1:0
  if(active){const cb=comboBoon(S.combo)
@@ -3702,7 +3728,13 @@ function hud(){
  if(pendingBlast&&S.alive){ap.className='on hunt';ap.textContent=trk('SHOCK INCOMING')+' '+Math.max(1,Math.ceil(pendingBlast.at-S.t))+'s'+(nemesis?trk(' · LURE THE HUNTER'):trk(' · AVOID THE RING'))}
  else if(nemesis&&S.alive){const nd=Math.round(nemesis.g.position.distanceTo(hole.position)),vuln=nemesis.mass<S.mass
   const paused=Math.max(0,Math.ceil((nemesis.supplyUntil||0)-S.t))
-  ap.className='on '+(vuln?'vuln':'hunt');ap.textContent=trk(vuln?'★ APEX VULNERABLE ▸ ':'☠ APEX ▸ ')+nd+(vuln?trk(' — CONSUME IT'):'')+(paused?trk(' · WINDOW ')+paused+'s':'')}
+  if(!vuln&&nemesis.jetStun>0){
+   // 시간은 실제 시뮬레이션 기준이다. 일시정지와 초행 감속 중에도 같은 시각에 끝난다.
+   const left=(Math.ceil(nemesis.jetStun*10-1e-9)/10).toFixed(1)
+   ap.className='on recover'
+   ap.textContent=(LANG==='ko'?'추격 재개 '+left+'초':'Hunt in '+left+'s')+' · '+nd
+  }else{
+  ap.className='on '+(vuln?'vuln':'hunt');ap.textContent=trk(vuln?'★ APEX VULNERABLE ▸ ':'☠ APEX ▸ ')+nd+(vuln?trk(' — CONSUME IT'):'')+(paused?trk(' · WINDOW ')+paused+'s':'')}}
  else if(S.alive&&nemPending>S.t){ap.className='on vuln';ap.textContent=trk('NEXT HUNTER IN ')+Math.ceil(nemPending-S.t)+'s'}
  else ap.className=''
 }
@@ -3888,7 +3920,7 @@ function doFlare(){
    if(Math.abs(along)>reach||perp>wide)continue        // abs → 양쪽 모두
    if(o.type==='rival'){                               // 블랙홀은 밀 수 없다 — 원반만 날린다
     if(!(o.jetStun>0))eatBurst(o.g.position.x,o.g.position.z,0x9fd8ff,6)
-    hit=true;o.jetStun=Math.max(o.jetStun||0,stun);continue}
+    hit=true;o.diskStripped=true;o.jetStun=Math.max(o.jetStun||0,stun);continue}
    const dd=Math.hypot(ox,oz)
    ejectBody(o,dd?ox/dd:ax,dd?oz/dd:az,52+hr0*2.4,.34)
    // 질량은 안 들어온다(제트는 뿜는 것) — 풀려난 에너지만 점수.

@@ -57,6 +57,13 @@ try{
   })
   rows.push(row)
   if(process.env.ACC_SHOTS)await page.screenshot({path:process.env.ACC_SHOTS+'/plume-'+width+'.png'})
+  const timer=await page.evaluate(()=>{
+   nemesis.jetStun=3.25;hud()
+   const a=$('apex'),r=a.getBoundingClientRect()
+   return {text:a.textContent,box:r.toJSON(),cut:a.scrollWidth>a.clientWidth+1}
+  })
+  assert(timer.text.includes('3.3')&&!timer.cut,JSON.stringify(timer))
+  if(process.env.ACC_SHOTS)await page.screenshot({path:process.env.ACC_SHOTS+'/recover-'+width+'.png'})
   row.conflicts=await page.evaluate(()=>{
    const a=$('apex'),conflicts=[]
    function check(){
@@ -67,6 +74,8 @@ try{
     }
    }
    check()
+   nemesis.jetStun=0;hud();check()
+   if(a.classList.contains('recover'))conflicts.push('expired')
    nemesis.mass=S.mass*.7;nemesis.supplyUntil=S.t+12;hud();check()
    pendingBlast={at:S.t+3};hud();check()
    pendingBlast=null;nemesis=null;nemPending=S.t+10;hud();check()
