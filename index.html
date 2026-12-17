@@ -4110,6 +4110,10 @@ function render(){
 
 /* ===== HUD ===== */
 function hudText(id,text){const el=$(id);if(el.textContent!==text)el.textContent=text}
+function rotateBearing(id,degrees){
+ const part=$(id),value='rotate('+degrees+')'
+ if(part.getAttribute('transform')!==value)part.setAttribute('transform',value)
+}
 // 빨간 호는 추격자의 실제 방위, 민트 화살표는 관성과 교차 궤도를 감안한 이동 입력이다.
 // 0.1초씩 1초를 내다본다. 같은 방향을 유지할 때의 속도 수렴은 25ms 물리 4틱을 합산한다.
 function escapeHeading(danger){
@@ -4130,6 +4134,17 @@ function escapeHeading(danger){
  const recent=prior!=null&&S.t-S.escapeAt<.15
  // 중력파를 쓸 충전이 모이지 않았을 때는 위협이 교대한 직후에도 방향 전환 비용을 적용한다.
  const switching=S.energy<.5&&S.t-S.alertAt<.15
+ // 방향과 무관한 흡수·충돌 판정은 이번 조향에서 한 번만 한다.
+ // 다음 프레임에는 질량, 무적 시간, 위치와 속도가 바뀌므로 다시 선별한다.
+ const nearby=[]
+ for(const o of objects){
+  if(o.eaten||canConsume(o))continue
+  const rival=o.type==='rival'
+  if(!rival&&o.nmCd>0)continue
+  const x=o.g.position.x-p.x,z=o.g.position.z-p.z
+  const radius=rival?1.55*o.r:hr*FORMS[S.formIdx].mouth+o.r*.6
+  if(x*x+z*z<=(radius+speed+hr*6)**2)nearby.push(o)
+ }
  const previousOffset=recent?(prior-first+12)%8-4:0
  for(const offset of Math.abs(previousOffset)>2?[0,-1,1,-2,2,previousOffset]:[0,-1,1,-2,2]){
   if(Math.abs(offset)>2&&bestRisk<lethalCost*(1-9*decayPerStep))break
@@ -4151,13 +4166,12 @@ function escapeHeading(danger){
    }
    risk+=worst
   }
-  for(const o of objects){
-   if(o.eaten||canConsume(o))continue
+  // 남은 위험 비용은 음수가 될 수 없다. 동점일 때도 앞선 방향을 유지한다.
+  if(risk>=bestRisk)continue
+  for(const o of nearby){
    const rival=o.type==='rival'
-   if(!rival&&o.nmCd>0)continue
    let x=o.g.position.x-p.x,z=o.g.position.z-p.z
    const radius=rival?1.55*o.r:hr*FORMS[S.formIdx].mouth+o.r*.6
-   if(x*x+z*z>(radius+speed+hr*6)**2)continue
    let vx=o.vx,vz=o.vz,lag=1,worst=0
    for(let n=0;n<10;n++){
     x+=.1*(vx-ux)-drift*(S.vx-ux)*lag
@@ -4188,8 +4202,8 @@ function escapeHeading(danger){
  const eta=danger?approachTime(danger):(Math.hypot(cx,cz)-coreR)/speed
  const closing=eta<=.25?'2':eta<=.5?'1':'0'
  if($('escapeArc').dataset.closing!==closing)$('escapeArc').dataset.closing=closing
- $('escapeArc').setAttribute('transform','rotate('+Math.round(away*180/Math.PI)+')')
- $('escapeTip').setAttribute('transform','rotate('+best*45+')')
+ rotateBearing('escapeArc',Math.round(away*180/Math.PI))
+ rotateBearing('escapeTip',best*45)
  return ['→','↘','↓','↙','←','↖','↑','↗'][best]
 }
 // 퀘이사 질량을 잃은 직후에는 목표 화살표를 따라가면 죽는다. 최대 속도 0.65초 이내에 퇴로로 바꾼다.
@@ -4221,7 +4235,7 @@ function hud(){
  $('bearing').classList.toggle('flank',!!flank)
  if(flank){
   const dx=flank.g.position.x-hole.position.x,dz=flank.g.position.z-hole.position.z
-  $('flankArc').setAttribute('transform','rotate('+Math.round(Math.atan2(dz,dx)*180/Math.PI)+')')
+  rotateBearing('flankArc',Math.round(Math.atan2(dz,dx)*180/Math.PI))
  }
  $('bearing').classList.toggle('on',!!danger||exitCore||!!flank)
  $('surge').classList.toggle('threat',!!danger)
