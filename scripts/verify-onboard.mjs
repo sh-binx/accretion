@@ -2,7 +2,7 @@
 import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
 const { webkit } = require('playwright')
-const URL = 'http://localhost:3040/?dev=1&lang=en'
+const URL = 'http://127.0.0.1:3040/?dev=1&lang=en'
 const results = []
 const ok = (n,c,x='') => { results.push([c,n,x]); console.log(`${c?'✓':'✗'} ${n}${x?'  '+x:''}`) }
 const sleep = ms => new Promise(r=>setTimeout(r,ms))
@@ -12,6 +12,7 @@ const errors = []
 page.on('pageerror', e => errors.push('PAGEERR: '+e.message))
 page.on('console', m => { if (m.type()==='error') errors.push('CONSOLE: '+m.text()) })
 try {
+  await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:3040/')?r.continue():r.abort())
   await page.goto(URL, { waitUntil:'networkidle', timeout:30000 })
   await page.waitForFunction(() => window.__acc && window.__acc.state, { timeout:15000 })
   await page.evaluate(() => window.__acc.resetVerbs())
@@ -41,17 +42,21 @@ try {
       A.spawnTagged(m, 9 + i, 2 + i, type); A.step(.02)
       if(A.tagEaten() || window.__accTag.g.userData.halo.material.opacity<=0) return 0
       const ctx = window.__accTag.g.userData.halo.material.map.image.getContext('2d')
-      const pixels = ctx.getImageData(0, 0, 128, 128).data
-      const visible = Array.from({length:360}, (_, deg) => {
-        const angle = deg * Math.PI / 180
-        const x = Math.floor(64 + 52 * Math.cos(angle)), y = Math.floor(64 + 52 * Math.sin(angle))
-        return pixels[(128 * y + x) * 4 + 3] > 127
+      const size=ctx.canvas.width, mid=size/2
+      const pixels=ctx.getImageData(0,0,size,size).data
+      const alpha=(x,y)=>pixels[(size*Math.floor(mid+y)+Math.floor(mid+x))*4+3]
+      const visible=Array.from({length:360},(_,deg)=>{
+        const angle=deg*Math.PI/180
+        return alpha(mid*.8125*Math.cos(angle),mid*.8125*Math.sin(angle))>127
       })
-      if (visible.every(Boolean)) return 1
-      return visible.filter((on, n) => on && !visible[(n + 359) % 360]).length
+      const segments=visible.filter((on,n)=>on&&!visible[(n+359)%360]).length
+      const legend=document.querySelectorAll('#onb .ob-halo span')[i]
+      const same=legend.style.getPropertyValue('--mark').includes(ctx.canvas.toDataURL())
+      return [segments,visible[90],visible[270],alpha(0,-mid*.9375)>127,same,alpha(0,0)]
     })
   })
-  ok('먹이·포식자·충돌 고리의 선분 수', arcs.join() === '1,4,8', arcs.join())
+  ok('색 없이 아래 초승달·네 갈래·위 이중선과 안내 그림 일치',
+    JSON.stringify(arcs)===JSON.stringify([[1,true,false,false,true,0],[4,false,false,false,true,0],[1,false,true,true,true,0]]),JSON.stringify(arcs))
 
   // ── 동사는 풀릴 때 가르친다: 에너지가 처음 차면 한 번 ──
   const hint = await page.evaluate(() => { const A=window.__acc; A.begin(); A.hideOnboard(); A.resetVerbs(); A.setEnergy(1); A.step(0.1); return A.msgList().map(m=>m.main) })

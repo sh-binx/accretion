@@ -18,7 +18,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands,policy,slot,guide,interval,resume,exit,reaction})=>{
+  return await page.evaluate(({previous,seed,commands,policy,slot,guide,interval,resume,exit,reaction})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
@@ -108,6 +108,15 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      const stripped=S.tidalT>=.3-dt-1e-8,crashed=(S.crashCount||0)>crashes
      if(salvageOpen()&&S.salvageUntil!==lastOffer){offers++;lastOffer=S.salvageUntil}
      if(S.intercept){
+      if(!previous){
+       if(S.intercept.g.userData.halo.material.opacity!==1)throw Error('현재 포식자 경보가 흐려짐')
+       for(const o of objects){
+        if(o!==S.intercept&&o.type==='rival'&&!o.eaten&&!o.wasFood){
+         const alpha=o.g.userData.halo.material.opacity
+         if(!(alpha>=.6&&alpha<1))throw Error('보조 포식자 식별 실패')
+        }
+       }
+      }
       const dir=escapeHeading(S.intercept)
       if((seed===2065&&S.t>=58.37&&S.t<=58.53)||(seed===2064&&S.t>=56.57&&S.t<=56.79)){
        corridor.push(dir);charge.push([S.energy,waveCost(),S.counterSince])
@@ -160,7 +169,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
     }
    }
    return {flanks,firstDir,follow,exits,capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
-  },{seed,commands,policy,slot,guide,interval,resume,exit,reaction})
+  },{previous:!!previous,seed,commands,policy,slot,guide,interval,resume,exit,reaction})
  }finally{await page.close()}
 }
 // 7624124의 자동 조향을 100ms 단위 입력으로 고정한다. 안내가 개선되면 새 조향은 같은 교대 지점을 지나지 않는다.

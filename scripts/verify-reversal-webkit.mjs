@@ -25,15 +25,13 @@ try{
    return target
   }
   let target=offer()
-  // 색을 빼고도 마름모 네 변이 이어지고 중심과 외곽이 비어 있는지 확인한다.
-  const tex=rendezvous.material.map.image,context=tex.getContext('2d')
-  const alpha=(x,y)=>context.getImageData(96+x,96+y,1,1).data[3]
-  for(const signX of [-1,1])for(const signY of [-1,1]){
-   for(let i=0;i<=82;i++)if(alpha(signX*i,signY*(82-i))<128)throw Error('마름모 끊김')
-  }
-  check(!alpha(0,0)&&!alpha(58,58)&&rendezvous.material.rotation===0,'보상 마름모와 위험 원 형태 구분')
+  // 천체 중앙과 위아래를 가리지 않고 좌우에 별도 궤적이 보인다.
+  const ctx=rendezvous.material.map.image.getContext('2d')
+  const alpha=(x,y)=>ctx.getImageData(128+x,128+y,1,1).data[3]
+  check(alpha(104,0)>128&&alpha(-104,0)>128&&!alpha(0,0)&&!alpha(0,104)&&!alpha(0,-104),'좌우 궤적과 열린 중앙')
+  check(target.g.userData.halo.material.opacity===0,'보상과 흡수 표시 중첩 방지')
   A.step(.16);hud()
-  check(rendezvous.material.rotation===0&&$('drain').textContent.includes('◇'),'회전 없는 표식과 계기판 기호 일치')
+  check($('drain').textContent.includes('하늘빛')&&!$('drain').textContent.includes('◇'),'계기판에서 궤적 안내')
   target.g.position.set(3,0,0);A.step(.016)
   check(feedOf(target)&&S.turnWins===0,'조석 포획만으로 보상 없음')
   A.step(1)
@@ -43,7 +41,7 @@ try{
   check(S.turnWins===1&&Math.abs(S.energy-.27)<.001,'즉시 흡수 보상')
   target=offer()
   A.step(3.7)
-  check(!S.turnTarget&&!rendezvous.visible,'3.5초 제한 뒤 표식 해제')
+  check(!S.turnTarget&&!rendezvous.visible&&target.g.userData.halo.material.opacity>0,'3.5초 뒤 일반 흡수 표시로 복귀')
   target.g.position.copy(hole.position);A.step(1)
   check(S.turnWins===0&&S.combo===1,'시간 초과 시 기본 흡수만 적용')
   target=offer()
