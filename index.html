@@ -2349,7 +2349,7 @@ function tierOf(m){for(let i=0;i<TIERS.length;i++)if(m<TIERS[i].max)return i;ret
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0)
 const target=new THREE.Vector3(0,0,0);let mouseActive=false
 const keys={}
-let pendingPullShift=null
+let pendingPullShift=null,chargePress=null
 // e.code = 물리 키(레이아웃·IME 무관) — 한글 입력기에서도 WASD 작동(e.key면 ㅈㅁㄴㅇ로 들어와 실패)
 const typing=e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.target&&e.target.tagName)
 addEventListener('keydown',e=>{if(typing(e)||PAUSE.on||choiceOpen||coreFinishing()||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;keys[e.code]=1;if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault()})
@@ -3590,7 +3590,7 @@ function audioHold(on){const ac=AU.ac;if(!ac)return;try{if(on){if(ac.state==='ru
 function clearSteering(){
  pendingPullShift=null
  for(const k of Object.keys(keys))keys[k]=0
- holdCap=false;joyEnd();chargeTouches.clear()
+ holdCap=false;joyEnd();chargeTouches.clear();chargePress=null
 }
 function syncPause(){if(PAUSE.on)clearSteering();audioHold(PAUSE.on);syncGameplay();syncCoreResultFocus()}
 function focusFlight(){renderer.domElement.tabIndex=-1;renderer.domElement.focus({preventScroll:true})}
@@ -4444,14 +4444,33 @@ refreshDailyBtn()
 refreshCodexBtn() // 시작화면 코덱스 진행도 표시
 refreshStrip()    // 하단 성과 스트립(코덱스·최고점·랭크·오늘)
 const CHARGE_CONTROLS=['actDash','actPulse','actWave','actFlare'].map($)
+// 놓을 때 발동하는 조작은 누른 순간의 회수 기회와 반격 비용을 보존한다.
+function chargeIntent(i){
+ return {counter:i===2&&!!S.intercept,until:i===1&&salvageOpen()?S.salvageUntil:0}
+}
+function expiredIntent(press){
+ return (press.counter&&!S.intercept)||(press.until&&(!salvageOpen()||S.salvageUntil!==press.until))
+}
 ;[doSurge,doPulse,doWave,doFlare].forEach((fire,i)=>{
  const button=CHARGE_CONTROLS[i]
- button.onclick=e=>{fire();returnPointerFocus(e)} // 마우스·키보드·보조기기 활성화
+ button.addEventListener('mousedown',e=>{
+  if(e.button===0)chargePress={button,...chargeIntent(i)}
+ })
+ button.addEventListener('keydown',e=>{
+  if(!e.repeat&&(e.code==='Space'||e.code==='Enter'))chargePress={button,...chargeIntent(i)}
+ })
+ button.addEventListener('blur',()=>{if(chargePress?.button===button)chargePress=null})
+ button.onclick=e=>{
+  const pressed=chargePress
+  chargePress=null
+  if(pressed?.button!==button||!expiredIntent(pressed))fire()
+  returnPointerFocus(e)
+ }
  button.addEventListener('touchstart',e=>{
   // 동시 터치에서는 호환 click이 생기지 않을 수 있다. 터치는 별도로 소유하고 후속 click을 막는다.
   e.preventDefault()
   for(const touch of e.changedTouches){
-   if(button.contains(touch.target))chargeTouches.set(touch.identifier,{button,counter:i===2&&!!S.intercept,reclaim:i===1&&salvageOpen()})
+   if(button.contains(touch.target))chargeTouches.set(touch.identifier,{button,...chargeIntent(i)})
   }
  },{passive:false})
  button.addEventListener('touchend',e=>{
@@ -4461,7 +4480,7 @@ const CHARGE_CONTROLS=['actDash','actPulse','actWave','actFlare'].map($)
    if(pressed?.button!==button)continue
    chargeTouches.delete(touch.identifier)
    // 누르는 사이 기회가 끝났다면 일반 기술로 바뀌어 충전 100%가 나가지 않게 한다.
-   if((pressed.counter&&!S.intercept)||(pressed.reclaim&&!salvageOpen()))continue
+   if(expiredIntent(pressed))continue
    if(button.contains(document.elementFromPoint(touch.clientX,touch.clientY)))fire()
   }
  },{passive:false})
@@ -4564,13 +4583,17 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyM'&&!e.repeat)toggleSound()
  if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement))doSurge()
  // Shift+Tab은 먼저 Shift를 누른 뒤 Tab을 누른다. 해제를 기다려야 둘을 구별할 수 있다.
- if(isShift(e.code)&&!e.repeat&&S.alive)pendingPullShift=e.code
+ if(isShift(e.code)&&!e.repeat&&S.alive)pendingPullShift={code:e.code,...chargeIntent(1)}
  if(e.code==='KeyE'&&!e.repeat)doWave()
  if(e.code==='KeyF')doFlare()
 })
 addEventListener('keyup',e=>{
  if(e.code==='KeyC')holdCap=false
- if(e.code===pendingPullShift){pendingPullShift=null;if(!typing(e))doPulse()}
+ if(pendingPullShift&&e.code===pendingPullShift.code){
+  const pressed=pendingPullShift
+  pendingPullShift=null
+  if(!typing(e)&&!expiredIntent(pressed))doPulse()
+ }
 })
 function applyCameraView(){const a=view.w/view.h;cam.aspect=a;cam.fov=a<1?2*Math.atan(Math.min(1,0.45/a))*180/Math.PI:52;cam.updateProjectionMatrix()}
 applyCameraView()

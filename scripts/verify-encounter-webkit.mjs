@@ -161,6 +161,43 @@ try{
   return {m,spent,once,reset:!S.salvage&&!S.waveUntil}
  })
  assert.deepEqual(outcome,{m:recoil.mass+recoil.amount,spent:true,once:true,reset:true})
+ // 버튼을 누른 뒤 놓기 전 창이 닫혀도 일반 기술로 전환되어 전량이 소모되면 안 된다.
+ const releases=[]
+ for(const input of ['shift','mouse','space','wave']){
+  await page.evaluate(wave=>{
+   if(wave){window.encounter(4,1,600);__acc.step(.05,25);hud()}
+   else window.recoil()
+  },input==='wave')
+  const button=page.locator(input==='wave'?'#actWave':'#actPulse')
+  const r=await button.boundingBox()
+  const key=input==='shift'?'Shift':input==='space'?'Space':null
+  if(input==='space')await button.focus()
+  if(key)await page.keyboard.down(key)
+  else{
+   await page.mouse.move(r.x+r.width/2,r.y+r.height/2)
+   await page.mouse.down()
+  }
+  await page.evaluate(wave=>{
+   if(wave){if(!S.intercept)throw Error('경보 준비 실패');__acc.clearField();syncRings()}
+   else S.t=S.salvageUntil
+   hud()
+  },input==='wave')
+  if(key)await page.keyboard.up(key)
+  else await page.mouse.up()
+  releases.push(await page.evaluate(()=>[S.energy,S.pulseCount,S.waveCount]))
+ }
+ assert.deepEqual(releases,Array.from({length:4},()=>[1,0,0]))
+ for(const input of ['shift','mouse','space']){
+  await page.evaluate(()=>window.recoil())
+  if(input==='shift')await page.keyboard.press('Shift')
+  else if(input==='space')await page.locator('#actPulse').press('Space')
+  else await page.locator('#actPulse').click()
+  assert.deepEqual(await page.evaluate(()=>[S.energy,S.pulseCount,salvageOpen()]),[0,1,false],input)
+ }
+ await page.evaluate(()=>{window.encounter(4,1,600);__acc.step(.05,25);hud()})
+ await page.locator('#actWave').click()
+ assert.deepEqual(await page.evaluate(()=>[S.energy,S.waveCount,S.repels]),[.5,1,1])
+ console.log('회수·중력파 만료 시 자원 보존과 유효 시간 내 발동 통과')
  // 충전량과 시간은 별개다. 충전할 때, 돌진할 때, 놓친 다음의 안내를 비교한다.
  for(const lang of ['ko','en']){
   for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[1440,900]]){
