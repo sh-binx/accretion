@@ -4367,7 +4367,7 @@ function audioHold(on){const ac=AU.ac;if(!ac)return;try{if(on){if(ac.state==='ru
 function clearSteering(){
  pendingPullShift=null
  for(const k of Object.keys(keys))keys[k]=0
- holdCap=false;joyEnd();clearChargeTouches();chargePress=null
+ captureInputs.clear();holdCap=false;joyEnd();clearChargeTouches();chargePress=null
 }
 function syncPause(){if(PAUSE.on)clearSteering();audioHold(PAUSE.on);syncGameplay();syncCoreResultFocus()}
 function focusFlight(){renderer.domElement.tabIndex=-1;renderer.domElement.focus({preventScroll:true})}
@@ -4987,7 +4987,14 @@ function updateShock(dt){
    그 사이 물질은 오래 궤도에 머문다. 그리고 제트는 바로 그 안쪽 원반에서 쏘아 올려진다.
    저울질: 삼키면 즉시 질량 · 쌓으면 (1) 시간당 더 많은 질량 (2) 제트 탄약
            대신 (3) 궤도 질량이 나를 무겁게 해 느려지고 (4) 쌓는 동안엔 내 질량이 아니다. */
-let holdCap=false                                   // 포획 모드(누르고 있는 동안)
+// 포인터 ID는 숫자, 키보드는 code로 구분한다. 마지막 입력이 끝날 때만 포획을 놓는다.
+const captureInputs=new Set()
+let holdCap=false
+function captureInput(source,on){
+ if(on)captureInputs.add(source)
+ else captureInputs.delete(source)
+ holdCap=captureInputs.size>0
+}
 const DISK_RATE=0.55                                // 초당 궤도 질량의 몇 %가 나에게 내려오는가
 function diskMass(){let m=0;for(const d of S.disk||[])m+=d.mass;return m}
 function diskCap(){return S.formIdx<2?0:(3+Math.max(0,S.tierIdx))}   // 티어가 오를수록 더 많이 붙잡는다
@@ -5587,13 +5594,17 @@ function expiredIntent(press){
 })
 {const hb=$('actHold')   // 누르는 동안만 포획. 화면 밖에서 손을 떼도 상태를 해제한다.
  const dn=e=>{if(!S.alive||PAUSE.on||choiceOpen||coreFinishing())return;e.preventDefault()
-  focusFlight();hb.setPointerCapture(e.pointerId);holdCap=true} // blur에서 이전 붙잡기가 해제된 다음 새 입력을 시작한다.
- const up=()=>{holdCap=false}
+  focusFlight();hb.setPointerCapture(e.pointerId);captureInput(e.pointerId,true)}
+ const up=e=>captureInput(e.pointerId,false)
  hb.addEventListener('pointerdown',dn);hb.addEventListener('pointerup',up)
  hb.addEventListener('lostpointercapture',up);hb.addEventListener('pointercancel',up)
- hb.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat&&S.alive&&!PAUSE.on&&!choiceOpen&&!coreFinishing())holdCap=true}})
- hb.addEventListener('keyup',e=>{if(e.code==='Enter'||e.code==='Space')up()})
- hb.addEventListener('blur',up)}
+ hb.addEventListener('keydown',e=>{
+  if(e.code!=='Enter'&&e.code!=='Space')return
+  e.preventDefault()
+  if(!e.repeat&&S.alive&&!PAUSE.on&&!choiceOpen&&!coreFinishing())captureInput(e.code,true)
+ })
+ hb.addEventListener('keyup',e=>{if(e.code==='Enter'||e.code==='Space')captureInput(e.code,false)})
+ hb.addEventListener('blur',()=>{captureInput('Enter',false);captureInput('Space',false)})}
 $('pauseBtn').onclick=()=>showPause(true)
 $('resumeBtn').onclick=()=>showPause(false)
 ;(()=>{const pn=$('pname');pn.value=LB.name;pn.addEventListener('input',()=>{LB.name=pn.value})})()
@@ -5689,7 +5700,7 @@ addEventListener('keydown',e=>{
  if(PAUSE.on||e.repeat)return
  if(choiceOpen){if(/^Digit[123]$/.test(e.code)&&window.__choicePick)takeBoon(window.__choicePick[+e.code.slice(5)-1]);return}
  if(coreFinishing())return
- if(e.code==='KeyC'&&S.alive)holdCap=true
+ if(e.code==='KeyC'&&S.alive)captureInput(e.code,true)
  if(e.code==='KeyM'&&!e.repeat)toggleSound()
  if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement))doSurge()
  // Shift+Tab은 먼저 Shift를 누른 뒤 Tab을 누른다. 해제를 기다려야 둘을 구별할 수 있다.
@@ -5698,7 +5709,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyF')doFlare()
 })
 addEventListener('keyup',e=>{
- if(e.code==='KeyC')holdCap=false
+ if(e.code==='KeyC')captureInput(e.code,false)
  if(pendingPullShift&&e.code===pendingPullShift.code){
   const pressed=pendingPullShift
   pendingPullShift=null
@@ -5719,7 +5730,7 @@ function queueView(){
   if((next.w>next.h)!==(view.w>view.h)){
    joyEnd()
    clearChargeTouches()
-   if(document.body.classList.contains('touch'))holdCap=false
+   for(const input of captureInputs)if(typeof input==='number')captureInput(input,false)
   }
   view=next
   applyView(view)
@@ -5847,7 +5858,7 @@ setScore:v=>{S.score=v},setTarget:(x,z)=>{target.set(x,0,z);mouseActive=true},
     return {t:o.type,along:+(ox*ax+oz*az).toFixed(1),perp:+Math.abs(ox*az-oz*ax).toFixed(1)}})}},
  featCount:()=>feats.length,
  bhMass:()=>FORMS[1].max,   // 블랙홀 임계 — 테스트가 숫자를 하드코딩하지 않게(20→40 변경 때 8건이 깨졌다)
- setCapture:(v)=>{holdCap=!!v;return holdCap},
+ setCapture:(v)=>{captureInput('dev',!!v);return holdCap},
  diskState:()=>({n:(S.disk||[]).length,cap:diskCap(),mass:Math.round(diskMass()),caught:S.capCount||0}),
  ergo:()=>({vis:hole.userData.ergo.visible,op:+hole.userData.ergo.material.opacity.toFixed(2),sc:+hole.userData.ergo.scale.x.toFixed(2)}),
  beamLen:()=>{const o=objects.find(x=>x.type==='pulsar'&&x.g.userData.beams);if(!o)return null
