@@ -50,6 +50,18 @@ try{
    assert.equal(intro.farRim,0)
    assert(intro.marked===intro.total&&intro.edible>0&&intro.edible<intro.total)
   }
+  if(width<1000){
+   await page.evaluate(()=>{
+    window.addEventListener('touchstart',()=>{
+     const guide=getComputedStyle(document.getElementById('onb'))
+     window.touchState=[joyOn,!!onbT,guide.visibility,guide.opacity]
+    },{once:true})
+   })
+   await page.touchscreen.tap(Math.floor(width*.3),Math.floor(height*.58))
+   const state=await page.evaluate(()=>window.touchState)
+   console.log('첫 터치 안내',width,state)
+   if(!process.argv[3])assert.deepEqual(state,[true,false,'hidden','0'])
+  }
   const sums=await page.evaluate(()=>{
    const a=__acc
    a.hideOnboard();a.clearField();a.setSpawn(false);a.setMass(1.2)

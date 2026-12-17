@@ -338,6 +338,8 @@ body:not(.playing) #feedwrap{opacity:0!important}
  opacity:0;transition:opacity .28s;text-align:center;
  background:rgba(6,8,14,.82);border:1px solid rgba(255,255,255,.14);padding:26px 40px;backdrop-filter:blur(3px)}
 #onb.on{opacity:1}
+/* 첫 드래그는 안내도 닫고 조향도 시작한다. 조이스틱 위로 안내 잔상이 남지 않게 한다. */
+body.touch #onb:not(.on){visibility:hidden;transition:none}
 body.intro #hud,body.intro #massbar,body.intro #right,body.intro #surge{opacity:0!important} /* 인트로는 모달 — 뒤 UI를 비운다 */
 /* 시작 카드(2026-09-26 개편) — 핵심 조작 두 줄(조종·대시)과 링 색 한 줄만. 글보다 키캡·점으로 보여준다.
    나머지 동사(당기기·중력파·붙잡기·제트)는 쓸 수 있게 되는 순간 배너로 가르친다. */
