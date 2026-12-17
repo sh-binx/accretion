@@ -694,7 +694,31 @@ body.touch :is(.linkbtn,#subs .lnk,#ribbon,#startDailyBoard){min-width:46px;min-
 }
 #over .sheet,#pause .sheet,#coreResult .sheet{width:min(100%,570px);margin:auto;flex:none;padding:10px 0}
 #coreResult{background:rgba(15,13,19,.91);overscroll-behavior:contain}
-#coreResult .sheet{width:min(100%,630px)}
+#coreResult .sheet{width:min(100%,630px);position:relative;isolation:isolate}
+.core-reward{position:relative}
+.core-orbit{position:absolute;pointer-events:none;z-index:-1;width:42%;right:0;top:50%;transform:translateY(-50%);opacity:.85;mask-image:linear-gradient(90deg,transparent 4%,black 48%)}
+#coreDust{font:600 13px/1.5 var(--sans);margin:10px 0 0;letter-spacing:0}
+#coreDust b,#overDust b{color:var(--copper)}
+#coreDust .details{display:block;color:#bdafad;text-wrap:balance}
+@media(min-width:530px){
+ #coreResultBoons{max-width:61%}
+}
+@media(max-width:529px) and (max-height:489px){.core-orbit{display:none}}
+@media(max-width:620px) and (min-height:490px){
+ .core-reward{position:static}
+ #coreResultBoons{max-width:none}
+ #coreResult .result-actions .btn{flex:1 1 auto}
+ #coreResult .sheet{padding-top:clamp(122px,35vw,150px)}
+ .core-orbit{width:min(100%,330px);right:50%;top:0;transform:translate(50%,-13%);mask-image:none}
+}
+@media(max-height:419px){
+ #coreResult .sheet{padding:0}
+ #coreResult #coreResultStat{margin-top:12px;padding:8px 0}
+ #coreResult .result-actions{margin-top:12px}
+ #coreResult h3{margin-top:8px}
+ #coreResult #coreDust{font-size:12px;margin-top:6px}
+ .core-orbit{width:39%;right:0;top:50%}
+}
 #coreResultTitle{font-size:clamp(30px,5.6vw,62px);color:var(--copper);text-wrap:balance}
 #coreResultStat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;margin-top:20px;padding:12px 0;border-block:1px solid #55434a}
 #coreResultStat dt,#coreResult h3{font:700 12px var(--sans);color:var(--muted)}
@@ -1079,9 +1103,40 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 <section class="center off" id="coreResult" role="dialog" aria-modal="true" aria-labelledby="coreResultTitle"><div class="sheet">
  <h2 class="big" id="coreResultTitle" tabindex="-1">Galactic core consumed</h2>
  <dl class="stat" id="coreResultStat"></dl>
+ <div class="core-reward">
+ <svg class="core-orbit" viewBox="0 0 420 200" aria-hidden="true" focusable="false">
+  <defs>
+   <radialGradient id="coreLight">
+    <stop offset=".17" stop-color="#fff3bc"/><stop offset=".26" stop-color="#f69246" stop-opacity=".68"/>
+    <stop offset=".55" stop-color="#af4745" stop-opacity=".29"/><stop offset="1" stop-color="#743147" stop-opacity="0"/>
+   </radialGradient>
+   <linearGradient id="coreBand">
+    <stop stop-color="#963c44" stop-opacity="0"/><stop offset=".29" stop-color="#ff994e"/>
+    <stop offset=".39" stop-color="#fff7ce"/><stop offset=".53" stop-color="#ffce84"/>
+    <stop offset=".75" stop-color="#bf5644"/><stop offset="1" stop-color="#8a3744" stop-opacity="0"/>
+   </linearGradient>
+  </defs>
+  <g transform="rotate(-16 210 100)">
+   <ellipse cx="210" cy="100" rx="165" ry="98" fill="url(#coreLight)"/>
+   <ellipse cx="210" cy="100" rx="210" ry="34" fill="url(#coreLight)"/>
+   <circle cx="210" cy="100" r="41" fill="#080712" stroke="#f49a5b" stroke-width="2"/>
+   <g fill="none" stroke="url(#coreBand)">
+    <path d="M4 103 Q72 75 159 78 C188 12 240 14 260 78 Q339 80 416 103" opacity=".34"/>
+    <path d="M0 102 Q88 83 158 89 C183 19 238 22 262 89 Q343 87 420 103" stroke-width="4" opacity=".62"/>
+    <path d="M0 102 Q86 91 165 94 C180 40 235 35 256 94 Q349 92 420 103" stroke-width="2"/>
+    <path d="M0 102 Q85 89 164 94 C182 129 240 127 256 94 Q351 91 420 104" stroke-width="4" opacity=".75"/>
+    <path d="M0 104 Q130 85 164 101 C184 148 237 148 256 101 Q301 87 420 102" stroke-width="1.5"/>
+    <ellipse cx="210" cy="101" rx="208" ry="9" stroke-width="2"/>
+    <path d="M0 100 Q203 140 420 103 M0 105 Q195 153 420 104" opacity=".54"/>
+    <path d="M0 100 Q184 89 420 101" stroke-width="5"/>
+    <path d="M0 101 Q202 110 420 99"/>
+   </g>
+   <path d="M135 98 Q180 96 211 98 Q176 101 135 98" fill="#fff8d6"/>
+  </g>
+ </svg>
  <div id="coreDust"></div>
  <h3>Evolutions chosen</h3>
- <ul id="coreResultBoons"></ul>
+ <ul id="coreResultBoons"></ul></div>
  <div class="result-actions">
   <button type="button" class="btn" id="coreContinue">Continue growing</button>
   <button type="button" class="btn" id="coreRestart">Start a new run</button>
@@ -4866,7 +4921,7 @@ function updateCoreCompletion(dt){
  $('coreResultBoons').replaceChildren(...(S.boons.length?S.boons.map(b=>L(b.n)):[L('None')]).map(name=>{
   const li=document.createElement('li');li.textContent=name;return li
  }))
- settleRun();renderOverDust(S.dustSettlement,$('coreDust'))
+ renderOverDust(settleRun(),$('coreDust'))
  PAUSE.result=true
  document.body.classList.add('modal-paused')
  $('coreResult').classList.remove('off');$('coreResult').scrollTop=0
@@ -5020,7 +5075,12 @@ function reportLoss(cause,byMass,source,attacker){
  $('over').scrollTop=0
 }
 function gameOver(cause,byMass,source,attacker){if(!S.alive)return;clearTurn();S.alive=false;resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
- settleRun();refreshShield()
+ const alreadyPaid=!!S.dustSettlement
+ const reward=settleRun()
+ if(alreadyPaid){
+  $('overDust').textContent=LANG==='ko'?'은하 중심 흡수 때 받은 별먼지 '+reward.total+' ✧':'Already earned at the core · '+reward.total+' ✧'
+ }else renderOverDust(reward)
+ refreshShield()
  resetRunMessages() // 런이 끝났다 — 남은 배너·코덱스가 결과 패널과 겹친다(실측: 마일스톤이 EVAPORATED 제목 위로)
  document.body.classList.remove('playing') // HUD 숨김
  if(S.daily&&S.score>=100)AWARDS.unlock('daily');checkAch()
@@ -5086,10 +5146,15 @@ function settleDust(){const peak=Math.max(1,S.peak||1)
  if(st.day!==today){streak=st.day===localDay(-1)?st.n+1:1;daily=10+4*Math.min(streak-1,5);writeRecord('acc_streak',today+'|'+streak)}
  const total=base+disc+daily;addDust(total);return {base,disc,daily,streak,total}}
 function settleRun(){if(S.dustSettlement)return S.dustSettlement
- S.dustSettlement=settleDust();writeRecord('acc_runs',(+(readRecord('acc_runs')||0))+1);renderOverDust(S.dustSettlement);return S.dustSettlement}
+ S.dustSettlement=settleDust();writeRecord('acc_runs',(+(readRecord('acc_runs')||0))+1);return S.dustSettlement}
 function renderOverDust(r,el=$('overDust')){if(!el)return
  let h=L('STARDUST')+' <b>+'+r.total+' ✧</b>'
  const parts=[L('run')+' '+r.base];if(r.disc)parts.push(L('discoveries')+' '+r.disc);if(r.daily)parts.push(L('daily streak')+' ×'+r.streak+' '+r.daily)
+ if(el===$('coreDust')){
+  el.innerHTML=h+'<span class="details">'+parts.join(' · ')+'</span>'
+  refreshDustUI()
+  return
+ }
  h+=' <span style="color:#7c88ad">('+parts.join(' · ')+')</span>'
  if(r.daily)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
  el.innerHTML=h;refreshDustUI()}
