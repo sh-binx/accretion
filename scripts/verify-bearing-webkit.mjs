@@ -76,8 +76,46 @@ try{
     return [miss,kept,cleared,!S.intercept]
    })
    assert.deepEqual(crossing,[true,true,true,true])
+   const swap=await page.evaluate(()=>{
+    window.approach(.15,-1)
+    __accTag.eaten=true
+    syncRings()
+    S.t+=.1
+    __acc.spawnTagged(S.mass*13/9,6*rad(S.mass),0,'rival')
+    const d=window.approach(.15,1)
+    render()
+    const label=$('drain')
+    return {active:d.active,angle:d.angle,dir:S.escapeDir,tip:$('escapeTip').getAttribute('transform'),
+     changed:$('bearing').classList.contains('changed'),line:label.textContent,
+     fits:label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=label.clientHeight+1}
+   })
+   assert(swap.active&&swap.changed&&swap.fits,JSON.stringify({width,lang,mass,swap}))
+   assert.equal(swap.angle,'rotate(180)')
+   assert.equal(swap.tip,'rotate('+swap.dir*45+')')
+   assert(swap.line.startsWith(lang==='ko'?'새 위협':'New threat'),swap.line)
+   if(process.env.ACC_SHOTS&&mass===600&&[320,844].includes(width))
+    await page.screenshot({path:process.env.ACC_SHOTS+'/swap-'+width+'-'+lang+'.png'})
+   assert.deepEqual(await page.evaluate(()=>{
+    S.t+=.51
+    window.approach(.15,1)
+    const expired=!$('bearing').classList.contains('changed')&&!!S.intercept
+    __accTag.eaten=true
+    syncRings();hud()
+    return [expired,!$('bearing').classList.contains('on')]
+   }),[true,true])
   }
   console.log(width,'한영 4·5버튼과 경보 3단계 통과')
  }
+ // 이전 판 진화 직후 재시작해도 화면과 지연 안내가 새 판에 섞이지 않아야 한다.
+ await page.evaluate(()=>{
+  window.pursuit(600,'ko')
+  banner('OLD','OLD',9)
+  pumpMsg(performance.now()+5000)
+  __acc.begin()
+  __acc.hideOnboard()
+ })
+ assert.equal(await page.evaluate(()=>$('banner').style.opacity),'0')
+ assert.equal(await page.evaluate(()=>new Promise(resolve=>setTimeout(()=>
+  resolve(MSGQ.some(m=>m.main===T(HOLD_TIP.m))),1700))),false)
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

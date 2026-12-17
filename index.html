@@ -764,6 +764,8 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 }
 #massbar #drain.signal{font-size:12px;font-weight:650;color:#ffb497;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #080917}
 #massbar #drain.recover{color:#acf4d3}
+#bearing .newCourse{display:none}
+#bearing.changed .newCourse{display:block}
 #bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
 body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block;z-index:8}
 #escapeArc .closing,#escapeArc .urgent{visibility:hidden}
@@ -844,6 +846,8 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
   <path d="M-83 -8L-71 0L-83 8Z" fill="#ffc3a1" stroke="#561626" stroke-width="2"/>
  </g>
  <g id="escapeTip" stroke-linejoin="round">
+  <path class="newCourse" d="M51 -37L70 -32 86 -17M51 37L70 32 86 17" stroke="#082532" stroke-width="8"/>
+  <path class="newCourse" d="M51 -37L70 -32 86 -17M51 37L70 32 86 17" stroke="#baffef" stroke-width="4"/>
   <path d="M57 -14L73 0 57 14 57 6 63 0 57 -6Z M73 -14L90 0 73 14 73 6 80 0 73 -6Z" fill="#baffef" stroke="#062337" stroke-width="2.5"/>
   <path d="M60 -26L67 -23M60 26L67 23" stroke="#afffe9" stroke-width="2"/>
  </g>
@@ -2708,7 +2712,7 @@ let codexT=0
 // 배너·코덱스가 각자 독립 발화해 좁은 화면에서 겹쳤다. 이제 한 번에 하나만 띄우고 나머지는 줄 선다.
 // 우선순위: 3=전이/마일스톤 같은 사건, 2=일반 배너, 1=코덱스 발견. 높은 게 오면 낮은 건 밀린다.
 const MSGQ=[]
-let msgUntil=0, msgPri=0, activeFact=null
+let msgUntil=0, msgPri=0, activeFact=null, holdTipTimer=null
 function pushMsg(m){
  if(onbT)return                                   // 인트로는 모달 — 그동안은 아무것도 띄우지 않는다
  if(MSGQ.some(x=>x.key===m.key))return            // 같은 메시지 중복 대기 방지
@@ -2721,6 +2725,13 @@ function pushMsg(m){
  MSGQ.sort((a,b)=>b.pri-a.pri)                    // 높은 우선순위가 앞으로
  if(MSGQ.length>4)MSGQ.length=4                   // 백로그가 길어지면 오래된 저순위부터 버린다
  if(m.pri>msgPri||m.key==='salvage')msgUntil=0                       // 더 중요한 게 왔으면 즉시 교체
+}
+function resetRunMessages(){
+ clearTimeout(holdTipTimer)
+ holdTipTimer=null
+ MSGQ.length=0
+ msgUntil=msgPri=banT=codexT=0
+ hideMsgs()
 }
 function hideMsgs(){activeFact=null;$('feedwrap').style.removeProperty('--feed-bottom');$('banner').style.opacity=0;$('codex').classList.remove('on')}
 function pumpMsg(now){
@@ -3225,7 +3236,7 @@ function update(dt){
   S.formIdx=nf;applyForm(nf);if(nf===2)S.bhAt=S.t   // 블랙홀이 된 순간 — 추격 적응 시간(huntRamp)의 기준
   // 새 동사는 '생애 첫 판'이 아니라 '쓸 수 있게 된 순간'에 가르쳐야 한다.
   // HINTS에 넣었더니 onboarded 플래그 때문에 재방문 플레이어는 영영 못 봤다(오너: 뭐가 달라진지 모르겠다).
-  if(nf===2&&prev<2)setTimeout(()=>{if(S.alive)banner(T(HOLD_TIP.m),T(COARSE?HOLD_TIP.st:HOLD_TIP.s),4)},1500)   // 죽은 뒤 결과 화면에 잔류하던 문제
+  if(nf===2&&prev<2)holdTipTimer=setTimeout(()=>{if(S.alive)banner(T(HOLD_TIP.m),T(COARSE?HOLD_TIP.st:HOLD_TIP.s),4)},1500)   // 죽은 뒤 결과 화면에 잔류하던 문제
   // 블랙홀은 반드시 항성 붕괴를 거쳐야 한다 — 한 번에 뛰어넘어도(거대 천체 흡수) 초신성은 터진다.
   // 실제로도 별 단계를 건너뛰고 항성질량 블랙홀이 되는 경로는 없다.
   if(nf===2&&prev<2){if(prev===0){codexToast('mainsequence')}supernova()}
@@ -3726,6 +3737,9 @@ function hud(){
  const danger=S.intercept,exitCore=!danger&&coreEscape()
  const chargePct=S.energy>=1?100:clamp(Math.floor(S.energy*100+1e-8),0,99)
  const reclaim=!danger&&salvageOpen(),pullReady=S.energy>=1&&S.surgeT<=0
+ // 위협이 바뀐 직후에만 새 퇴로를 강조한다. 소리와 점멸 없이도 읽히게 한다.
+ const changed=!!danger&&danger===S.lastHunter&&S.t-S.hunterSwitchAt<.5
+ $('bearing').classList.toggle('changed',changed)
  $('bearing').classList.toggle('on',!!danger||exitCore)
  $('surge').classList.toggle('threat',!!danger)
  if(danger){
@@ -3734,8 +3748,8 @@ function hud(){
   if(learningOrbit()||S.peak<LATE_MASS){
    const move=COARSE?(ko?'드래그':'Drag'):(ko?'이동':'Move')
    const repel=COARSE?(ko?'중력파 탭':'Tap Wave'):(ko?'E 중력파':'E Wave')
-   line=(ko?'포식 위험 · ':'Danger · ')+arrow+' '+move+(wave?' / '+repel+' 50%':'')
-  }else line=(ko?'포식 위험 · 회피 ':'Predator · evade ')+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
+   line=(changed?(ko?'새 위협 · ':'New threat · '):(ko?'포식 위험 · ':'Danger · '))+arrow+' '+move+(wave?' / '+repel+' 50%':'')
+  }else line=(changed?(ko?'새 위협 · 회피 ':'New threat · evade '):(ko?'포식 위험 · 회피 ':'Predator · evade '))+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
  }else if(exitCore){
   const arrow=escapeHeading(null)
   const left=(Math.ceil(S.invT*10)/10).toFixed(1)
@@ -4638,7 +4652,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  for(let k=0;k<popSlot.length;k++){if(popSlot[k]){clearInterval(popSlot[k].iv);popSlot[k].el.remove();popSlot[k]=null}}
  S.boost=0;S.grazeSeen=false;S.jetSeen=false
  placeCore();S.markIdx=0;S.spinX=0;S.spinZ=0;S.spinTarget=null
- NO_SPAWN=false;FORCE_UI=false;MSGQ.length=0;msgUntil=0;msgPri=0   // 새 판은 항상 스폰 켜짐·메시지 비움(검증용 플래그가 다음 판까지 남던 누수 수리)
+ NO_SPAWN=false;FORCE_UI=false;resetRunMessages()   // 새 판은 항상 스폰 켜짐·메시지 비움(검증용 플래그가 다음 판까지 남던 누수 수리)
  gainEl=null;gainSum=0;gainT=0;gainSlot=-1
  S.recoilUntil=0
  S.hintIdx=0;S.verbHinted=false;S.grazeChain=0;S.grazeMax=0;S.boonAt=0;S.boons=[];closeChoice();S.feeds=[];hideAllFeedVis();S.tidalT=0;S.tidalSeen=false;S.jetFire=0;S.flareCount=0;S.flareSeen=false
@@ -4728,7 +4742,7 @@ function reportLoss(cause,byMass,source,attacker){
 }
 function gameOver(cause,byMass,source,attacker){if(!S.alive)return;clearTurn();S.alive=false;resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
  settleRun();refreshShield()
- MSGQ.length=0;msgUntil=0;msgPri=0;hideMsgs() // 런이 끝났다 — 남은 배너·코덱스가 결과 패널과 겹친다(실측: 마일스톤이 EVAPORATED 제목 위로)
+ resetRunMessages() // 런이 끝났다 — 남은 배너·코덱스가 결과 패널과 겹친다(실측: 마일스톤이 EVAPORATED 제목 위로)
  document.body.classList.remove('playing') // HUD 숨김
  if(S.daily&&S.score>=100)AWARDS.unlock('daily');checkAch()
  if(S.score>STATS.best){STATS.best=S.score} // 개인 최고점(메인 스트립)
