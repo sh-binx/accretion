@@ -25,6 +25,55 @@ try{
    target.dispatchEvent(event)
    return event.defaultPrevented
   }
+  window.checkCost=()=>{
+   const left=touch(31,canvas,40,160),drag=touch(31,canvas,92,160)
+   send('touchstart',canvas,[left],[left]);send('touchmove',canvas,[drag],[drag])
+   const jet=$('actFlare'),wave=$('actWave')
+   const point=(id,b)=>{const r=b.getBoundingClientRect();return touch(id,b,r.x+r.width/2,r.y+r.height/2)}
+   const start=(b,others=[])=>{
+    const t=point(b===jet?32:33,b)
+    send('touchstart',b,[drag,...others,t],[t])
+    return t
+   }
+   const end=(t,others=[],type='touchend')=>send(type,t.target,[drag,...others],[t])
+   const set=(n,threat=null)=>{S.energy=n;S.intercept=threat;hud()}
+   const n=S.flareCount,w=S.waveCount
+   S.surgeT=0
+   const threat=spawnObj('rival',S.mass*1.4,hole.position.x+rad(S.mass)*3,hole.position.z)
+   set(.49,threat)
+   const early=start(wave)
+   set(.5,threat);end(early)
+   const tooSoon=S.energy
+   set(1,threat)
+   const leave=start(jet)
+   set(1);end(leave)
+   const lostTarget=S.energy
+   set(1,threat)
+   const held=start(jet),counter=start(wave,[held])
+   end(counter,[held]);hud()
+   const paid=S.energy
+   set(1);end(held)
+   const leftover=S.energy
+   set(1)
+   const cancel=start(jet)
+   const armed=jet.classList.contains('armed')
+   const slide=touch(32,jet,80,70)
+   send('touchmove',jet,[drag,slide],[slide])
+   const dimmed=jet.classList.contains('cancelled')&&!jet.classList.contains('armed')
+   send('touchmove',jet,[drag,cancel],[cancel])
+   const restored=jet.classList.contains('armed')
+   end(cancel,[],'touchcancel')
+   const slipped=start(jet)
+   end(touch(32,jet,80,70))
+   const cancelled=S.energy
+   end(start(jet));hud()
+   const r={feedback:armed&&dimmed&&restored&&!jet.matches(".armed,.cancelled"),tooSoon,lostTarget,paid,leftover,cancelled,remaining:S.energy,steer:steer().mag,
+    waves:S.waveCount-w,jets:S.flareCount-n,held:chargeTouches.size,
+    disabled:jet.getAttribute('aria-disabled'),percent:$('surgePct').textContent}
+   send('touchend',canvas,[],[drag])
+   __acc.clearField()
+   return r
+  }
   window.dragAndArm=()=>{
    S.energy=1;S.surgeT=0;hud()
    const left=touch(3,canvas,70,160),moved=touch(3,canvas,126,160)
@@ -72,6 +121,16 @@ try{
    steer:{x:1,z:0,mag:1},counts:runs.map((_,i)=>+(i===index)),effect:true},id)
  }
 
+ const costs=await page.evaluate(()=>window.checkCost())
+ console.log('충전 직전, 경보 해제, 중복 누름, 취소, 재발동',costs)
+ assert.deepEqual(costs,{feedback:true,tooSoon:.5,lostTarget:1,paid:.5,leftover:1,cancelled:1,remaining:0,steer:1,
+  waves:1,jets:1,held:0,disabled:'true',percent:'0%'})
+
+ if(process.env.ACC_SHOTS){
+  await page.evaluate(()=>window.dragAndArm())
+  await page.screenshot({path:process.env.ACC_SHOTS+'/held.png'})
+  await page.evaluate(()=>{clearSteering();S.energy=1;hud()})
+ }
  // 단일 WebKit 터치 입력으로 직접 누르고 합성 click이 중복 경로를 만들지 않는지 확인한다.
  const before=await page.evaluate(()=>{
   S.energy=1;S.surgeT=0;hud()
