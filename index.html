@@ -1998,9 +1998,9 @@ const SURFACE_PALETTE={terra:[[20,68,129],[143,161,85]],gas:[[105,55,40],[251,20
  ice:[[32,79,125],[216,242,249]],lava:[[32,22,29],[255,144,48]],
  star:[[77,77,77],[255,255,255]],rock:[[46,38,43],[160,136,109]]}
 const GAS_COOL=[[69,90,121],[189,220,225]]
-function makeTex(kind){
+function* paintSurface(kind,seed){
  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d')
- const seed=Math.floor(Math.random()*65535),im=x.createImageData(256,128)
+ const im=x.createImageData(256,128)
  const hash=(a,b,c)=>{let n=Math.imul(a,374761393)^Math.imul(b,668265263)^Math.imul(c,2147483647)^seed;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
  const mix=(a,b,t)=>a+(b-a)*t
  const ease=t=>{t=Math.max(0,Math.min(t,1));return t*t*(3-2*t)}
@@ -2009,43 +2009,90 @@ function makeTex(kind){
   return mix(mix(mix(hash(a,b,c),hash(a+1,b,c),u),mix(hash(a,b+1,c),hash(a+1,b+1,c),u),v),
    mix(mix(hash(a,b,c+1),hash(a+1,b,c+1),u),mix(hash(a,b+1,c+1),hash(a+1,b+1,c+1),u),v),w)}
  const [low,high]=kind==='gas'&&seed%2?GAS_COOL:SURFACE_PALETTE[kind]
- for(let py=0;py<128;py++)for(let px=0;px<256;px++){
-  const lat=py/127*Math.PI,lon=px/256*2*Math.PI,a=Math.cos(lon)*Math.sin(lat),b=Math.cos(lat),d=Math.sin(lon)*Math.sin(lat)
-  const broad=noise(a*3,b*3,d*3),mid=noise(a*9+17,b*9,d*9),fine=noise(a*26,b*26,d*26)
-  const field=broad*.64+mid*.27+fine*.09
-  let t,light=1,frost=0
-  if(kind==='gas'){
-   // 위도 방향의 강한 띠에 경도 방향으로 늘어난 소용돌이를 더한다.
-   const flow=lat*15+(noise(a*4,b*12,d*4)-.5)*2.3
-   t=ease(.5+.42*Math.sin(flow)+.17*Math.sin(flow*1.83)+.16*(fine-.5))
-  }else if(kind==='terra'){
-   t=ease((field-.46)/.12)
-   light=.74+.46*mid
-   const ice=ease((Math.abs(b)-.90+(mid-.5)*.15)/.10),cloud=ease((noise(a*7+31,b*8,d*7)-.58)/.20)*.40
-   frost=Math.max(ice,cloud)
-  }else if(kind==='ice'){
-   const seam=1-ease(Math.abs(Math.sin(a*8+d*4+b*5+mid*2))/.32)
-   t=ease(.45+field*.6-seam*.56)
-  }else if(kind==='lava'){
-   const rift=1-ease(Math.abs(field-.49)/.066)
-   t=Math.pow(rift,2.6);light=.83+.28*mid
-  }else if(kind==='star'){
-   // 밝은 대류 셀과 그 사이 어두운 경계를 별도 스케일의 활동 영역 안에 배치.
-   t=.66*ease((mid-.28)/.49)+.34*ease((fine-.27)/.47)
-   light=.71+broad*.34
-  }else{
-   t=ease(field);light=.80+.30*fine
+ for(let py=0;py<128;py++){
+  if(py&&py%4===0)yield
+  for(let px=0;px<256;px++){
+   const lat=py/127*Math.PI,lon=px/256*2*Math.PI,a=Math.cos(lon)*Math.sin(lat),b=Math.cos(lat),d=Math.sin(lon)*Math.sin(lat)
+   const broad=noise(a*3,b*3,d*3),mid=noise(a*9+17,b*9,d*9),fine=noise(a*26,b*26,d*26)
+   const field=broad*.64+mid*.27+fine*.09
+   let t,light=1,frost=0
+   if(kind==='gas'){
+    // 위도 방향의 강한 띠에 경도 방향으로 늘어난 소용돌이를 더한다.
+    const flow=lat*15+(noise(a*4,b*12,d*4)-.5)*2.3
+    t=ease(.5+.42*Math.sin(flow)+.17*Math.sin(flow*1.83)+.16*(fine-.5))
+   }else if(kind==='terra'){
+    t=ease((field-.46)/.12)
+    light=.74+.46*mid
+    const ice=ease((Math.abs(b)-.90+(mid-.5)*.15)/.10),cloud=ease((noise(a*7+31,b*8,d*7)-.58)/.20)*.40
+    frost=Math.max(ice,cloud)
+   }else if(kind==='ice'){
+    const seam=1-ease(Math.abs(Math.sin(a*8+d*4+b*5+mid*2))/.32)
+    t=ease(.45+field*.6-seam*.56)
+   }else if(kind==='lava'){
+    const rift=1-ease(Math.abs(field-.49)/.066)
+    t=Math.pow(rift,2.6);light=.83+.28*mid
+   }else if(kind==='star'){
+    // 밝은 대류 셀과 그 사이 어두운 경계를 별도 스케일의 활동 영역 안에 배치.
+    t=.66*ease((mid-.28)/.49)+.34*ease((fine-.27)/.47)
+    light=.71+broad*.34
+   }else{
+    t=ease(field);light=.80+.30*fine
+   }
+   const i=(py*256+px)*4
+   for(let k=0;k<3;k++)im.data[i+k]=mix(mix(low[k],high[k],t)*light,235,frost)
+   im.data[i+3]=255
   }
-  const i=(py*256+px)*4
-  for(let k=0;k<3;k++)im.data[i+k]=mix(mix(low[k],high[k],t)*light,235,frost)
-  im.data[i+3]=255
  }
  x.putImageData(im,0,0)
- const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t
+ return c
 }
-function texOf(kind){const a=TEXP[kind]
- if(a.length<7)a.push(makeTex(kind))          // 종류마다 7장까지 만들어 돌려 쓴다(매번 만들면 낭비)
- return a[Math.floor(Math.random()*a.length)]}
+// 첫 화면에서 종류별 무늬 두 장을 나눠 그린다. 화면을 머문 시간에 따라
+// 출현 난수가 달라지지 않도록 여기서는 기존 별빛 텍스처의 임의 식별자만 쓴다.
+const surfaceJobs=[]
+const openingSurfaces={}
+function queueSurface(kind,seed){
+ const job={paint:paintSurface(kind,seed),canvas:null}
+ surfaceJobs.push(job)
+ return job
+}
+for(let i=0;i<2;i++){
+ for(const kind of ['rock','terra','ice','lava','gas','star']){
+  const seed=(parseInt(GT.uuid.slice(0,4),16)+surfaceJobs.length*40503)&65535
+  if(!openingSurfaces[kind])openingSurfaces[kind]=[]
+  openingSurfaces[kind].push(queueSurface(kind,seed))
+ }
+}
+function paintStep(job){
+ const step=job.paint.next()
+ if(step.done){
+  job.canvas=step.value
+  job.paint=null
+  surfaceJobs.splice(surfaceJobs.indexOf(job),1)
+ }
+}
+function prepareSurfaces(){
+ if(!surfaceJobs.length)return
+ const until=performance.now()+(S.alive?1.5:5)
+ do{paintStep(surfaceJobs[0])}while(surfaceJobs.length&&performance.now()<until)
+}
+function texOf(kind){
+ const a=TEXP[kind]
+ if(a.length<7){
+  const seed=Math.floor(Math.random()*65535)
+  const job=openingSurfaces[kind][a.length]||queueSurface(kind,seed)
+  // 즉시 출발한 경우에도 종류별 첫 한 장만 기다린다.
+  if(!a.length)while(!job.canvas)paintStep(job)
+  const tex=new THREE.CanvasTexture(job.canvas)
+  tex.wrapS=THREE.RepeatWrapping
+  tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+  a.push({job,tex})
+ }
+ // 완성된 무늬만 새 천체에 쓴다. 화면에 있던 천체의 표면은 바꾸지 않는다.
+ const pick=a[Math.floor(Math.random()*a.length)]
+ if(!pick.job.canvas)return a[0].tex
+ if(!pick.tex.image){pick.tex.image=pick.job.canvas;pick.tex.needsUpdate=true}
+ return pick.tex
+}
 // 식은 운석의 각진 윤곽과 충돌구. 정점 방향이 같은 면은 같은 변위를 쓴다.
 const ROCK=new THREE.IcosahedronGeometry(1,2)
 {
@@ -4296,6 +4343,7 @@ function warmOpening(){
 }
 function frame(now){requestAnimationFrame(frame)
  if(PAUSE.graphics)return
+ if(PORTAL.loadingDone)prepareSurfaces()
  let dt=(now-last)/1000;last=now;dt=clamp(dt,0.001,0.05)
  // 첫 프레임에 셰이더를 준비한 뒤 불투명한 타이틀 뒤의 3D 렌더링은 쉰다.
  if(!S.alive&&PORTAL.loadingDone&&!$('start').classList.contains('off'))return
