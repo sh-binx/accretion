@@ -158,12 +158,24 @@ async function checkCrossings(){
  }
 }
 try{
+ const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
  await checkCrossings()
  if(process.argv.includes('--core')){
   let before=0,after=0
+  const totals=[0,0,0,0,0,0]
   for(let seed=2044;seed<2068;seed++){
    const saved=await fly(seed,null,null,'save')
    const guided=await fly(seed,null,null,'save',null,false,300,false,true)
+   if(previous){
+    const prior=await fly(seed,previous,null,'save',null,false,300,false,true)
+    const fixed=await fly(seed,null,prior.inputs,'save')
+    for(const key of ['goal','time','waves','saves','mass'])assert.equal(fixed[key],prior[key],seed+' 중심 퇴로 입력 '+key)
+    for(const [i,k] of ['alerts','brief','reappeared'].entries()){
+     totals[i*2]+=prior[k];totals[i*2+1]+=fixed[k]
+    }
+    if(prior.goal)assert(guided.goal,'기존 중심 이탈 성공 경로 손실 '+seed)
+    if(seed===2054)assert(guided.goal,'근접 재접근 시 반격 누락')
+   }
    if(saved.goal)before++
    if(guided.goal)after++
    if(guided.exits.length||!saved.goal)console.log('중심 이탈',seed,guided.exits.slice(0,4),guided.exits.length,
@@ -172,6 +184,10 @@ try{
    if(saved.goal)assert(guided.goal,'기존 성공 경로 손실 '+seed)
   }
   console.log('구제 우선 24경로 전후',before,after)
+  if(previous){
+   console.log('300ms 고정 조작 경보·짧은 경보·재등장 전후',totals)
+   for(let i=0;i<6;i+=2)assert(totals[i]>=totals[i+1])
+  }
  }
  if(process.argv.includes('--losses')){
   const cases=[[2049,'core'],[2054,'rival'],[2056,'rival'],[2058,'core']]
@@ -187,7 +203,6 @@ try{
    }
   }
  }
- const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
  const results=[],old=[]
  for(let seed=2044;seed<2068;seed++){
   const prior=previous?await fly(seed,previous):null

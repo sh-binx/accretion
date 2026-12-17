@@ -62,6 +62,20 @@ try{
    }
    const angle=await page.evaluate(()=>window.approach(.15,-1).angle)
    assert.equal(angle,'rotate(0)')
+   // 접근 중 조향으로 충돌 예측이 잠깐 끊어진다. 멀어지면 해제하고 빗나가는 새 경보는 켜지 않는다.
+   const crossing=await page.evaluate(()=>{
+    const o=__accTag,id=pursuitId
+    o.g.position.x=hole.position.x-1.78*o.r
+    o.vx=.2*o.r;o.vz=2*o.r
+    const miss=approachTime(o,1.59)===Infinity
+    syncRings()
+    const kept=S.intercept===o&&pursuitId===id
+    o.vx*=-1;syncRings()
+    const cleared=!S.intercept
+    o.vx*=-1;syncRings()
+    return [miss,kept,cleared,!S.intercept]
+   })
+   assert.deepEqual(crossing,[true,true,true,true])
   }
   console.log(width,'한영 4·5버튼과 경보 3단계 통과')
  }

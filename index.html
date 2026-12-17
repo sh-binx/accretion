@@ -3107,7 +3107,7 @@ function syncRings(){
  const wideAt=(22+rad(S.mass)*7)*.075
  let playTurn=false,candidate=null,nearest=Infinity
  const guided=learningOrbit(),hr=rad(S.mass)
- let incoming=null,eta=Infinity
+ let incoming=null,eta=Infinity,nearby=null
  for(const o of objects){
   const h=o.g.userData.halo,mat=h.material
   if(o.eaten){mat.opacity=0;continue}
@@ -3127,7 +3127,15 @@ function syncRings(){
      const rank=t===0?d/rad(o.mass)-1.55:current?Math.max(.01,t-.12):t
      if(rank<eta){incoming=o;eta=rank}
     }
-   }else o.approachAt=null
+   }else{
+    o.approachAt=null
+    // 조향 중 예상 궤도가 조석권을 잠깐 비껴도, 이미 경보가 켜졌고 여전히 가까워지는 적은 놓치지 않는다.
+    // 새 충돌 후보가 생기거나 멀어지는 첫 프레임에는 즉시 양보한다.
+    if(current&&!guided&&t===Infinity){
+     const dx=o.g.position.x-hole.position.x,dz=o.g.position.z-hole.position.z
+     if(dx*dx+dz*dz<(1.85*o.r)**2&&dx*(o.vx-S.vx)+dz*(o.vz-S.vz)<0)nearby=o
+    }
+   }
   }else if(rival)o.approachAt=null
   if(food&&o.wasFood===false){
    o.turnAt=S.t
@@ -3154,6 +3162,7 @@ function syncRings(){
   const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?3.9:3.35)
   h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
  }
+ if(!incoming)incoming=nearby
  if(incoming&&!S.intercept)pursuitId++
  if(incoming&&!S.intercept&&S.t>=S.nextAlert){
   AU.tone(392,.16,'triangle',.06,294);AU.tone(294,.19,'triangle',.055,196,.12)
