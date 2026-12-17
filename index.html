@@ -3098,7 +3098,13 @@ function update(dt){
  if(S.surgeT>0)S.surgeT-=dt
  const surging=S.surgeT>0
  const st=steer(),maxSpd=flightSpeed()
- S.vx+=(st.x*maxSpd*st.mag-S.vx)*Math.min(1,dt*5);S.vz+=(st.z*maxSpd*st.mag-S.vz)*Math.min(1,dt*5)
+ let aimX=st.x*maxSpd*st.mag,aimZ=st.z*maxSpd*st.mag
+ // 추격 탈출 직후 남은 역입력만 잠시 걸러낸다. 횡이동과 퇴로 쪽 가속은 즉시 받는다.
+ if(S.recoilUntil>S.t){
+  const back=Math.min(0,aimX*S.recoilX+aimZ*S.recoilZ)
+  aimX-=back*S.recoilX;aimZ-=back*S.recoilZ
+ }
+ S.vx+=(aimX-S.vx)*Math.min(1,dt*5);S.vz+=(aimZ-S.vz)*Math.min(1,dt*5)
  hole.position.x+=S.vx*dt;hole.position.z+=S.vz*dt
  if(!quietMotion.matches){
   const shift=.004*dt/(1+.48*rad(S.mass))
@@ -3772,10 +3778,12 @@ function doFlare(){
  let tx=0,tz=0
  let kick=54
  const threat=S.intercept
+ S.recoilUntil=0
  if(threat&&!threat.eaten&&!canConsume(threat)&&objects.includes(threat)){
   if(S.escapeDir==null)escapeHeading(threat)
   const angle=S.escapeDir*Math.PI/4
   tx=-Math.cos(angle);tz=-Math.sin(angle)
+  S.recoilX=-tx;S.recoilZ=-tz;S.recoilUntil=S.t+.18
   // 150ms 안에 관성 감쇠로 사라질 속도를 보상한다. 퇴로로 이미 이동 중인 속도는 중복해 더하지 않는다.
   const chase=Math.max(0,-threat.vx*tx-threat.vz*tz)
   const speed=Math.min(5.5*rad(S.mass),chase*1.8)
@@ -4387,6 +4395,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  placeCore();S.markIdx=0;S.spinX=0;S.spinZ=0;S.spinTarget=null;S.jetStunSeen=false
  NO_SPAWN=false;FORCE_UI=false;MSGQ.length=0;msgUntil=0;msgPri=0   // 새 판은 항상 스폰 켜짐·메시지 비움(검증용 플래그가 다음 판까지 남던 누수 수리)
  gainEl=null;gainSum=0;gainT=0;gainSlot=-1
+ S.recoilUntil=0
  S.hintIdx=0;S.verbHinted=false;S.grazeChain=0;S.grazeMax=0;S.boonAt=0;S.boons=[];closeChoice();S.feeds=[];hideAllFeedVis();S.tidalT=0;S.tidalSeen=false;S.jetFire=0;S.flareCount=0;S.flareSeen=false
  S.modDensity=1;S.modRivals=1;S.modEvap=1;S.modHunted=false;S.modFrenzy=false;S.mergedOnce=false // 모디파이어 리셋
  if(S.daily){S.daily.fx(S);banner(trk('◆ DAILY').replace('◆ ','')+' · '+trk(S.daily.name),trk(S.daily.desc))} // 데일리 모디파이어 적용 + 안내
