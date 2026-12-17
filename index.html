@@ -529,6 +529,23 @@ body.touch :is(.linkbtn,#subs .lnk,#ribbon,#startDailyBoard){min-width:46px;min-
 .screen-toggle:hover{background:var(--segment)}
 .screen-status{color:var(--copper);font:650 12px/1.4 var(--sans)}
 .screen-status:empty{display:none}
+#runBuild{margin:16px 0 0;border-top:1px solid #645157;padding:10px 0 0}
+#runBuild h3{font:700 13px var(--sans);color:var(--copper)}
+#runBuild ul{display:flex;flex-wrap:wrap;gap:5px 15px;padding:0;margin:8px 0 12px}
+#runBuild li{display:flex;align-items:center;gap:5px;font:650 12px var(--sans);color:var(--paper)}
+#runBuild svg{width:16px;height:16px;color:var(--copper)}
+#runBuild dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:5px 15px}
+#runBuild dl>div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #463b42;padding-top:4px}
+#runBuild dt{color:#cec5cf;font:650 11px var(--sans)}
+#runBuild dd{margin:0;color:#a5d6c0;font:650 15px var(--number)}
+#runBuild dd.cost{color:#ffac9b}
+@media(max-height:400px){
+ #pause:has(#runBuild:not([hidden])) .big{font-size:30px}
+ #runBuild{margin-top:8px;padding-top:6px}
+ #runBuild ul{margin:6px 0}
+ #runBuild:not([hidden])~.btn{margin-top:12px}
+}
+@media(max-width:510px){#runBuild dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #pause .screen-toggle{margin:6px 0 0 5px}
 #pause .screen-status{margin:8px 0 0}
 #over,#pause,#coreResult{
@@ -873,6 +890,11 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 <section class="center off" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="sheet">
  <h2 class="big" id="pauseTitle">Paused</h2>
  <p class="msg">Your run is on hold.</p>
+ <section id="runBuild" hidden>
+  <h3></h3>
+  <ul></ul>
+  <dl></dl>
+ </section>
  <button type="button" class="btn" id="resumeBtn">Resume run</button>
  <button class="screen-toggle" id="pauseFullscreen" type="button" data-fullscreen hidden>Fullscreen</button>
  <p class="screen-status" id="pauseFullscreenStatus" role="status"></p>
@@ -1309,8 +1331,8 @@ function hideAllFeedVis(){for(let k=0;k<FEED_SLOTS_MAX;k++)hideFeedVis(k)}
 const EVO_BOONS=[
  // 효과는 전부 실재하는 강착 물리의 맞교환이다. fx = 카드에 그리는 지표(부호 = 이득/손해).
  {id:'spin', n:'RAPID SPIN', ico:'spin',
-  sum:{en:'Bigger bites — but a shorter reach',
-       ko:'한 입이 빨라진다 — 대신 닿는 거리가 준다'},
+  sum:{en:'Gain more mass per bite, but pull from closer in',
+       ko:'한 입에 질량을 더 얻지만 가까이 가야 한다'},
   fx:[['SWALLOW',18],['REACH',-8]],
   w:{en:'A maximally spinning black hole drags its innermost stable orbit inward, raising accretion efficiency from 6% to 42%. The horizon itself gets smaller.',
      ko:'최대 회전 커 블랙홀은 최내안정궤도가 안쪽으로 내려가 강착 효율이 6%→42%까지 오른다. 대신 지평선은 작아진다.'},
@@ -1323,8 +1345,8 @@ const EVO_BOONS=[
      ko:'강착률이 높으면 원반이 복사압으로 부풀어 두꺼워진다(slim disk). 영향권은 넓어지고 몸은 둔해진다.'},
   pull:1.15,spd:0.92},
  {id:'jet',  n:'RELATIVISTIC JETS', ico:'jet',
-  sum:{en:'Jets sweep farther and harder — you swallow slower',
-       ko:'제트가 더 멀리·세게 쓸어낸다 — 삼키는 속도는 준다'},
+  sum:{en:'Wider jets and stronger recoil cost mass per bite',
+       ko:'제트 범위와 반동이 커지지만 한 입에 얻는 질량은 준다'},
   fx:[['JET',35],['SWALLOW',-8]],
   w:{en:'Energy that leaves as a jet never lights the disk — jet-dominated objects really do show a lower accretion luminosity.',
      ko:'제트로 빠져나간 에너지는 원반을 덜 밝힌다 — 실제로 제트가 강한 천체는 강착 광도가 낮다.'},
@@ -1337,15 +1359,15 @@ const EVO_BOONS=[
      ko:'차가운 가스는 데워질 필요 없이 곧장 떨어진다(cold accretion). 다만 그 흐름은 넓은 헤일로가 아니라 가는 필라멘트로 온다.'},
   fdur:0.78,pull:0.94},
  {id:'mad',  n:'MAGNETIC ARREST', ico:'mad',
-  sum:{en:'Combos last much longer — the field grips the inflow',
-       ko:'콤보가 훨씬 오래 유지된다 — 자기장이 유입을 붙잡는다'},
+  sum:{en:'Keep combos longer, but gain less mass per bite',
+       ko:'콤보가 오래가지만 한 입에 얻는 질량은 준다'},
   fx:[['COMBO',60],['SWALLOW',-8]],
   w:{en:'In a magnetically arrested disk the field grips infalling matter and keeps the flow going. True to the name, it also arrests the inflow itself — capping how fast you accrete.',
      ko:'자기 억류 원반(MAD)의 자기장은 유입 물질을 붙잡아 흐름을 오래 지속시킨다. 다만 그 이름대로 유입 자체를 "붙잡아(arrest)" 강착률에 뚜껑을 씌운다.'},
   cwin:1.6,acc:0.92},
  {id:'wide', n:'WIDE HORIZON', ico:'wide',
-  sum:{en:'Swallows wider — efficiency dips a little',
-       ko:'넓게 삼킨다 — 효율은 조금 떨어진다'},
+  sum:{en:'Pull from farther out, but gain less mass per bite',
+       ko:'더 멀리서 끌어오지만 한 입에 얻는 질량은 준다'},
   fx:[['REACH',14],['SWALLOW',-5]],
   w:{en:'At the same mass a slower spin means a larger horizon. You swallow over a wider area, but a little less efficiently.',
      ko:'같은 질량이라도 회전이 느리면 지평선이 크다. 더 넓게 삼키지만 효율은 조금 떨어진다.'},
@@ -1360,8 +1382,15 @@ const BICO={
  wide:'<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.3 2.7"/><circle cx="12" cy="12" r="6.2"/>'}
 const bIco=k=>'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+(BICO[k]||'')+'</svg>'
 // 발산 막대 — 가운데가 0, 이득은 오른쪽(초록) 손해는 왼쪽(주황). 최대 눈금 ±60%.
+// 카드는 이번 선택의 변화량, 일시정지는 현재까지 선택한 효과의 곱을 보여 준다.
+const evolutionStats={
+ SWALLOW:['acc','MASS GAIN','질량 획득'],REACH:['pull','REACH','흡입 범위'],
+ MOVE:['spd','SPEED','이동 속도'],JET:['flare','JET','제트'],
+ DEVOUR:['fdur','DRAIN RATE','흡수 속도'],COMBO:['cwin','COMBO TIME','콤보 시간']
+}
+const statName=k=>evolutionStats[k][LANG==='ko'?2:1]
 function bBar(k,v){const w=Math.min(50,Math.abs(v)/60*50),up=v>0
- return '<span class="cfr"><span class="cfk">'+trk(k)+'</span>'+
+ return '<span class="cfr"><span class="cfk">'+statName(k)+'</span>'+
   '<span class="cfb"><i class="'+(up?'up':'dn')+'" style="width:'+w.toFixed(1)+'%"></i></span>'+
   '<span class="cfv '+(up?'up':'dn')+'">'+(up?'+':'−')+Math.abs(v)+'%</span></span>'}
 function boonMul(k){let m=1;for(const b of (S.boons||[]))if(b[k])m*=b[k];return m}
@@ -3598,9 +3627,37 @@ function returnPointerFocus(e){
  // 키보드·보조기기의 활성화(detail 0)는 버튼에 초점을 남긴다.
  if(e.detail>0&&S.alive&&!PAUSE.on&&!choiceOpen&&!coreFinishing())focusFlight()
 }
+function showBuild(){
+ const panel=$('runBuild'),active=S.boons||[]
+ panel.hidden=!active.length
+ $('pause').querySelector('.msg').hidden=!!active.length
+ panel.querySelector('h3').textContent=LANG==='ko'?'이번 판 진화 효과':'Evolution totals'
+ panel.querySelector('ul').replaceChildren(...active.map(b=>{
+  const li=document.createElement('li')
+  li.innerHTML=bIco(b.ico)
+  li.append(trk(b.n))
+  return li
+ }))
+ const stats=[]
+ for(const [key,[field]] of Object.entries(evolutionStats)){
+  if(!active.some(b=>b[field]))continue
+  const factor=boonMul(field)
+  // 차가운 흐름은 흡수 소요 시간을 줄인다. 속도는 시간의 역수다.
+  const change=Math.round(((field==='fdur'?1/factor:factor)-1)*100)
+  const term=document.createElement('dt'),value=document.createElement('dd')
+  term.textContent=statName(key)
+  value.textContent=(change>0?'+':change<0?'−':'')+Math.abs(change)+'%'
+  value.className=change<0?'cost':''
+  const pair=document.createElement('div')
+  pair.append(term,value)
+  stats.push(pair)
+ }
+ panel.querySelector('dl').replaceChildren(...stats)
+}
 function showPause(on){
  if(on&&(!S.alive||PAUSE.on||onbT||choiceOpen||coreFinishing()))return
  PAUSE.manual=on
+ if(on)showBuild()
  document.body.classList.toggle('modal-paused',on)
  $('pause').classList.toggle('off',!on)
  syncPause()

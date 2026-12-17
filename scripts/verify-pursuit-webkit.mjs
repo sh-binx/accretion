@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 const errors=[]
-async function fly(seed,previous,commands,policy){
+async function fly(seed,previous,commands,policy,slot){
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  try{
   page.on('pageerror',e=>errors.push(e.message))
@@ -18,11 +18,11 @@ async function fly(seed,previous,commands,policy){
   })
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
   await page.goto(base+'?dev=1&lang=ko')
-  return await page.evaluate(({seed,commands,policy})=>{
+  return await page.evaluate(({seed,commands,policy,slot})=>{
    let state=seed,ms=5000
    Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
    Object.defineProperty(performance,'now',{value:()=>ms})
-   AU.muted=true;writeRecord('acc_runs',3);__acc.begin();__acc.hideOnboard()
+   AU.muted=true;writeRecord('acc_runs',slot==null?3:0);__acc.begin();__acc.hideOnboard()
    // 위험 천체 가까이를 피하면서 질량을 모으고 은하 중심으로 접근한다.
    function steer(){
     const hr=rad(S.mass),p=hole.position
@@ -48,7 +48,8 @@ async function fly(seed,previous,commands,policy){
      pull,wave:!reserve&&!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
    }
    const inputs=[]
-   const steps=policy?12:4
+   const steps=slot!=null?16:policy?12:4
+   const picks=[]
    let offers=0,taken=0,lastOffer=0,recovered=0
    let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
    for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
@@ -75,15 +76,19 @@ async function fly(seed,previous,commands,policy){
       last=dir
      }else last=prior=null
      updateCore(.025);updateCamera(.025);cam.updateMatrixWorld()
-     if(choiceOpen)takeBoon(window.__choicePick[0])
+     if(choiceOpen){
+      const cards=window.__choicePick,card=cards[(slot??0)%cards.length]
+      picks.push({time:S.t,card:card.id,options:cards.map(b=>b.id)})
+      takeBoon(card)
+     }
     }
    }
-   return {inputs,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
-  },{seed,commands,policy})
+   return {inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+  },{seed,commands,policy,slot})
  }finally{await page.close()}
 }
 try{
- const previous=process.argv.slice(2).find(arg=>arg!=='--recoil')
+ const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
  const results=[],old=[]
  for(let seed=2044;seed<2068;seed++){
   const prior=previous?await fly(seed,previous):null
@@ -114,6 +119,33 @@ try{
    assert(sum('goal')>=20)
    if(policy==='save')assert(sum('taken')>0&&sum('recovered')>0)
    if(policy==='skip')assert.equal(sum('taken'),0)
+  }
+ }
+ // 초행 설정에서 400ms 간격으로 조작하고, 같은 판에서 다른 위치의 카드를 계속 골라 본다.
+ if(process.argv.includes('--draft')){
+  const groups=[[],[],[]]
+  for(let seed=2044;seed<2068;seed++){
+   const choices=[]
+   for(const slot of [0,1,2]){
+    const row=await fly(seed,null,null,null,slot)
+    groups[slot].push(row)
+    assert(row.picks.length>0)
+    const first=row.picks[0]
+    if(slot)assert.deepEqual(first.options,choices[0].options)
+    choices.push(first)
+    const picked=new Set()
+    for(const step of row.picks){
+     assert(!step.options.some(id=>picked.has(id)))
+     picked.add(step.card)
+    }
+   }
+   assert.equal(new Set(choices.map(c=>c.card)).size,3)
+  }
+  const median=a=>{a.sort((x,y)=>x-y);return (a[11]+a[12])/2}
+  for(const [i,rows] of groups.entries()){
+   const goals=rows.filter(r=>r.goal).length
+   console.log('초행',i+1,{goals,first:median(rows.map(r=>r.picks[0].time)),end:median(rows.map(r=>r.time))})
+   assert(goals>=20)
   }
  }
  assert.deepEqual(errors,[])
