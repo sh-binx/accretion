@@ -5772,6 +5772,11 @@ addEventListener('keyup',e=>{
 function applyCameraView(){const a=view.w/view.h;cam.aspect=a;cam.fov=a<1?2*Math.atan(Math.min(1,0.45/a))*180/Math.PI:52;cam.updateProjectionMatrix()}
 applyCameraView()
 let viewFrame=0
+function cancelRotatedTouches(){
+ joyEnd()
+ clearChargeTouches()
+ for(const input of captureInputs)if(typeof input==='number')captureInput(input,false)
+}
 function queueView(){
  if(viewFrame)return
  viewFrame=requestAnimationFrame(()=>{
@@ -5780,11 +5785,7 @@ function queueView(){
   if(!resized&&next.x===view.x&&next.y===view.y)return
   // 가로와 세로가 바뀌면 손가락 아래의 단추와 조이스틱 원점은 더 이상 유효하지 않다.
   // 주소창이나 키보드로 높이만 달라질 때는 같은 방향의 조작을 유지한다.
-  if((next.w>next.h)!==(view.w>view.h)){
-   joyEnd()
-   clearChargeTouches()
-   for(const input of captureInputs)if(typeof input==='number')captureInput(input,false)
-  }
+  if((next.w>next.h)!==(view.w>view.h))cancelRotatedTouches()
   view=next
   applyView(view)
   if(resized){
@@ -5797,7 +5798,11 @@ function queueView(){
 addEventListener('resize',queueView)
 visual?.addEventListener('resize',queueView)
 visual?.addEventListener('scroll',queueView)
-addEventListener('orientationchange',()=>{queueView();setTimeout(queueView,120)})
+addEventListener('orientationchange',()=>{
+ // 다음 프레임보다 touchend가 먼저 도착할 수 있다.
+ cancelRotatedTouches()
+ queueView();setTimeout(queueView,120)
+})
 // 운영판의 세로 플레이를 유지한다. 탭 숨김·수동·결과 정지는 별도로 합성한다.
 let orientPaused=false
 function checkOrient(){const need=false

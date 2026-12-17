@@ -88,12 +88,12 @@ try{
    __acc.clearField()
    return r
   }
-  window.dragAndArm=()=>{
+  window.dragAndArm=(jet=false)=>{
    S.energy=1;S.surgeT=0;hud()
    const left=touch(3,canvas,70,160),moved=touch(3,canvas,126,160)
    send('touchstart',canvas,[left],[left])
    send('touchmove',canvas,[moved],[moved])
-   const buttons=[$('actPulse'),$('actWave')]
+   const buttons=jet?[$('actFlare'),$('actPulse')]:[$('actPulse'),$('actWave')]
    const points=()=>buttons.map((b,i)=>{
     const r=b.getBoundingClientRect()
     return touch(4+i,b,r.x+r.width/2,r.y+r.height/2)
@@ -165,6 +165,26 @@ try{
   await page.setViewportSize({...size,height:size.height-10})
   await page.waitForFunction(h=>view.h===h,size.height-10)
   assert.deepEqual(await page.evaluate(()=>[steer().mag,chargeTouches.size]),[1,2])
+  if(width===320){
+   await page.evaluate(()=>{clearSteering();window.dragAndArm(true)})
+   for(const event of ['hidden','blur','orientationchange']){
+    const result=await page.evaluate(event=>{
+     const before=[S.flareCount,S.pulseCount]
+     if(event==='hidden'){
+      Object.defineProperty(document,'hidden',{configurable:true,value:true})
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+     }else window.dispatchEvent(new Event(event))
+     // 회전 알림과 다음 화면 갱신 사이에 예전 좌표로 손을 떼는 경우도 취소돼야 한다.
+     const status=[steer().mag,chargeTouches.size,$('actFlare').classList.contains('armed'),releaseAfterTurn()]
+     return [...status,S.flareCount-before[0],S.pulseCount-before[1]]
+    },event)
+    console.log(event,result)
+    assert.deepEqual(result,[0,0,false,1,0,0])
+    assert.deepEqual(await page.evaluate(()=>window.dragAndArm(true)),[1,2])
+   }
+  }
   await page.setViewportSize({width,height})
   await page.waitForFunction(w=>view.w===w,width)
   const after=await page.evaluate(()=>[steer().mag,chargeTouches.size,window.releaseAfterTurn()])
