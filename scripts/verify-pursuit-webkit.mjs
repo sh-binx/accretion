@@ -54,7 +54,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      pull,wave:!reserve&&!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
    }
    let initialHunter=null,firstDir=null,follow=null
-   const inputs=[]
+   const inputs=[],flanks=[]
    // 패배 화면이 현재 추격자를 지우기 직전에 원인과 마지막 연속 반격 시간을 읽는다.
    let capture=null
    const record=reportLoss
@@ -75,6 +75,11 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
     let c=commands?commands[i]:steer()
     if(reaction&&Math.abs(S.t-64.5)<1e-6){
      if(reaction.hold){c.x=0;c.z=1}
+     if(reaction.read&&flanks.length&&flanks.at(-1)[0]===64.5){
+      const angle=flanks.at(-1)[1]*Math.PI/180
+      // 방금 피한 방향으로 계속 가되 새 접근 표식 쪽으로는 돌아서지 않는다.
+      if(c.x*Math.cos(angle)+c.z*Math.sin(angle)>0){c.x=Number(keys.ArrowRight)-Number(keys.ArrowLeft);c.z=Number(keys.ArrowDown)-Number(keys.ArrowUp)}
+     }
      follow=[c.x,c.z]
     }
     inputs.push(c)
@@ -133,6 +138,17 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
       }
       last=prior=null
      }
+     if(reaction&&S.t>=64.25&&S.t<65){
+      hud()
+      if($('bearing').classList.contains('flank')){
+       const angle=Number($('flankArc').getAttribute('transform').slice(7,-1))
+       if(S.intercept||waveCost()!==1||S.escapeDir!=null)throw Error('접근 표시가 반격 조건을 변경함')
+       const p=S.flank.g.position
+       const expected=Math.atan2(p.z-hole.position.z,p.x-hole.position.x)*180/Math.PI
+       if(Math.abs(angle-expected)>.501)throw Error('접근 방위 오차')
+       flanks.push([+S.t.toFixed(3),angle])
+      }
+     }
      updateCore(dt);updateCamera(dt);cam.updateMatrixWorld()
      if(choiceOpen){
       const cards=window.__choicePick,card=cards[(slot??0)%cards.length]
@@ -143,7 +159,7 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
      }
     }
    }
-   return {firstDir,follow,exits,capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
+   return {flanks,firstDir,follow,exits,capture,shortWave,shortSave,shortTidal,shortCrash,brief,reappeared,corridor,charge,wall:(ms-5000)/1000,tip:document.querySelector('#overMsg .result-note')?.textContent,inputs,picks,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass,offers,taken,recovered,waves:S.waveCount,saves:S.saves}
   },{seed,commands,policy,slot,guide,interval,resume,exit,reaction})
  }finally{await page.close()}
 }
@@ -171,7 +187,17 @@ async function checkCrossings(){
 }
 try{
  const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
- if(process.argv.includes('--reaction')){
+ if(process.argv.includes('--flank')){
+  for(const delay of [0,25]){
+   const r=await fly(2056,previous,null,'save',null,false,300,false,true,{delay,read:true})
+   console.log('측면 접근',delay,r.flanks,r.follow,r.time,r.goal)
+   assert(r.flanks.filter(([t])=>t<=64.5).length>=4)
+   assert(r.flanks.every(([,a])=>Math.abs(a)>90))
+   assert.deepEqual(r.follow,[0,1])
+   assert(r.time>65)
+  }
+  assert.deepEqual(errors,[])
+ }else if(process.argv.includes('--reaction')){
   for(const delay of [0,25,50,75]){
    for(const hold of [false,true]){
     const r=await fly(2056,previous,null,'save',null,false,300,false,true,{delay,hold})

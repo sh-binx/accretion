@@ -764,7 +764,8 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 }
 #massbar #drain.signal{font-size:12px;font-weight:650;color:#ffb497;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #080917}
 #massbar #drain.recover{color:#acf4d3}
-#bearing .newCourse{display:none}
+#bearing .newCourse,#flankArc,#bearing.flank :is(#escapeArc,#escapeTip){display:none}
+#bearing.flank #flankArc{display:block}
 #bearing.changed .newCourse{display:block}
 #bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
 body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block;z-index:8}
@@ -838,6 +839,10 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 <div id="banner"><div class="b" id="bmain"></div><div class="s" id="bsub"></div></div>
 <div id="vig"></div>
 <svg id="bearing" aria-hidden="true" viewBox="-100 -100 200 200" fill="none">
+ <g id="flankArc" stroke-linecap="round">
+  <path d="M65 -22L73 -17Q77 0 73 17L65 22M84 -9L84 9" stroke="#201828" stroke-width="8"/>
+  <path d="M65 -22L73 -17Q77 0 73 17L65 22M84 -9L84 9" stroke="#ffd188" stroke-width="3"/>
+ </g>
  <g id="escapeArc">
   <path class="closing" d="M-83 -19L-68 0 -83 19 -75 0Z" fill="#ff7551" stroke="#340e22" stroke-width="2"/>
   <path class="urgent" d="M-95 -19L-82 0 -95 19 -89 0Z" fill="#ffda91" stroke="#340e22" stroke-width="2"/>
@@ -1007,7 +1012,7 @@ if(!siteAllowed(location.hostname)){
  document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03040a;color:#eaf1ff;font:14px AccKo,ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;padding:24px"><div style="font-size:28px;letter-spacing:10px;margin-bottom:14px">ACCRETION</div><div style="color:#93a0c4">This copy is not authorized to run on this site.</div></div>'
  throw new Error('ACCRETION sitelock: '+location.hostname)}
 const VERSION='1.1.1'   // 출시 버전(메뉴 우하단·콘솔). 옛 'prototype 5.19'의 후속
-const DEV=/[?&]dev=1(&|$)/.test(location.search)   // 정확히 dev=1만 — `?device=`·`?dev=0`에도 열리던 치트 훅을 닫는다(2026-09-26 실측)
+const DEV=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&/[?&]dev=1(&|$)/.test(location.search)   // 정확히 dev=1만 — `?device=`·`?dev=0`에도 열리던 치트 훅을 닫는다(2026-09-26 실측)
 // 글로벌 리더보드 — 출시 빌드에선 끈다(2026-09-26 오너 결정). 코드는 부활용으로 남기되 외부 요청은 0건.
 const LB_ENABLED=false
 if(!LB_ENABLED)document.documentElement.classList.add('nolb')
@@ -3119,6 +3124,9 @@ function syncRings(){
  let playTurn=false,candidate=null,nearest=Infinity
  const guided=learningOrbit(),hr=rad(S.mass)
  let incoming=null,eta=Infinity,nearby=null
+ // 회피 직후 다른 개체가 옆에서 거리를 좁히면 방위만 보여 준다. 반격 비용·판정은 바꾸지 않는다.
+ let flank=null,closest=9
+ const checking=S.lastHunter&&S.t-S.hunterSeenAt<.4
  for(const o of objects){
   const h=o.g.userData.halo,mat=h.material
   if(o.eaten){mat.opacity=0;continue}
@@ -3127,6 +3135,12 @@ function syncRings(){
   if(rival&&!food&&S.formIdx===2&&S.invT<=.4&&S.surgeT<=0&&S.t>=S.waveUntil){
    // 진입 경계(1.55배)를 스칠 때 같은 적의 경보가 매 조향마다 사라지지 않게 한다.
    // 초행 감속 구간은 이미 예고 시간이 길어 해제 거리를 추가로 늘리지 않는다.
+   // 교대 직후에는 새 상대의 충돌 예상이 잠깐 끊겨도 실제 거리가 줄어드는 동안 방위를 남긴다.
+   if(checking&&(o!==S.lastHunter||S.t-S.hunterSwitchAt<.4)&&S.invT<=0){
+    const x=o.g.position.x-hole.position.x,z=o.g.position.z-hole.position.z
+    const dist=(x*x+z*z)/(o.r*o.r)
+    if(dist<closest&&x*(o.vx-S.vx)+z*(o.vz-S.vz)<0){flank=o;closest=dist}
+   }
    const current=S.intercept===o
    const t=approachTime(o,current&&!guided?1.59:1.55)
    // 먼 궤도는 0.14초 연속으로 조석권에 들어올 때만 알린다. 근접·급접근과 초행자의 정면 위험은 즉시 알린다.
@@ -3174,6 +3188,7 @@ function syncRings(){
   h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
  }
  if(!incoming)incoming=nearby
+ S.flank=incoming?null:flank
  // 표시가 잠깐 끊겼다가 같은 적이 다시 잡혀도 마지막으로 상대가 바뀐 시각을 보존한다.
  if(incoming){
   if(S.lastHunter!==incoming){
@@ -3740,7 +3755,13 @@ function hud(){
  // 위협이 바뀐 직후에만 새 퇴로를 강조한다. 소리와 점멸 없이도 읽히게 한다.
  const changed=!!danger&&danger===S.lastHunter&&S.t-S.hunterSwitchAt<.5
  $('bearing').classList.toggle('changed',changed)
- $('bearing').classList.toggle('on',!!danger||exitCore)
+ const flank=!danger&&!exitCore&&S.alive&&S.flank
+ $('bearing').classList.toggle('flank',!!flank)
+ if(flank){
+  const dx=flank.g.position.x-hole.position.x,dz=flank.g.position.z-hole.position.z
+  $('flankArc').setAttribute('transform','rotate('+Math.round(Math.atan2(dz,dx)*180/Math.PI)+')')
+ }
+ $('bearing').classList.toggle('on',!!danger||exitCore||!!flank)
  $('surge').classList.toggle('threat',!!danger)
  if(danger){
   const arrow=escapeHeading(danger)
@@ -3764,6 +3785,7 @@ function hud(){
   const sec=Math.max(.1,S.secondsLeft).toFixed(1)
   line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
  }else if(sig==='tidal')line=ko?'조석력 위험 · 벗어나세요':'Tidal pull · break away'
+ else if(flank)line=ko?'다른 포식자 접근 · 측면 주의':'Another predator closing in'
  else if(sig==='feeding')line=ko?'흡수 중 · 유출 멈춤':'Feeding · drain paused'
  else if(sig==='nebula')line=ko?'성운에서 질량 회복 중':'Refuelling in nebula'
  else if(S.turnWonUntil>S.t)line=(ko?'역전 흡수':'Turnabout')+(S.turnGain?(ko?' · 충전 +':' · Charge +')+S.turnGain+'%':ko?' · 충전 완료':' · Charged')
@@ -4640,7 +4662,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
- S.lastHunter=null;S.hunterSeenAt=S.hunterSwitchAt=-Infinity
+ S.lastHunter=S.flank=null;S.hunterSeenAt=S.hunterSwitchAt=-Infinity
  S.scaleUntil=0;S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0

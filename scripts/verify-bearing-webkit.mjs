@@ -103,6 +103,29 @@ try{
     syncRings();hud()
     return [expired,!$('bearing').classList.contains('on')]
    }),[true,true])
+   const flank=await page.evaluate(()=>{
+    // 방금 피한 천체가 사라지고 다른 천체가 비스듬히 스쳐 간다.
+    __acc.spawnTagged(S.mass*13/9,0,0,'rival')
+    const o=__accTag
+    o.g.position.x=hole.position.x-2.4*o.r
+    o.g.position.z=hole.position.z
+    o.vx=.4*o.r;o.vz=2*o.r
+    syncRings();hud();render()
+    const label=$('drain')
+    return {shown:$('bearing').classList.contains('flank'),angle:$('flankArc').getAttribute('transform'),
+     line:label.textContent,fits:label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=label.clientHeight+1,
+     passive:!S.intercept&&waveCost()===1&&getComputedStyle($('escapeTip')).display==='none'&&
+      getComputedStyle($('escapeArc')).display==='none'&&getComputedStyle($('flankArc')).display!=='none'}
+   })
+   assert(flank.shown&&flank.fits&&flank.passive&&flank.angle==='rotate(180)',JSON.stringify({width,lang,flank}))
+   if(process.env.ACC_SHOTS&&mass===600&&[320,844].includes(width))
+    await page.screenshot({path:process.env.ACC_SHOTS+'/flank-'+width+'-'+lang+'.png'})
+   assert(await page.evaluate(()=>{
+    __accTag.vx*=-1;syncRings();hud()
+    const cleared=!$('bearing').classList.contains('on')
+    __accTag.vx*=-1;S.t+=.41;syncRings();hud()
+    return cleared&&!$('bearing').classList.contains('on')
+   }))
   }
   console.log(width,'한영 4·5버튼과 경보 3단계 통과')
  }

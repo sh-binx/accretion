@@ -44,6 +44,23 @@ try {
   for (let i=0;i<20;i++){ const k=['KeyW','KeyD','KeyS','KeyA'][i%4]; await page.keyboard.down(k); await sleep(150); await page.keyboard.up(k) }
   ok('run in progress (HUD live)', await page.evaluate(() => document.body.classList.contains('playing')))
   ok('no cheat hooks in the shipped build', await page.evaluate(() => typeof window.__acc==='undefined'))
+  // 실제 배포 호스트에 접속하지 않고 ZIP의 파일만 응답한다.
+  const publicPage = await browser.newPage()
+  publicPage.on('pageerror', e => errors.push(e.message))
+  publicPage.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  await publicPage.route(/^https?:/, route => {
+    const u = new URL(route.request().url())
+    const file = u.pathname === '/accretion/' ? 'index.html' : 'three.min.js'
+    if (u.origin !== 'https://sh-binx.github.io' || !['/accretion/','/accretion/three.min.js'].includes(u.pathname)) {
+      ext.push(u.href)
+      return route.abort()
+    }
+    return route.fulfill({ path: path.join(dir,file) })
+  })
+  await publicPage.goto('https://sh-binx.github.io/accretion/?dev=1')
+  await publicPage.click('#startBtn', {timeout: 10000})
+  await publicPage.waitForSelector('body.playing')
+  ok('배포 주소에 dev=1을 붙여도 조작 훅 없음', await publicPage.evaluate(() => !('__acc' in window)))
   ok('0 × 404 / HTTP errors', bad.length===0, bad.slice(0,3).join(' | '))
   ok('0 console errors', errors.length===0, errors.slice(0,3).join(' | '))
   ok('0 external requests', ext.length===0, ext.slice(0,3).join(' | '))
