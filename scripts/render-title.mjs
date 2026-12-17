@@ -97,6 +97,9 @@ function exposeDisk(canvas){
  }
 }
 
+// --check <제출 ZIP>은 저장소 파일을 변경하지 않고 배포본의 내장 그림과 대조한다.
+const args=process.argv.slice(2)
+assert(args.length===0||args.length===2&&args[0]==='--check'&&args[1].endsWith('.zip'),'사용법: render-title.mjs [--check <ZIP>]')
 const {webkit}=createRequire(import.meta.url)('playwright')
 const browser=await webkit.launch()
 const dir=mkdtempSync(tmpdir()+'/accretion-art-')
@@ -112,9 +115,10 @@ try{
  const webp=execFileSync('cwebp',['-quiet','-q','92','-m','6',dir+'/disk.png','-o','-'])
  assert.equal(webp.toString('ascii',8,12),'WEBP')
  const file=new URL('../index.html',import.meta.url)
- const html=readFileSync(file,'utf8')
- const slot=/(id="diskPlate" src="data:image\/webp;base64,)[^"]*"/
+ const html=args.length?execFileSync('unzip',['-p',args[1],'index.html'],{encoding:'utf8',maxBuffer:4*1024*1024}):readFileSync(file,'utf8')
+ const slot=/(id="diskPlate" src="data:image\/webp;base64,)([^"]*)"/
  assert(slot.test(html))
- writeFileSync(file,html.replace(slot,(_,prefix)=>prefix+webp.toString('base64')+'"'))
+ if(args.length)assert(webp.equals(Buffer.from(html.match(slot)[2],'base64')),'제출 ZIP의 천체화가 현재 생성물과 다릅니다')
+ else writeFileSync(file,html.replace(slot,(_,prefix)=>prefix+webp.toString('base64')+'"'))
  console.log('천체화',webp.length,'bytes')
 }finally{rmSync(dir,{recursive:true,force:true});await browser.close()}
