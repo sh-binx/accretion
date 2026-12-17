@@ -2962,7 +2962,8 @@ function syncRings(){
   S.nextAlert=S.t+1.4
  }
  if(incoming&&guided&&!S.shield&&S.invT<=0&&!S.guideUntil)S.guideUntil=S.t+.45
- if(S.intercept!==incoming){S.alertAt=S.t;S.escapeDir=null}
+ if(S.intercept!==incoming)S.alertAt=S.t
+ if(!incoming)S.escapeDir=null
  S.intercept=incoming
  showTurn()
  if(candidate&&!S.turnTarget&&S.t>=S.turnWonUntil){
@@ -3387,14 +3388,17 @@ function escapeHeading(danger){
  const p=hole.position,hr=rad(S.mass),speed=flightSpeed()
  const away=Math.atan2(p.z-danger.g.position.z,p.x-danger.g.position.x)
  const first=(Math.round(away/(Math.PI/4))+8)%8
+ const prior=S.escapeDir
  const chase=4.6*huntRamp()*(1+hr*.6)
  const decay=.875**4,drift=.025*.875/(1-.875)*(1-decay)
  let best=first,bestRisk=Infinity
  for(const offset of [0,-1,1,-2,2]){
   const i=(first+offset+8)%8,angle=i*Math.PI/4
   const ux=Math.cos(angle)*speed,uz=Math.sin(angle)*speed
-  // 위험 차이가 작으면 표시를 유지해 대각선 경계에서 좌우로 번갈아 지시하지 않는다.
-  let risk=Math.abs(offset)*.22+(S.escapeDir!=null&&S.escapeDir!==i ? .09 : 0)
+  // 방향을 바꾼 뒤 0.15초 안에 추격자가 교대해도 기존 퇴로가 여전히 안전하면 유지한다.
+  // 포식·충돌 비용이 커진 경우에는 시간 잠금 없이 다른 길을 고른다.
+  const turn=prior!=null&&prior!==i&&S.t-S.escapeAt<.15
+  let risk=Math.abs(offset)*.22+(turn ? .52 : 0)
   for(const o of objects){
    if(o.eaten||canConsume(o))continue
    const rival=o.type==='rival'
@@ -3423,6 +3427,7 @@ function escapeHeading(danger){
   if(risk<bestRisk){best=i;bestRisk=risk}
   if(!risk)break
  }
+ if(prior!==best)S.escapeAt=S.t
  S.escapeDir=best
  $('escapeArc').setAttribute('transform','rotate('+Math.round(away*180/Math.PI)+')')
  $('escapeTip').setAttribute('transform','rotate('+best*45+')')
@@ -4225,7 +4230,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
- S.highTier=0;S.intercept=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.focusUntil=S.repels=0
+ S.highTier=0;S.intercept=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
  S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=1+(typeof metaLv==='function'?metaLv('shield'):0);S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작

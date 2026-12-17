@@ -1,0 +1,99 @@
+// 4판째 일반 생성 경로. 100ms마다 조작하고 25ms마다 퇴로를 읽는다.
+// 이전 index.html 경로를 주면 그 판의 입력을 현재 판에 그대로 재생한다.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const {webkit}=createRequire(import.meta.url)('playwright')
+const base='http://127.0.0.1:3040/'
+const browser=await webkit.launch()
+const errors=[]
+async function fly(seed,previous,commands){
+ const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
+ try{
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.route('**/*',r=>{
+   if(!r.request().url().startsWith(base))return r.abort()
+   if(previous&&r.request().isNavigationRequest())return r.fulfill({path:previous,contentType:'text/html'})
+   return r.continue()
+  })
+  await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
+  await page.goto(base+'?dev=1&lang=ko')
+  return await page.evaluate(({seed,commands})=>{
+   let state=seed,ms=5000
+   Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
+   Object.defineProperty(performance,'now',{value:()=>ms})
+   AU.muted=true;writeRecord('acc_runs',3);__acc.begin();__acc.hideOnboard()
+   // 위험 천체 가까이를 피하면서 질량을 모으고 은하 중심으로 접근한다.
+   function steer(){
+    const hr=rad(S.mass),p=hole.position
+    let best=Infinity,x=0,z=0
+    const enemies=objects.filter(o=>!o.eaten&&!canConsume(o))
+    for(const o of objects){
+     if(o.eaten||feedOf(o)||!canConsume(o))continue
+     const dx=o.g.position.x-p.x,dz=o.g.position.z-p.z,l=Math.hypot(dx,dz)||1
+     let score=l/(.68+.32*Math.min(1.6,o.mass/S.mass))
+     if(S.turnTarget===o)score*=.5
+     for(const t of enemies){
+      const a=t.g.position.x-p.x,b=t.g.position.z-p.z,f=clamp((dx*a+dz*b)/(l*l),0,1)
+      if(Math.hypot(a-dx*f,b-dz*f)<2.25*hr+t.r*1.2)score+=30
+     }
+     if(score<best){best=score;x=dx-S.vx*.13;z=dz-S.vz*.13}
+    }
+    if(S.mass>14500){x=galCore.position.x-p.x;z=galCore.position.z-p.z}
+    if(S.intercept&&S.escapeDir!=null){x=Math.cos(S.escapeDir*Math.PI/4);z=Math.sin(S.escapeDir*Math.PI/4)}
+    const len=Math.hypot(x,z)||1
+    const pull=S.energy>=1&&(salvageOpen()||S.peak<1200)
+    return {x:Math.abs(x)/len>.41?Math.sign(x):0,z:Math.abs(z)/len>.41?Math.sign(z):0,
+     pull,wave:!pull&&S.peak>=1200&&!!S.intercept&&S.energy>=.5}
+   }
+   const inputs=[]
+   let alerts=0,changes=0,flips=0,last=null,prior=null,until=-1
+   for(let i=0;i<(commands?.length??1000)&&S.alive&&!coreEaten;i++){
+    const c=commands?commands[i]:steer()
+    inputs.push(c)
+    keys.ArrowRight=c.x>0;keys.ArrowLeft=c.x<0;keys.ArrowDown=c.z>0;keys.ArrowUp=c.z<0
+    if(c.pull)doPulse()
+    if(c.wave)doWave()
+    for(let j=0;j<4&&S.alive&&!coreEaten;j++){
+     ms+=25;update(.025)
+     if(S.intercept){
+      const dir=escapeHeading(S.intercept)
+      if(last===null)alerts++
+      else if(last!==dir){
+       changes++
+       if(prior===dir&&S.t<until)flips++
+       prior=last;until=S.t+.15
+      }
+      last=dir
+     }else last=prior=null
+     updateCore(.025);updateCamera(.025);cam.updateMatrixWorld()
+     if(choiceOpen)takeBoon(window.__choicePick[0])
+    }
+   }
+   return {inputs,alerts,changes,flips,goal:coreEaten,time:S.t,mass:S.mass}
+  },{seed,commands})
+ }finally{await page.close()}
+}
+try{
+ const previous=process.argv[2]
+ const results=[],old=[]
+ for(let seed=2044;seed<2068;seed++){
+  const prior=previous?await fly(seed,previous):null
+  const next=await fly(seed,null,prior?.inputs)
+  if(prior){
+   old.push(prior)
+   for(const k of ['alerts','goal','time','mass'])assert.equal(next[k],prior[k],seed+' 동일 입력 '+k)
+  }
+  results.push(next)
+ }
+ function summary(rows){
+  const total=k=>rows.reduce((n,r)=>n+Number(r[k]),0)
+  return {goals:total('goal'),alerts:total('alerts'),changes:total('changes'),flips:total('flips')}
+ }
+ const now=summary(results)
+ if(previous)console.log('기존',summary(old))
+ console.log('네 번째 판 24경로',now)
+ assert.ok(now.alerts>100&&now.goals>=22)
+ assert.ok(now.flips<=now.alerts*.01,'150ms 안에 같은 방향으로 돌아온 횟수가 경보 100회당 1회 초과')
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

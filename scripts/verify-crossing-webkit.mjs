@@ -16,14 +16,18 @@ try{
 const runs=await page.evaluate(()=>{
  const a=__acc, rows=[]
  AU.muted=true;writeRecord('acc_runs',3)
- for(const lag of [.15,.2,.25,.35,.45])for(const side of [-1,1])for(const dx of [-3,-4,-5,-6])for(const dz of [1,2,3])for(const cross of [0,3,6]){
+ for(const live of [false,true])for(const lag of [.15,.2,.25,.35,.45])for(const side of [-1,1])for(const dx of [-3,-4,-5,-6])for(const dz of [1,2,3])for(const cross of [0,3,6]){
   a.begin();a.hideOnboard();a.clearField();a.setSpawn(false);a.setMass(600)
   a.step(2,25);a.clearField();nemesis=null;nemPending=999
   S.invT=0;S.shield=0;S.energy=0
   const h=rad(S.mass)
   a.spawnTagged(860,6*h,0,'rival');__accTag.vx=-3*h
   a.spawnTagged(860,dx*h,side*dz*h,'rival');__accTag.vz=-side*cross*h
-  keys.ArrowRight=1;a.step(lag,25);hud();keys.ArrowRight=0
+  // 최초 한 번만 표시한 경우와 실제처럼 매 틱 표시한 경우를 각각 확인한다.
+  keys.ArrowRight=1
+  if(live){for(let n=0;n<Math.round(lag*40);n++){a.step(.025,25);hud()}}
+  else{a.step(lag,25);hud()}
+  keys.ArrowRight=0
   if(!S.intercept)throw Error('접근 경보 누락')
   const i=Number($('escapeTip').getAttribute('transform').match(/\d+/)[0])/45
   const canvas=renderer.domElement,angle=i*Math.PI/4
@@ -38,12 +42,12 @@ const runs=await page.evaluate(()=>{
   if(!joyOn||joyMag<.99)throw Error('조이스틱 입력 누락')
   a.step(1,25)
   send('touchend',160,190)
-  rows.push({lag,side,dx,dz,cross,i,alive:S.alive,mass:Math.round(S.mass)})
+  rows.push({live,lag,side,dx,dz,cross,i,alive:S.alive,mass:Math.round(S.mass)})
  }
  return rows
 })
-assert.equal(runs.length,360)
+assert.equal(runs.length,720)
 assert.deepEqual(runs.filter(r=>!r.alive||(r.lag===.2&&r.mass<590)),[])
-console.log('교차 추격 72경로 × 5개 입력 시점 모두 생존, 200ms 입력 시 질량 유지 확인')
+console.log('교차 추격 72경로 × 5개 입력 시점 × 단발·연속 표시 모두 생존, 200ms 입력 시 질량 유지 확인')
 assert.deepEqual(errors,[])
 }finally{await browser.close()}
