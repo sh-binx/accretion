@@ -224,17 +224,41 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  #rotate.on{display:flex}
  #overDust{margin-top:10px;font:600 13px 'AccKo',ui-monospace,Menlo,monospace;letter-spacing:1.5px;color:#cfe3ff;line-height:1.7}
  #overDust b{color:#ffd27a}
- #upScreen{z-index:30;background:#04050c;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding:24px max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+ #upScreen{z-index:30;background:#04050c;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding:max(24px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
  #upScreen>*{flex-shrink:0}
+ #upScreen>:first-child{margin-top:auto}
+ #upScreen>:last-child{margin-bottom:auto}
  .uprow button{min-height:46px}
- #upList{display:flex;flex-direction:column;gap:10px;margin-top:14px;width:min(460px,90vw)}
- .uprow{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid rgba(143,208,255,.22);border-radius:10px;background:rgba(10,16,34,.6);text-align:left}
- .uprow .nm{font:800 13px 'AccKo',ui-monospace,Menlo,monospace;letter-spacing:1.5px;color:#eaf1ff}
- .uprow .ds{font:12px 'AccKo',ui-monospace,Menlo,monospace;color:#93a0c4;margin-top:3px}
- .uprow .pips{font-size:11px;letter-spacing:3px;color:#ffd27a;margin-top:4px}
- .uprow .grow{flex:1}
- .uprow button{pointer-events:auto;cursor:pointer;min-width:84px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,210,122,.6);background:rgba(255,210,122,.12);color:#ffd27a;font:800 12px 'AccKo',ui-monospace,Menlo,monospace;letter-spacing:1px}
- .uprow button:disabled{opacity:.35;cursor:default}
+ #upList{display:grid;gap:8px;margin-top:14px;width:min(484px,100%)}
+ .uprow{display:flex;align-items:center;gap:14px;padding:13px 14px;border-top:1px solid #2a394c;background:#0c1422;text-align:left}
+ .uprow svg{flex:none;width:38px;fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+ .uprow .grow{flex:1;min-width:0}
+ .uprow .nm{font:700 14px var(--sans);letter-spacing:.03em;color:#f3f6ff}
+ .uprow .ds{font:13px/1.35 var(--sans);font-variant-numeric:tabular-nums;color:#bccce2;margin-top:3px;word-break:keep-all}
+ .uprow .ds span{white-space:nowrap}
+ .uprow .ds b{color:var(--ink)}
+ .uprow .steps{display:flex;gap:3px;max-width:112px;margin-top:7px}
+ .uprow i{height:3px;flex:1;background:#38445b}
+ .uprow i.filled{background:var(--ink)}
+ .uprow button{pointer-events:auto;cursor:pointer;min-width:84px;padding:7px;border-radius:6px;border:1px solid #eabe80;background:#2d231d;color:#ffd799;font:700 14px var(--sans)}
+ .uprow button:disabled{background:none;border-color:#37465d;color:#b4c0d2;cursor:default}
+ @media(max-width:395px),(max-height:480px){
+  .uprow{gap:8px;padding:9px 8px}
+  .uprow svg{width:26px}
+  .uprow button{min-width:64px}
+  .uprow .ds{font-size:12px}
+  .uprow .nm{font-size:13px}
+ }
+ @media(max-height:480px) and (min-width:540px){
+  #upScreen{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  #upScreen .big{font-size:24px!important}
+  #upScreen #upBal{margin-top:5px}
+  #upScreen #upStreak{max-width:100%!important;font-size:12px;margin-top:3px!important}
+  #upList{grid-template-columns:repeat(2,minmax(0,1fr));width:min(780px,100%);margin-top:8px}
+ }
+ @media(max-height:480px) and (max-width:660px){
+  .uprow svg{display:none}
+ }
  #startUp.can #chipDust,#overUp.can{color:#ffd27a;text-shadow:0 0 12px rgba(255,210,122,.7)}
  #shieldPip{font-size:10px;letter-spacing:3px;color:#ffd27a;text-shadow:0 0 8px rgba(255,200,110,.7);margin-left:6px}
  #rotate .ph{width:58px;height:96px;border:3px solid #8fd0ff;border-radius:12px;margin-bottom:24px;box-shadow:0 0 26px rgba(53,180,255,.4);transform-origin:center;animation:rot 2s ease-in-out infinite}
@@ -1157,7 +1181,7 @@ html[lang=ko] .msg,html[lang=ko] #upStreak,html[lang=ko] #overDust{text-wrap:bal
 </div></section>
 <div class="center off" id="upScreen">
  <div class="big" style="font-size:clamp(24px,5vw,40px)"><span>UP</span><span class="a">GRADES</span></div>
- <div class="tagline" id="upBal">–</div>
+ <div class="tagline" id="upBal" aria-live="polite">–</div>
  <div class="msg" id="upStreak" style="margin-top:6px;max-width:38ch"></div>
  <div id="upList"></div>
  <div style="display:flex;gap:12px;margin-top:10px">
@@ -5026,7 +5050,7 @@ function begin(){AU.unlock();PAUSE.manual=false;$('pause').classList.add('off');
  S.scaleUntil=0;S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
- S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=1+(typeof metaLv==='function'?metaLv('shield'):0);S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
+ S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=metaEffect('shield');S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
  setZoneInstant(0) // 존 팔레트 초기화
  applySkin(curSkin()) // 선택한(언락된) 블랙홀 스킨 적용
  nemesis=null;nemPending=0;S.apexKills=0 // 네메시스 초기화
@@ -5166,23 +5190,35 @@ $('boardPlay').onclick=()=>{S.daily=null;begin()};$('boardClose').onclick=closeB
  * CrazyGames Basic Launch: D1 재방문 2.3%(하위 20%) · 평균 4분 43초. 판과 판 사이에 '남는 것'이 수집(코덱스·업적·스킨)뿐이라
  * 다음 판이 달라지지 않았다. 판마다 별먼지를 남기고, 그걸로 다음 판을 실제로 바꾸는 업그레이드를 산다.
  * 하루 첫 판엔 연속 보너스 — '내일 또 올 이유'. 값은 readRecord/writeRecord(저장소 차단 보호 · CG 클라우드 저장 대상). */
+// 강화실과 실제 플레이가 같은 단계표를 읽는다. 퍼센트는 일반판 기본값 대비 변화량이다.
 const META_UP=[
- {id:'head',  n:'DENSE CLOUD',    d:'begin each run heavier',            max:3,cost:[25,60,120]},
- {id:'evap',  n:'COOLER HORIZON', d:'feed-or-fade drain 8% slower',       max:5,cost:[20,40,70,110,160]},
- {id:'charge',n:'HOT DISK',       d:'abilities charge 12% faster',        max:4,cost:[30,60,100,150]},
- {id:'shield',n:'SECOND CHANCE',  d:'+1 save per run',                    max:2,cost:[60,160]}
+ {id:'head',n:'DENSE CLOUD',label:['Start mass','시작 질량'],cost:[25,60,120],values:[0,25,55,90],
+  ink:'#ffd196',path:'M5 18a13 8 -26 1 0 24 -10M1 23a18 7 -26 0 0 34 -14M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'},
+ {id:'evap',n:'COOLER HORIZON',label:['Mass loss','질량 감소량'],cost:[20,40,70,110,160],values:[0,-8,-16,-24,-32,-40],
+  ink:'#8fd3ff',path:'M6 18a12 12 0 1 0 24 0a12 12 0 1 0 -24 0M2 18h32M11 22q7 4 14 0M15 26h6'},
+ {id:'charge',n:'HOT DISK',label:['Charge rate','충전 속도'],cost:[30,60,100,150],values:[0,12,24,36,48],
+  ink:'#ffac9e',path:'M14 17l9 -14 -3 13h6L13 33l3 -13h-6zM11 16Q-7 24 12 23M25 20Q43 12 24 13'},
+ {id:'shield',n:'SECOND CHANCE',label:['Saves per run','생존 기회'],cost:[60,160],values:[1,2,3],
+  ink:'#99e1cd',path:'M18 3Q12 8 5 8Q5 25 18 33Q31 25 31 8Q24 8 18 3ZM11 17h14M18 10v14'}
 ]
 function metaGet(){try{return JSON.parse(readRecord('acc_up')||'{}')||{}}catch(e){return {}}}
-function metaLv(id){return Math.max(0,+metaGet()[id]||0)}
+function metaLv(id){
+ const lv=Number(metaGet()[id]),cap=META_UP.find(u=>u.id===id).cost.length
+ return Number.isSafeInteger(lv)&&lv>=0&&lv<=cap?lv:0
+}
+function metaEffect(id){return META_UP.find(u=>u.id===id).values[metaLv(id)]}
 function dustBal(){return Math.max(0,+(readRecord('acc_dust')||0)||0)}
 function addDust(n){writeRecord('acc_dust',dustBal()+Math.max(0,Math.round(n)))}
-function upCost(u){const lv=metaLv(u.id);return lv>=u.max?null:u.cost[lv]}
+function upCost(u){const lv=metaLv(u.id);return lv>=u.cost.length?null:u.cost[lv]}
 function canBuyAny(){const b=dustBal();return META_UP.some(u=>{const c=upCost(u);return c!=null&&c<=b})}
 function buyUp(id){const u=META_UP.find(x=>x.id===id),c=u&&upCost(u);if(c==null||c>dustBal())return false
  const m=metaGet();m[id]=metaLv(id)+1;writeRecord('acc_up',JSON.stringify(m));writeRecord('acc_dust',dustBal()-c);AU.tierUp&&AU.tierUp();return true}
 // 판 시작 때 업그레이드를 반영한다(데일리 모디파이어 뒤 — 둘은 곱해진다)
-function applyMetaRun(){const h=metaLv('head');if(h){S.mass=1.2*[1,1.25,1.55,1.9][h];S.peak=S.mass}
- S.modEvap=(S.modEvap||1)*(1-0.08*metaLv('evap'));S.chargeMul=1+0.12*metaLv('charge')}
+function applyMetaRun(){
+ S.mass=1.2*(1+metaEffect('head')/100);S.peak=S.mass
+ S.modEvap*=1+metaEffect('evap')/100
+ S.chargeMul=1+metaEffect('charge')/100
+}
 // 연속 — 현지 날짜 기준(UTC 날짜를 쓰면 한국은 오전 9시에 하루가 바뀐다)
 function localDay(off){const d=new Date();d.setDate(d.getDate()+(off||0));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 function streakInfo(){const r=String(readRecord('acc_streak')||'');const [day,n]=r.split('|');return {day:day||'',n:+n||0}}
@@ -5216,9 +5252,20 @@ function renderUp(){const b=dustBal(),st=streakInfo()
  const list=$('upList');list.innerHTML=''
  for(const u of META_UP){const lv=metaLv(u.id),c=upCost(u)
   const row=document.createElement('div');row.className='uprow'
-  row.innerHTML='<div class="grow"><div class="nm">'+L(u.n)+'</div><div class="ds">'+L(u.d)+'</div><div class="pips">'+'◆'.repeat(lv)+'◇'.repeat(u.max-lv)+'</div></div>'
-  const bt=document.createElement('button');bt.textContent=c==null?L('MAX'):c+' ✧';bt.disabled=c==null||c>b
-  bt.onclick=()=>{if(buyUp(u.id)){renderUp();refreshDustUI()}};row.appendChild(bt);list.appendChild(row)}}
+  const name=L(u.n),label=u.label[LANG==='ko'?1:0],cap=u.cost.length
+  const format=v=>u.id==='shield'?String(v):(v>0?'+':'')+v+'%'
+  const current=format(u.values[lv]),next=c==null?'':format(u.values[lv+1])
+  row.style.setProperty('--ink',u.ink)
+  row.innerHTML=`<svg aria-hidden="true" viewBox="0 0 36 36"><path d="${u.path}"/></svg>
+   <div class="grow"><div class="nm">${name}</div>
+   <div class="ds">${label} <span>${current}${next?' → <b>'+next+'</b>':''}</span></div>
+   <div class="steps" aria-hidden="true">${'<i class="filled"></i>'.repeat(lv)}${'<i></i>'.repeat(cap-lv)}</div></div>`
+  const bt=document.createElement('button')
+  bt.textContent=c==null?L('MAX'):c+' ✧';bt.disabled=c==null||c>b
+  bt.setAttribute('aria-label',[name,label,current,next,c==null?L('MAX'):c+' '+L('STARDUST')].join(' '))
+  bt.onclick=()=>{if(buyUp(u.id)){renderUp();refreshDustUI()}}
+  row.appendChild(bt);list.appendChild(row)
+ }}
 function openUp(){$('upScreen').classList.remove('off');renderUp()}
 function closeUp(){$('upScreen').classList.add('off');refreshDustUI()}
 $('startUp').onclick=openUp;$('overUp').onclick=openUp;$('upClose').onclick=closeUp
