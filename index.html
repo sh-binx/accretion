@@ -1686,8 +1686,9 @@ function orbitMark(kind,thin=false){
    }
    x.closePath();x.fill()
   }
-  blade(11,'#021126',.78)
-  x.shadowColor=ink;x.shadowBlur=10
+  const fine=thin&&kind==='hunt'
+  blade(fine?6:11,'#021126',.78)
+  x.shadowColor=ink;x.shadowBlur=fine?6:10
   blade(0,ink,1)
   x.shadowBlur=0
   blade(-w*.65,'#fffbe7',kind==='hunt'?.62:.86)
@@ -1696,8 +1697,8 @@ function orbitMark(kind,thin=false){
  if(kind==='feed')ribbon(90,126,13)
  if(kind==='hunt'){
   for(const a of [45,135,225,315]){
-   ribbon(a,59,15)
-   ribbon(a,29,5,14)
+   ribbon(a,thin?45:59,thin?12:15)
+   ribbon(a,thin?20:29,5,thin?11:14)
   }
  }
  if(kind==='crush'){
@@ -1744,8 +1745,19 @@ const GIANT_RING_TEX=(()=>{const c=document.createElement('canvas');c.width=c.he
  }
  ctx.putImageData(im,0,0);return new THREE.CanvasTexture(c)
 })()
+// 렌징에 쓰는 사건의 지평선을 같은 화면 좌표로 공유한다. 천체 표식만 가장자리에서 소거한다.
+const orbitDisc={value:new THREE.Vector3()}
+function orbitFragment(shader){
+ shader.uniforms.orbitDisc=orbitDisc
+ shader.fragmentShader='uniform vec3 orbitDisc;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ if(orbitDisc.z>0.0){
+  diffuseColor.a*=smoothstep(orbitDisc.z*1.04,orbitDisc.z*1.48,distance(gl_FragCoord.xy,orbitDisc.xy));
+ }`)
+}
 function halo(){
- return new THREE.Sprite(new THREE.SpriteMaterial({map:RT,toneMapped:false,transparent:true,opacity:0,depthWrite:false}))
+ const material=new THREE.SpriteMaterial({map:RT,toneMapped:false,transparent:true,opacity:0,depthWrite:false})
+ material.onBeforeCompile=orbitFragment
+ return new THREE.Sprite(material)
 }
 
 /* ===== black hole (player) ===== */
@@ -3827,7 +3839,9 @@ function drawOrbitMark(o,food,rival,hr){
  // 흡수 중·역전 기회에는 두 표식을 겹치지 않는다. 원거리의 일반 먹이는 한 단계 뒤로 둔다.
  const feeding=food&&S.feeds.length&&feedOf(o)
  mat.opacity=feeding?0:food?Math.min(1,.54+.38*near+lift*.36):1
- const base=Math.max(2.4/Math.max(.2,o.g.scale.x),rival?4.15:3.35)
+ const size=o.g.scale.x
+ const span=rival?4.15-.65*THREE.MathUtils.smoothstep(size,wideAt,wideAt*1.8):3.35
+ const base=Math.max(2.4/Math.max(.2,size),span)
  h.scale.setScalar(base*(quietMotion.matches?1:1+.15*lift*lift))
 }
 function syncRings(){
@@ -4354,6 +4368,8 @@ function render(){
  lensMat.uniforms.uAspect.value=view.w/view.h
  renderer.autoClear=true;renderer.render(postScene,postCam)
  // 3) 게임플레이 위에
+ const center=lensMat.uniforms.uCenter.value,buffer=renderer.domElement
+ orbitDisc.value.set(center.x*buffer.width,center.y*buffer.height,S.alive&&S.formIdx===2?lensMat.uniforms.uEH.value*buffer.height:0)
  syncSparks()
  renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,cam);renderer.autoClear=true
 }

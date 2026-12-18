@@ -1,5 +1,6 @@
 // 초행 감속과 무관하게 조석 경계 도달 시간이 알려진 직선 접근을 만든다.
 import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 const {webkit}=createRequire(import.meta.url)('playwright')
 const base='http://127.0.0.1:3040/'
@@ -8,7 +9,11 @@ try{
  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort())
+ await page.route('**/*',r=>{
+  const u=new URL(r.request().url())
+  if(u.origin!==new URL(base).origin||!['/','/three.min.js'].includes(u.pathname))return r.abort()
+  return r.fulfill({path:fileURLToPath(new URL(u.pathname==='/'?'../index.html':'../three.min.js',import.meta.url))})
+ })
  await page.addInitScript(()=>{
   const raf=requestAnimationFrame
   window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f)
