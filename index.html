@@ -2289,6 +2289,33 @@ function planetSurface(tx,kind){
  }
  return m
 }
+// 분자운의 어린 별 여섯 개는 같은 재질이고 함께 움직인다. 중심은 구름마다 무작위로 둔다.
+// 처음 출현할 때만 구의 꼭짓점과 삼각형 순서를 준비한다. GPU 버퍼는 구름마다 따로 해제한다.
+let cloudTemplate
+function cloudStars(){
+ const count=6
+ if(!cloudTemplate){
+  const sphere=new THREE.SphereGeometry(.085,8,6)
+  const base=sphere.attributes.position,tri=sphere.index.array
+  const index=new Uint16Array(count*tri.length)
+  for(let i=0;i<count;i++)for(let j=0;j<tri.length;j++)index[i*tri.length+j]=i*base.count+tri[j]
+  const material=new THREE.MeshBasicMaterial({color:0xffffff})
+  material.userData.shared=true
+  cloudTemplate={base:base.array,index,material}
+ }
+ const {base,index,material}=cloudTemplate
+ const positions=new Float32Array(count*base.length)
+ for(let i=0;i<count;i++){
+  const x=rnd(-.6,.6),y=rnd(-.12,.12),z=rnd(-.6,.6)
+  for(let j=0,k=i*base.length;j<base.length;j+=3,k+=3){
+   positions[k]=base[j]+x;positions[k+1]=base[j+1]+y;positions[k+2]=base[j+2]+z
+  }
+ }
+ const geometry=new THREE.BufferGeometry()
+ geometry.setIndex(new THREE.BufferAttribute(index,1))
+ geometry.setAttribute('position',new THREE.BufferAttribute(positions,3))
+ return new THREE.Mesh(geometry,material)
+}
 const objects=[]
 function mkVisual(type,mass,surface=texOf){
  const g=new THREE.Group()
@@ -2358,9 +2385,7 @@ function mkVisual(type,mass,surface=texOf){
   for(let i=0;i<9;i++){const c=new THREE.Color().setHSL((h+rnd(-0.09,0.09)+1)%1,0.75,0.62)
    const sp=glow(c.getHex(),rnd(1.5,2.9),0.17)
    sp.position.set(rnd(-0.85,0.85),rnd(-0.22,0.22),rnd(-0.85,0.85));g.add(sp)}
-  for(let i=0;i<6;i++){ // 구름 속에서 갓 태어난 별들
-   const sm=new THREE.Mesh(new THREE.SphereGeometry(0.085,8,6),new THREE.MeshBasicMaterial({color:0xffffff}))
-   sm.position.set(rnd(-0.6,0.6),rnd(-0.12,0.12),rnd(-0.6,0.6));g.add(sm)}}
+  g.add(cloudStars())}
  else if(type==='sstar'){ // S성 — 은하 중심을 도는 별. S2는 근점에서 광속의 3%로 스친다.
   addStar(g,0xc0daff,3.4,.40)
   const tr=new THREE.Mesh(new THREE.RingGeometry(1.7,1.85,48),new THREE.MeshBasicMaterial({color:0x9fd0ff,transparent:true,opacity:0.30,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}))

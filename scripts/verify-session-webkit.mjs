@@ -49,7 +49,9 @@ function pilot(seconds){
     let counted=0
     for(const [name,frames] of groups){
      counted+=frames.length
-     log('phase',name,stats(frames),'over33.4='+frames.filter(dt=>dt>33.4).length)
+     // 연속된 두 시각의 뺄셈 오차로 33.400000000001ms를 초과로 세지 않는다.
+     const over=frames.filter(dt=>Math.round(dt*1000)>33400).length
+     log('phase',name,stats(frames),'over33.4='+over)
     }
     if(counted!==all.length||groups.has(''))throw Error('상태별 프레임 수 불일치')
     log('DONE',JSON.stringify(window.sessionReport))
