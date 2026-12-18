@@ -43,4 +43,31 @@ try {
  assert(result.first>0 && result.shown>0 && result.x>0, "첫 흡수 효과와 이동 확인")
  assert.deepEqual(errors,[])
  assert.deepEqual(result.links,[])
+ // 중성자별과 펄서가 함께 나오는 일반 생성 배치다. 성단은 성장 뒤 첫 노출만 따로 재현한다.
+ await page.reload()
+ const growth=await page.evaluate(()=>{
+  let t=performance.now(),state=2056
+  frame(t)
+  Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
+  AU.muted=true
+  writeRecord('acc_runs',3)
+  const links=[],gl=renderer.getContext(),original=gl.linkProgram
+  gl.linkProgram=function(program){links.push(S.t);return original.call(this,program)}
+  __acc.begin()
+  __acc.hideOnboard()
+  frame(t+=17)
+  const types=objects.map(o=>o.type)
+  const first=renderer.info.render.calls
+  __acc.spawnTagged(400,hole.position.x+5,hole.position.z+2,'cluster')
+  frame(t+=17)
+  const points=__accTag.g.children.find(n=>n.isPoints)
+  const drawn=!!renderer.properties.get(points.material).currentProgram
+  return {links,stars:types.includes('neutron')&&types.includes('pulsar'),first,drawn,alive:S.alive,
+   released:openingMaterials===null,error:gl.getError()}
+ })
+ console.log(growth)
+ assert(growth.stars&&growth.first>0&&growth.drawn&&growth.alive&&growth.released)
+ assert.equal(growth.error,0)
+ assert.deepEqual(errors,[])
+ assert.deepEqual(growth.links,[])
 }finally{await browser.close()}

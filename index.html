@@ -4725,7 +4725,8 @@ function flightDelta(dt){
 let openingMaterials=null
 function warmOpening(){
  const group=new THREE.Group()
- for(const type of ['rock','comet','planet','giant','rival']){
+ // 펄서 한 개로 중성자별의 표면과 광선을 함께 준비한다. 성단의 점 재질은 성장 직후에 처음 쓰인다.
+ for(const type of ['rock','comet','planet','giant','rival','pulsar','cluster']){
   const body=mkVisual(type,1,()=>GT)
   // 혜성의 광채와 같은 재질인 예비 광채 하나로 첫 흡수 입자의 안개 없는 판도 준비한다.
   if(type==='rival')body.userData.rglow.material.fog=false
