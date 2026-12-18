@@ -16,6 +16,12 @@ function pilot(seconds){
  // 간격은 직전 화면의 단계에 붙인다. 선택·사망 등으로 끊긴 두 화면 사이는 제외한다.
  const all=[], groups=new Map()
  let lastGroup=''
+ // 첫 rAF 시각은 콜백 실행보다 한참 앞설 수 있다. 전투 통계는 그대로 두고 시작 구간만 별도로 기록한다.
+ let previousCallback=0
+ const opening={ready:A.portal().loadingDone,frames:[]}
+ const ms=n=>Math.round(n*10)/10
+ const earlyFrames=12
+ let tap
 
  const frame=now=>{
   const s=A.state
@@ -29,6 +35,13 @@ function pilot(seconds){
    log('state',mode,runs,s.t,s.peak,s.score,JSON.stringify(A.mem()))
   }
   if(mode==='play'){
+   if(opening.frames.length<earlyFrames){
+    const callback=performance.now()
+    // rAF 시각 간격과 실제 콜백 진입 간격, 시각 대비 콜백 지연을 함께 본다.
+    opening.frames.push([last?ms(now-last):null,ms(callback-(previousCallback||tap)),ms(callback-now)])
+    previousCallback=callback
+    if(opening.frames.length===earlyFrames)log('opening',JSON.stringify(opening))
+   }
    if(last){
     const dt=now-last
     elapsed+=dt
@@ -82,7 +95,9 @@ function pilot(seconds){
   requestAnimationFrame(frame)
  }
  log('start',innerWidth,innerHeight,devicePixelRatio)
+ tap=performance.now()
  document.querySelector('#startBtn').click()
+ opening.clickMs=ms(performance.now()-tap)
  A.hideOnboard()
  requestAnimationFrame(frame)
 }
