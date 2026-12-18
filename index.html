@@ -4653,7 +4653,12 @@ function flightDelta(dt){
 let openingMaterials=null
 function warmOpening(){
  const group=new THREE.Group()
- for(const type of ['rock','comet','planet','giant','rival'])group.add(mkVisual(type,1,()=>GT))
+ for(const type of ['rock','comet','planet','giant','rival']){
+  const body=mkVisual(type,1,()=>GT)
+  // 혜성의 광채와 같은 재질인 예비 광채 하나로 첫 흡수 입자의 안개 없는 판도 준비한다.
+  if(type==='rival')body.userData.rglow.material.fog=false
+  group.add(body)
+ }
  scene.add(group)
  try{renderer.compile(scene,cam);openingMaterials=group}finally{scene.remove(group)}
 }
