@@ -13,7 +13,10 @@ function pilot(seconds){
   return 'n='+sample.length+' p50='+at(.5)+' p95='+at(.95)+' p99='+at(.99)+' max='+at(1)
  }
  let last=0,elapsed=0,report=0,next=0,phase='',runs=0,cores=0,picks=0,chunk=[]
- const all=[]
+ // 간격은 직전 화면의 단계에 붙인다. 선택·사망 등으로 끊긴 두 화면 사이는 제외한다.
+ const all=[], groups=new Map()
+ let lastGroup=''
+
  const frame=now=>{
   const s=A.state
   const mode=!s.alive?'over':A.choiceOn()?'choice':A.pauseState().gp?'play':
@@ -29,9 +32,12 @@ function pilot(seconds){
    if(last){
     const dt=now-last
     elapsed+=dt
+    if(!groups.has(lastGroup))groups.set(lastGroup,[])
+    groups.get(lastGroup).push(dt)
     all.push(dt)
     chunk.push(dt)
    }
+   lastGroup=[s.tier,A.feedCount()?'feed':'travel',S.intercept?'danger':'safe'].join('.')
    last=now
    if(elapsed-report>=15000){
     log('sample',Math.round(elapsed/1000),runs,s.t,s.tier,s.mass,stats(chunk),JSON.stringify(A.mem()))
@@ -40,6 +46,12 @@ function pilot(seconds){
    }
    if(elapsed>=seconds*1000){
     window.sessionReport={seconds:elapsed/1000,runs,picks,cores,frames:stats(all)}
+    let counted=0
+    for(const [name,frames] of groups){
+     counted+=frames.length
+     log('phase',name,stats(frames),'over33.4='+frames.filter(dt=>dt>33.4).length)
+    }
+    if(counted!==all.length||groups.has(''))throw Error('상태별 프레임 수 불일치')
     log('DONE',JSON.stringify(window.sessionReport))
     return
    }
