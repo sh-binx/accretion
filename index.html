@@ -3430,6 +3430,9 @@ function pushMsg(m){
  if(m.pri>msgPri||m.key==='salvage')msgUntil=0                       // 더 중요한 게 왔으면 즉시 교체
 }
 function resetRunMessages(){
+ // 마지막 충돌 수치가 반투명 결과창의 기록 위에 남거나 다음 판에 합산되지 않게 한다.
+ for(const slot of popSlot)if(slot){clearInterval(slot.iv);slot.el.remove()}
+ popSlot.fill(null);popLast=gainSlot=-1;gainEl=null;gainT=gainSum=0
  clearTimeout(holdTipTimer)
  holdTipTimer=null
  MSGQ.length=0
@@ -3550,7 +3553,7 @@ const KO2={
  '🏆 LEADERBOARD':'🏆 리더보드','◆ CODEX':'◆ 코덱스','PILOT':'조종사','BECOME THE BLACK HOLE':'블랙홀이 되어라','BEGIN':'시작',
  'LEADERBOARD':'리더보드','CLOSE':'닫기','AGAIN':'다시','▶ AGAIN':'▶ 다시','▶ PLAY':'▶ 플레이',
  'BEST':'최고','RANK':'순위','CODEX':'코덱스','AWARDS':'업적',
- 'COLLAPSED':'붕괴','DEVOURED':'포식당함','GLOBAL':'전체','DAILY':'오늘',
+ 'COLLISION':'충돌','TORN APART':'조석 파괴','COLLAPSED':'붕괴','DEVOURED':'포식당함','GLOBAL':'전체','DAILY':'오늘',
  'score not ranked':'점수 미등록','MAX COMBO':'최고 콤보',
  'A larger black hole tidally disrupted you.':'더 큰 블랙홀이 당신을 조석 파괴했다.',
  'Spaghettification: tidal forces near a bigger mass stretch you apart.':'스파게티화 — 더 큰 질량 근처의 조석력이 당신을 늘려 찢는다.'}
@@ -4149,7 +4152,7 @@ function update(dt){
    S.shake=Math.min(S.shake+0.7,1.2);AU.boom();S.combo=0
    eatBurst(o.g.position.x,o.g.position.z,0xffa83c,12)
    popup(hole.position,'−'+fmtBig(loss),'#ffa83c');codexToast('collision')
-   if(S.mass<=S.evapFloor*1.05){codexToast('evaporate');return gameOver('evaporated',0,'collision')}
+   if(S.mass<=S.evapFloor*1.05)return gameOver('collision')
    continue}
   if(threat){ // 더 큰 블랙홀: 먹히면 사망, 아슬하게 스치면 근접 회피 보너스
    const coreR=rad(o.mass)*0.72 // 사건지평선 — 넘으면 되돌릴 수 없다
@@ -4160,7 +4163,7 @@ function update(dt){
     S.vx+=(dx/d)*(16+hr*2.5)*dt;S.vz+=(dz/d)*(16+hr*2.5)*dt // 안쪽으로 끌려든다
     S.tidalT=0.3;S.tidalDepth=depth;S.combo=0
     if(!S.tidalSeen){S.tidalSeen=true;banner('☠ TIDAL ZONE','being stripped — break away before you run out');codexToast('tidal')}
-    if(S.mass<=S.evapFloor){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass,o.nemesis?'apex':'rival',o)}
+    if(S.mass<=S.evapFloor){if(trySave(o))continue;return gameOver('tidal',o.mass,o.nemesis?'apex':'rival',o)}
    }
    else if(d<omouth*1.7&&o.nmCd<=0){o.nmCd=2.2;const bonus=Math.round(o.mass*6);S.score+=bonus
     S.grazeChain=(performance.now()-(S.grazeAt||0)<3200)?(S.grazeChain||0)+1:1;S.grazeAt=performance.now()
@@ -5636,7 +5639,6 @@ function begin(){
  applySkin(curSkin()) // 선택한(언락된) 블랙홀 스킨 적용
  nemesis=null;nemPending=0;S.apexKills=0 // 네메시스 초기화
  S.waveCount=0;S.nmCount=0;S.wormCount=0;S.surgeCount=0;S.remCount=0;S.crashCount=0;S.nebCount=0;S.pulseCount=0 // 업적용 런 카운터
- for(let k=0;k<popSlot.length;k++){if(popSlot[k]){clearInterval(popSlot[k].iv);popSlot[k].el.remove();popSlot[k]=null}}
  S.boost=0;S.grazeSeen=false;S.jetSeen=false
  placeCore();S.markIdx=0;S.spinX=0;S.spinZ=0;S.spinTarget=null
  NO_SPAWN=false;FORCE_UI=false;resetRunMessages()   // 새 판은 항상 스폰 켜짐·메시지 비움(검증용 플래그가 다음 판까지 남던 누수 수리)
@@ -5697,23 +5699,27 @@ function reportLoss(cause,byMass,source,attacker){
  let reason,tip
  if(source==='core'){
   reason=ko?'퀘이사가 되기 전에 은하 중심에 진입했습니다.':'You reached the core before becoming a quasar.'
-  tip=ko?'질량 12,000을 넘긴 뒤 중심으로 선회하세요.':'Reach 12,000 solar masses before turning inward.'
- }else if(source==='collision'){
-  reason=ko?'더 큰 천체와 부딪혀 남은 질량을 잃었습니다.':'A collision with a heavier body broke you apart.'
-  tip=ko?'위쪽 두 줄은 피하고 아래가 빛나는 천체를 흡수하세요.':'Avoid twin arcs above. Aim for a crescent below.'
+  tip=ko?'질량 12,000에 도달하면 중심으로 선회하세요.':'Reach 12,000 solar masses before turning inward.'
+ }else if(cause==='collision'){
+  reason=ko?'천체와 부딪혀 살아남을 질량이 부족해졌습니다.':'The impact left too little mass to survive.'
+  tip=ko?'위에 두 줄이 뜨면 피하고, 아래에 초승달이 뜨면 흡수하세요.':'Avoid twin arcs above. Aim for a crescent below.'
  }else if(evap){
   reason=ko?'흡수보다 질량 손실이 빨라 소멸했습니다.':'Mass loss outpaced your intake.'
   tip=ko?'소멸 경보가 뜨면 작은 천체를 흡수하거나 성운에 들어가세요.':'When the timer appears, feed on small bodies or enter a nebula.'
  }else{
   const who=source==='apex'?(ko?'최상위 포식자':'Apex hunter'):(ko?'블랙홀':'Black hole')
   reason=ko?who+' '+m(byMass)+'에 잡혔습니다. 마지막 질량 '+m(S.mass):who+' · '+m(byMass)+' overtook you at '+m(S.mass)+'.'
+  if(cause==='tidal'){
+   reason=ko?who+' '+m(byMass)+'의 조석력에 질량을 잃었습니다.':who+' · '+m(byMass)+' stripped away your mass.'
+  }
   if(charged)tip=ko?'중력파를 쓸 수 있었습니다. 포식 경보 때 충전 50%로 추격을 끊으세요.':'Wave was ready. Spend 50% charge at the predator alert to break pursuit.'
   else if(caught&&S.energy>=.5)tip=ko?'다음엔 경보가 뜨면 옆으로 피하세요. 충전 50%부터 중력파로 밀어낼 수 있습니다.':'Dodge sideways at the alert. At 50% charge, use Wave to push the hunter away.'
   else if(caught&&attacker===S.lastHunter&&S.t-S.hunterSwitchAt<.5){
    tip=ko?'추격자가 바뀌었습니다. 충전 50%를 남기고 새 화살표 쪽으로 피하세요.':'A second hunter closed in. Follow the new arrow and keep 50% charge for Wave.'
   }
   else if(late)tip=ko?'포식 경보에 대비해 충전 50%를 남기고 회피 화살표를 따라가세요.':'Keep 50% for Wave and follow the escape arrow at the alert.'
-  else tip=ko?'네 갈래 붉은빛를 피해 옆으로 빠지세요.':'Turn aside before you reach the four red arcs.'
+  else if(cause==='tidal')tip=ko?'질량이 깎이기 시작하면 블랙홀에서 멀어지세요.':'Pull away from the black hole as soon as your mass starts falling.'
+  else tip=ko?'붉은 빛이 네 갈래로 보이면 옆으로 피하세요.':'Turn aside before you reach the four red arcs.'
  }
  $('overMsg').textContent=reason
  const note=document.createElement('span');note.className='result-note';note.textContent=tip;$('overMsg').append(note)
@@ -5743,9 +5749,12 @@ function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(nu
  if(S.daily&&S.score>=100)AWARDS.unlock('daily');checkAch()
  if(S.score>STATS.best){STATS.best=S.score} // 개인 최고점(메인 스트립)
  refreshStrip()
- const evap=cause==='evaporated';if(evap)AU.evap();else AU.boom()
+ // 충돌음은 질량이 깎이는 순간에 이미 한 번 난다.
+ if(cause==='evaporated')AU.evap()
+ else if(cause!=='collision')AU.boom()
  $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,0)'
- $('overTitle').textContent=trk(evap?'EVAPORATED':'DEVOURED')
+ const title=cause==='collision'?'COLLISION':cause==='tidal'?'TORN APART':cause==='evaporated'?'EVAPORATED':'DEVOURED'
+ $('overTitle').textContent=trk(title)
  reportLoss(cause,byMass,source,attacker)
  S.intercept=null
  $('overStat').innerHTML=[
