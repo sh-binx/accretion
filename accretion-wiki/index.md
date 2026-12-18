@@ -13,7 +13,7 @@
 
 ## Decisions
 - [[decisions/2026-09-26-release-build]] — 출시 빌드 v1.0.0 — 리더보드 OFF·포털 요건·동사 이름 통일 (09-26)
-- [decisions/2026-10-09-v1.1-fun-retention.md](decisions/2026-10-09-v1.1-fun-retention.md) — v1.1: 초보 10초 사망·세로 차단·GPU 누수 실측 → 생존 기회·유예·세로·별먼지 업그레이드·데일리 연속
+- [[decisions/2026-10-09-v1.1-fun-retention]] — v1.1: 초보 10초 사망·세로 차단·GPU 누수 실측 → 생존 기회·유예·세로·별먼지 업그레이드·데일리 연속
 - [decisions/2026-09-26-release-build.md](decisions/2026-09-26-release-build.md) — 출시 빌드 v1.0.0: 글로벌 리더보드 OFF(부활 조건) · 포털 요건(일시정지·광고 뮤트·locale·사이트락·DEV 게이트) · SHIFT 동사 = PULL
 
 ## Research
