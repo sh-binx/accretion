@@ -8,7 +8,7 @@ const browser=await webkit.launch()
 const errors=[]
 try{
  const results=[]
- for(const warmed of [false,true]){
+ for(const scenario of ['즉시','준비 후','직접 생성']){
   const page=await browser.newPage({viewport:{width:880,height:411}})
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>{
@@ -23,12 +23,18 @@ try{
    Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
   })
   await page.goto('http://127.0.0.1:3040/index.html?dev=1&lang=ko')
-  const result=await page.evaluate(warm=>{
+  const result=await page.evaluate(mode=>{
+   const saved=document.querySelectorAll('img[id^="surface-"]')
+   if(saved.length!==5)throw Error('첫 무늬 누락')
+   for(const img of saved){
+    if(img.naturalWidth!==256||img.naturalHeight!==128)throw Error('첫 무늬 해상도')
+    if(mode==='직접 생성')img.removeAttribute('src')
+   }
    function finish(){
     for(let i=0;i<2000&&surfaceJobs.length;i++)prepareSurfaces()
     if(surfaceJobs.length)throw Error('무늬 준비 미완료')
    }
-   if(warm)finish()
+   if(mode==='준비 후')finish()
    AU.muted=true
    __acc.begin()
    __acc.hideOnboard()
@@ -58,15 +64,16 @@ try{
    const count=new Set(prints).size
    for(const kind of Object.keys(TEXP))for(let i=0;i<100;i++)texOf(kind)
    return {bodies,next,prints,count,total:Object.values(TEXP).flat().length,pending:surfaceJobs.length}
-  },warmed)
+  },scenario)
   assert.equal(result.count,42)
   assert.equal(result.total,42)
   assert.equal(result.pending,0)
   assert(result.bodies.length>=20)
-  console.log(warmed?'준비 후':'즉시',result.bodies.length,result.next,result.count)
+  console.log(scenario,result.bodies.length,result.next,result.count)
   results.push(result)
   await page.close()
  }
  assert.deepEqual(results[1],results[0])
+ assert.deepEqual(results[2],results[0])
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
