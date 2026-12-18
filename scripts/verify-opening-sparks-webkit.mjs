@@ -70,4 +70,56 @@ try {
  assert.equal(growth.error,0)
  assert.deepEqual(errors,[])
  assert.deepEqual(growth.links,[])
+ // 동일한 순간의 입자를 기존 개별 스프라이트와 비교한다. 초과분도 보이며 마지막 빛까지 회수해야 한다.
+ const proof=await page.evaluate(()=>{
+  const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+  const original=syncSparks
+  const read=()=>{
+   render()
+   const pixels=new Uint8Array(w*h*4)
+   gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+   return [pixels,renderer.info.render.calls]
+  }
+  clearParticles()
+  const [plain,base]=read()
+  const rows=[]
+  for(const n of [1,96,300]){
+   eatBurst(hole.position.x+4,hole.position.z+2,0xffd9a0,Math.ceil(n/2))
+   eatBurst(hole.position.x-4,hole.position.z-2,0x9fe870,Math.floor(n/2))
+   for(let step=0;step<3;step++){
+    updateParticles(step===0 ? .01 : .12)
+    const [batch,draws]=read()
+    const size=sparks.geometry.instanceCount
+    const attached=[]
+    for(const {s} of particles)if(!s.parent){scene.add(s);attached.push(s)}
+    syncSparks=()=>{sparks.visible=false}
+    const [reference,separate]=read()
+    syncSparks=original
+    for(const s of attached)scene.remove(s)
+    let signal=0,error=0
+    for(let j=0;j<batch.length;j++)if(j%4!==3){
+     signal+=Math.abs(reference[j]-plain[j])
+     error+=Math.abs(reference[j]-batch[j])
+    }
+    rows.push([n,step,particles.length,size,draws-base,separate-base,signal,+(error/Math.max(1,signal)).toFixed(4)])
+   }
+   for(let i=0;i<8;i++)updateParticles(.1)
+   syncSparks()
+   if(particles.length||sparks.visible)throw Error("흡수 뒤 잔광이 남음")
+  }
+  const [,end]=read()
+  return {rows,base,end,err:gl.getError(),visible:sparks.visible}
+ })
+ console.log(proof)
+ assert.equal(proof.err,0)
+ assert.equal(proof.base,proof.end)
+ assert(!proof.visible)
+ assert.deepEqual(errors,[])
+ for(const [n,step,count,batch,draws,separate,signal,error] of proof.rows){
+  assert.equal(count,n)
+  assert.equal(batch,Math.min(count,256))
+  assert.equal(draws,1+count-batch)
+  assert.equal(separate,count)
+  assert(signal>0 && error<.03)
+ }
 }finally{await browser.close()}

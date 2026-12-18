@@ -2803,15 +2803,86 @@ function updateFeats(dt){
 
 /* ===== particles — 강착 스파클(먹을 때 물질이 나선으로 빨려듦) ===== */
 const PPOOL=[],particles=[]
-function getP(){let s=PPOOL.pop();if(!s){s=new THREE.Sprite(new THREE.SpriteMaterial({map:GT,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));scene.add(s)}s.visible=true;return s}
+// 강착 입자는 모두 같은 카메라 정면을 향한다. 위치와 크기, 색과 소멸 정도만 입자별로 보낸다.
+// 구형 WebGL과 드물게 256개를 넘는 폭발은 기존 스프라이트로 그려 입자를 버리지 않는다.
+const sparkLimit=256
+function sparkLayer(){
+ if(!renderer.capabilities.isWebGL2&&!renderer.extensions.has('ANGLE_instanced_arrays'))return null
+ const plane=new THREE.PlaneGeometry(1,1)
+ const geo=new THREE.InstancedBufferGeometry()
+ geo.setIndex(plane.index)
+ for(const key of ['position','uv'])geo.setAttribute(key,plane.getAttribute(key))
+ for(const key of ['pose','tint'])geo.setAttribute(key,
+  new THREE.InstancedBufferAttribute(new Float32Array(sparkLimit*4),4).setUsage(THREE.DynamicDrawUsage))
+ geo.instanceCount=0
+ const mat=new THREE.ShaderMaterial({
+  uniforms:{spark:{value:GT}},transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+  vertexShader:`
+   attribute vec4 pose,tint;
+   varying vec2 tex;
+   varying vec4 shade;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(pose.xyz,1.);
+    p.xy+=position.xy*pose.w;
+    gl_Position=projectionMatrix*p;
+    tex=uv;
+    shade=tint;
+   }`,
+  fragmentShader:`
+   uniform sampler2D spark;
+   varying vec2 tex;
+   varying vec4 shade;
+   void main(){
+    gl_FragColor=texture2D(spark,tex)*shade;
+    #include <tonemapping_fragment>
+    #include <encodings_fragment>
+   }`
+ })
+ const layer=new THREE.Mesh(geo,mat)
+ layer.frustumCulled=false
+ layer.visible=false
+ scene.add(layer)
+ return layer
+}
+const sparks=sparkLayer()
+function syncSparks(){
+ if(!sparks)return
+ const geo=sparks.geometry,{pose,tint}=geo.attributes
+ let n=0
+ for(const {s} of particles){
+  if(s.parent||!s.visible)continue
+  const p=s.position,c=s.material.color
+  pose.setXYZW(n,p.x,p.y,p.z,s.scale.x)
+  tint.setXYZW(n,c.r,c.g,c.b,s.material.opacity)
+  n++
+ }
+ sparks.visible=n>0
+ geo.instanceCount=n
+ if(n)for(const attr of [pose,tint]){
+  attr.updateRange.count=4*n
+  attr.needsUpdate=true
+ }
+}
+function getP(){
+ let s=PPOOL.pop()
+ if(!s)s=new THREE.Sprite(new THREE.SpriteMaterial({map:GT,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}))
+ if(!sparks||particles.length>=sparkLimit)scene.add(s)
+ s.visible=true
+ return s
+}
+function releaseSpark(s){
+ if(s.parent)scene.remove(s)
+ s.visible=false
+ PPOOL.push(s)
+}
 function eatBurst(x,z,color,n){for(let i=0;i<n;i++){const s=getP();s.material.color.setHex(color);s.material.opacity=0.95
   const a=rnd(0,6.283),sp=rnd(4,11);particles.push({s,x,z,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,life:rnd(.4,.7),max:.7,sz:rnd(.5,1.2)})}}
 function updateParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i]
   const dx=hole.position.x-p.x,dz=hole.position.z-p.z,d=Math.hypot(dx,dz)||1
   p.vx+=dx/d*46*dt;p.vz+=dz/d*46*dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt
   const k=Math.max(0,p.life/p.max);p.s.position.set(p.x,0.2,p.z);p.s.scale.setScalar(p.sz*(0.4+k*0.6)*(rad(S.mass)*0.4+0.7));p.s.material.opacity=k*0.95
-  if(p.life<=0||d<rad(S.mass)*1.1){p.s.visible=false;PPOOL.push(p.s);particles.splice(i,1)}}}
-function clearParticles(){for(const p of particles){p.s.visible=false;PPOOL.push(p.s)}particles.length=0}
+  if(p.life<=0||d<rad(S.mass)*1.1){releaseSpark(p.s);particles.splice(i,1)}}}
+function clearParticles(){for(const p of particles)releaseSpark(p.s);particles.length=0;syncSparks()}
 
 /* ===== audio ===== */
 const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,drawAt:0,
@@ -4280,6 +4351,7 @@ function render(){
  lensMat.uniforms.uAspect.value=view.w/view.h
  renderer.autoClear=true;renderer.render(postScene,postCam)
  // 3) 게임플레이 위에
+ syncSparks()
  renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,cam);renderer.autoClear=true
 }
 
