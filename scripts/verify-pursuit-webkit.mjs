@@ -1,5 +1,6 @@
 // 4판째 일반 생성 경로. 100ms마다 조작하고 25ms마다 퇴로를 읽는다.
 // 이전 index.html 경로를 주면 그 판의 입력을 현재 판에 그대로 재생한다.
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 const {webkit}=createRequire(import.meta.url)('playwright')
@@ -172,27 +173,56 @@ async function fly(seed,previous,commands,policy,slot,guide=false,interval=400,r
   },{previous:!!previous,seed,commands,policy,slot,guide,interval,resume,exit,reaction})
  }finally{await page.close()}
 }
-// 7624124의 자동 조향을 100ms 단위 입력으로 고정한다. 안내가 개선되면 새 조향은 같은 교대 지점을 지나지 않는다.
-// 한 자리마다 가로 3방향, 세로 3방향, 흡인과 파동 두 비트를 담는다.
-const crossings={
- 2064:'55555566111155885865555558777221121202222120030a11111101333333333305113333333333337877077776551111188887h777776788336361188875858778c3333333366666866677655588222222225252525555555572g78788787782666663366363633c25252525252566666776676767888222272222222222b52222800013330322133c66666777777773370777611066666000003778878777777600000333666777557822276667555555222222111155552525033351112120800032201113368885110663333066373077701011112000333222000000333355l5555333333377776683055l5251111012222111135511111111111p11111p11111717181111111q111111p111116111p111117222161726172372',
- 2065:'555555661111558858666663633333311110336b22225533330300303112000000355555555111102222777887875555522h5555527776677666767688h885550000000001010010100022211h22155a58858857777278768777773655h6666333666611112122255211112252332221122211110311001112333002235533022366363636300066671112000002338888885i5551111888552220022588557711277i7776652776667787717777583366111333362222222221o22888i88888j855555857666678222222255111111p111111111q11111771717177171p111117777338303555555555588888855322111o111118171711775555558665k558850117171555558558555577766677711p11111p1111171717171717171717717177738383'
-}
+// 5ee6417에서 2064·2065 입력을 재생한 뒤 syncRings 직후 기록한 연속 25ms 장면.
+// 생성 순서가 달라지면 이전 입력만으로는 교대 전에 사망한다. 상대 좌표와 관측 속도만
+// 재생하고 경보 대상, 반격 여부, 회피 방향과 방향 유지 시간은 현재 빌드에서 계산한다.
 async function checkCrossings(){
- for(const seed of [2064,2065]){
-  const commands=Array.from(crossings[seed],letter=>{
-   const k=parseInt(letter,36)
-   return {x:k%3-1,z:Math.floor(k/3)%3-1,pull:!!(Math.floor(k/9)&1),wave:k>=18}
-  })
-  const run=await fly(seed,null,commands)
-  console.log('고정 입력 교대',seed,run.corridor,run.flips)
-  assert(run.corridor.length>=4&&run.flips===0,'교대 중 경보 재반전 또는 경로 누락 '+seed)
-  if(seed===2064){
-   assert(run.charge.every(([energy,cost,since])=>energy<cost&&cost===.5&&since==null),'충전 미달을 반격 기회로 기록')
-   console.log('2064 충전',run.charge.map(([energy])=>Math.round(energy*100)))
+ const frames=JSON.parse(readFileSync(new URL('./pursuit-crossings.json',import.meta.url),'utf8'))
+ assert.deepEqual(Object.keys(frames),['2064','2065'])
+ const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
+ try{
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort())
+  await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
+  await page.goto(base+'?dev=1&lang=ko')
+  for(const [seed,sequence] of Object.entries(frames)){
+   const rows=await page.evaluate(sequence=>{
+    AU.muted=true;writeRecord('acc_runs',3)
+    __acc.begin();__acc.hideOnboard();__acc.clearField();__acc.setSpawn(false)
+    S.formIdx=2;S.invT=0;S.shield=0;S.bhAt=0;S.steerDt=.025
+    hole.position.set(0,0,0);galCore.visible=true
+    const byId=new Map()
+    return sequence.map((snap,i)=>{
+     const {t,mass,tierIdx,vx,vz,energy,boost}=snap
+     Object.assign(S,{t,mass,tierIdx,vx,vz,energy,boost})
+     S.feeds=snap.feeds.map(([t,given])=>({t,given}))
+     S.boons=[{spd:snap.spd}]
+     if(Math.abs(flightSpeed()-snap.speed)>.001)throw Error('속도 불일치 '+t)
+     galCore.position.set(snap.core[0],0,snap.core[1])
+     // 개체 번호, 상대 x·z, 질량, 속도 x·z, 네메시스 여부, 추격 정지, 접근 시작 시각
+     for(const [id,x,z,m,vx,vz,nemesis,jetStun,approachAt] of snap.rivals){
+      if(!byId.has(id)){__acc.spawnTagged(m,x,z,'rival');byId.set(id,__accTag)}
+      const o=byId.get(id)
+      o.g.position.set(x,0,z)
+      Object.assign(o,{mass:m,r:rad(m),vx,vz,nemesis,jetStun,approachAt})
+     }
+     if(i===0){
+      S.escapeDir=snap.prior;S.escapeAt=snap.escapeAt
+      if(snap.prior!=null){S.intercept=byId.get(snap.current);S.alertAt=snap.alertAt}
+     }
+     syncRings()
+     if(!S.intercept||byId.get(snap.current)!==S.intercept)throw Error('추격자 교대 누락 '+t)
+     return [escapeHeading(S.intercept),S.energy,waveCost(),S.counterSince]
+    })
+   },sequence)
+   const course=rows.map(r=>r[0])
+   console.log('추격자 교대',seed,course)
+   assert(sequence.length>=7&&new Set(sequence.map(f=>f.current)).size>=2)
+   assert.deepEqual(course,Array(sequence.length).fill(seed==='2064'?'↓':'↘'),'교대 중 잘못된 퇴로 또는 반전')
+   if(seed==='2064')assert(rows.every(([,energy,cost,since])=>energy<cost&&cost===.5&&since==null),'충전 미달을 반격 기회로 기록')
+   if(seed==='2065')assert(!course.includes('←'),'추격자 교대 중 포식 경로로 유도')
   }
-  if(seed===2065)assert(!run.corridor.includes('←'),'추격자 교대 중 포식 경로로 유도')
- }
+ }finally{await page.close()}
 }
 try{
  const previous=process.argv.slice(2).find(arg=>!arg.startsWith('--'))

@@ -1075,6 +1075,10 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
 #bearing.flank #flankArc{display:block}
 #bearing.changed .newCourse{display:block}
 #bearing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(46vh,72vw);z-index:4;pointer-events:none;display:none}
+/* 세로 화면에서는 제트를 포함한 기술 세 줄과 하단 안전 영역을 비운다. */
+@media(max-aspect-ratio:9/10){
+ body.touch #bearing.on{max-width:max(104px,calc(100vh - 392px - 2 * var(--safe-bottom)))}
+}
 body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block;z-index:8}
 #escapeArc .closing,#escapeArc .urgent{visibility:hidden}
 #escapeArc:is([data-closing="1"],[data-closing="2"]) .closing,#escapeArc[data-closing="2"] .urgent{visibility:visible}
@@ -1103,6 +1107,24 @@ body.playing:not(.modal-paused):not(.intro) #bearing.on{display:block;z-index:8}
 #feedwrap{background:#02091cba;padding:6px 9px;border-radius:3px}
 #feedwrap #feedbar{background:#657a9b80}
 #feedwrap #feedfill{background:linear-gradient(90deg,#749cda,#cbf6ff)}
+.pop{left:var(--pop-x);top:var(--pop-y)}
+#bearing.on~.pop{left:var(--clear-x,var(--pop-x));top:var(--clear-y,var(--pop-y))}
+/* 흡수 진행은 하단 게이지에 남기고 스침 보상은 회피 표식 바깥으로 옮긴다. */
+#bearing.on~.pop.feed-start{display:none}
+body.low-view.touch #apex.steering~#bearing.on~.pop.graze{
+ top:calc(50% + 14px);left:18%;font-size:12px
+}
+@media(max-aspect-ratio:9/10){
+ body.touch #apex.steering{
+  top:calc(146px + var(--safe-top));left:var(--edge-left);right:auto;
+  max-width:calc(50vw - var(--edge-left) - 4px);padding:5px 6px;font-size:11px
+ }
+ body.touch #bearing.on~.pop.graze{
+  left:74%;top:calc(164px + var(--safe-top));font-size:12px
+ }
+ body.touch.expanded-stats #apex.steering{top:calc(156px + var(--safe-top))}
+ body.touch.expanded-stats #bearing.on~.pop.graze{top:calc(174px + var(--safe-top))}
+}
 .pop{white-space:nowrap;font:650 14px var(--sans);text-shadow:0 1px 3px #03050c,0 0 6px #000}
 @media(max-height:500px){
  body.playing #combo{display:flex;align-items:center;gap:8px;top:calc(71px + var(--safe-top));font-size:16px}
@@ -2553,7 +2575,7 @@ function startFeed(o,rel){
  const tint=debrisTint(o.type)
  AU.drawIn(rel)
  S.feeds.push({o,tint,dur:(bh?0.32+0.95*Math.min(1.8,rel):0.16+0.38*Math.min(1.2,rel))*boonMul('fdur'),t:0,total:o.mass,given:0,grow:0})
- popup(o.g.position,trk('DEVOURING…'),'#8fd0ff');codexToast('tde')
+ popup(o.g.position,trk('DEVOURING…'),'#8fd0ff')?.classList.add('feed-start');codexToast('tde')
 }
 function cancelFeed(){S.feeds.length=0;hideAllFeedVis()}
 function updateFeed(dt){
@@ -2705,7 +2727,7 @@ function stepFeed(f,slot,dt){
    S.shake=Math.min(S.shake+0.7+rel2*0.6,1.8);AU.boom()
    $('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),110)
    eatBurst(hole.position.x,hole.position.z,0xffd9a0,26)
-   popup(hole.position,trk('DEVOURED'),'#ffcf4a')}
+   popup(hole.position,trk('ABSORBED'),'#ffcf4a')}
   S.boost=Math.min(0.6,(S.boost||0)+0.24);AU.swallow()
   {const fdx=o.g.position.x-hole.position.x,fdz=o.g.position.z-hole.position.z;noteFeedDir(fdx,fdz)}
   gainPop(hole.position,total);codexToast(o.type)
@@ -3175,7 +3197,8 @@ function popup(worldPos,txt,color,group){if(onbT)return // 인트로 중엔 팝�
   const prior=popSlot[idx]
   count=prior.count+1
   clearInterval(prior.iv);prior.el.remove()
-  txt+=' ×'+count
+  // 스침은 최신 연쇄 배수가 문구에 이미 들어 있다.
+  if(group!=='graze')txt+=' ×'+count
  }else idx=popSlot.findIndex(x=>!x)
  if(idx<0){let oldest=0;for(let k=1;k<popSlot.length;k++)if(popSlot[k].seq<popSlot[oldest].seq)oldest=k
   clearInterval(popSlot[oldest].iv);popSlot[oldest].el.remove();idx=oldest}
@@ -3184,7 +3207,7 @@ function popup(worldPos,txt,color,group){if(onbT)return // 인트로 중엔 팝�
  document.body.appendChild(el)
  const pad=Math.min(view.w*.5,el.offsetWidth*.5+8)
  const px=Math.max(pad,Math.min(view.w-pad,(v.x*.5+.5)*view.w+off[0]))
- el.style.left=px+'px'
+ el.style.setProperty('--pop-x',px+'px')
  let py=(-v.y*.5+.5)*view.h+off[1]
  const bn=$('banner') // 가장자리 안내와 실제로 겹치는 경우에만 위로 밀어낸다.
  if(bn&&parseFloat(getComputedStyle(bn).opacity)>0.05){const br=bn.getBoundingClientRect()
@@ -3198,11 +3221,19 @@ function popup(worldPos,txt,color,group){if(onbT)return // 인트로 중엔 팝�
    py=above>=Math.max(96,view.h*.32)?above:below
   }
  }
- el.style.top=py+'px'
+ // 경보가 팝업보다 한 틱 늦게 시작돼도 회피 표식 위에 보상 문구가 남지 않게 한다.
+ const lane=Math.min(view.h*.23,view.w*.36)+8
+ if(Math.abs(px-view.w/2)<lane+pad&&Math.abs(py-view.h/2)<lane+24){
+  const side=px<view.w/2?-1:1
+  if(view.w/2-lane>=2*pad)el.style.setProperty('--clear-x',(view.w/2+side*(lane+pad))+'px')
+  else el.style.setProperty('--clear-y',(view.h/2-lane-14)+'px')
+ }
+ el.style.setProperty('--pop-y',py+'px')
  let y=0,op=1
  const iv=setInterval(()=>{y-=2.6;op-=0.045;el.style.transform='translate(-50%,'+(y-50)+'%)';el.style.opacity=op
   if(op<=0){clearInterval(iv);el.remove();if(popSlot[idx]&&popSlot[idx].el===el)popSlot[idx]=null}},16)
  popSlot[idx]={el,iv,group,count,seq:popSeq++};popLast=idx
+ return el
 }
 let onbT=0
 let banT=0
@@ -3531,7 +3562,7 @@ const KO3={
  'COLD FLOW':'차가운 흐름','MAGNETIC ARREST':'자기 억류','WIDE HORIZON':'넓은 지평선',
  'SWALLOW':'삼킴','REACH':'영향권','MOVE':'이동','JET':'제트','DEVOUR':'흡수','COMBO':'콤보',
  // HUD·팝업
- 'DEVOURING':'흡수 중',' · CLOSER = FASTER':' · 가까울수록 빠르다','DEVOURING…':'흡수 중…','DEVOURED':'포식당함',
+ 'DEVOURING':'흡수 중',' · CLOSER = FASTER':' · 가까울수록 빠르다','DEVOURING…':'흡수 중…','ABSORBED':'흡수 완료',
  'NEBULA':'성운','STREAMS PULLED':'흐름 당김','FULL':'가득','CAPTURED':'포획','GRAZE':'스침','SWEPT':'쓸어냄',' swept':' 쓸어냄',
  'SPACE · SHIFT · E':'스페이스 · 시프트 · E','SPACE · SHIFT · E · F':'스페이스 · 시프트 · E · F',
  '★ APEX VULNERABLE ▸ ':'★ 포식자 약화 ▸ ',' — CONSUME IT':' — 삼켜라','☠ APEX ▸ ':'☠ 포식자 ▸ ',
@@ -3686,6 +3717,8 @@ function absorption(o,rel){
  }
  AU.eat(S.combo,rel,caught)
 }
+
+function tidalDrain(depth){return .22+.85*depth}
 
 // 두 천체가 지금 속도를 유지할 때 조석 경계에 처음 닿는 시간.
 // 실제로 빗나갈 궤도, 멀어지는 천체, 중력파 사거리 밖의 천체는 제외한다.
@@ -3868,6 +3901,7 @@ function update(dt){
  // 이동(관성 활공) — 형태별 기동성(암석 둔함 → 블랙홀 민첩)
  if(S.surgeT>0)S.surgeT-=dt
  const surging=S.surgeT>0
+ S.steerDt=dt
  const st=steer(),maxSpd=flightSpeed()
  let aimX=st.x*maxSpd*st.mag,aimZ=st.z*maxSpd*st.mag
  // 추격 탈출 직후 남은 역입력만 잠시 걸러낸다. 횡이동과 퇴로 쪽 가속은 즉시 받는다.
@@ -4051,7 +4085,7 @@ function update(dt){
    if(d<coreR&&S.invT<=0){if(trySave(o))continue;codexToast('devoured');return gameOver('eaten',o.mass,o.nemesis?'apex':'rival',o)}
    if(d<omouth&&S.invT<=0){ // 조석 영역 — 스파게티화는 '과정'이다. 뜯기지만 탈출할 수 있다.
     const depth=Math.min(1,Math.max(0,1-(d-coreR)/Math.max(0.001,omouth-coreR)))
-    S.mass-=S.mass*(0.22+0.85*depth)*dt
+    S.mass-=S.mass*tidalDrain(depth)*dt
     S.vx+=(dx/d)*(16+hr*2.5)*dt;S.vz+=(dz/d)*(16+hr*2.5)*dt // 안쪽으로 끌려든다
     S.tidalT=0.3;S.tidalDepth=depth;S.combo=0
     if(!S.tidalSeen){S.tidalSeen=true;banner('☠ TIDAL ZONE','being stripped — break away before you run out');codexToast('tidal')}
@@ -4062,7 +4096,7 @@ function update(dt){
     S.grazeMax=Math.max(S.grazeMax||0,S.grazeChain)
     const gm=Math.min(S.grazeChain,6) // 연쇄가 길수록 보상↑ — 위험한 플레이가 곧 강해지는 플레이
     gainEnergy((S.chargeMul||1)*(0.16+gm*0.04));S.nmCount=(S.nmCount||0)+1;S.score+=bonus*(gm-1)
-    AU.nearMiss();popup(o.g.position,trk('GRAZE')+' ×'+gm+'  +'+(bonus*gm)+' ⚡','#35e6ff');S.shake=Math.min(S.shake+0.25,1);codexToast('tidal')
+    AU.nearMiss();popup(o.g.position,trk('GRAZE')+' ×'+gm+'  +'+(bonus*gm)+' ⚡','#35e6ff','graze')?.classList.add('graze');S.shake=Math.min(S.shake+0.25,1);codexToast('tidal')
     if(!S.grazeSeen){S.grazeSeen=true;banner('◈ GRAZE','skim a bigger hole — closer pass, more energy')}}
   }
  }
@@ -4255,6 +4289,35 @@ function rotateBearing(id,degrees){
  const part=$(id),value='rotate('+degrees+')'
  if(part.getAttribute('transform')!==value)part.setAttribute('transform',value)
 }
+// 조석권에 들어간 순간에는 100ms 간격의 직선 예측이 중력과 관성을 놓친다.
+// 직전 이동 간격과 같은 순서로 반 초 동안 포식 경계를 넘는지 확인한다.
+function crossesHorizon(o,x,z,ux,uz,hr,chase,feeding,given){
+ const dt=clamp(S.steerDt||.025,1/120,.05),core=.72*o.r,edge=1.55*o.r
+ let px=S.vx,pz=S.vz,vx=o.vx,vz=o.vz,mass=S.mass,credited=given
+ const base=16+hr*5,eff=accEffOf(S.mass)
+ for(let t=0;t<.5;t+=dt){
+  const r=rad(mass),scale=(16+r*5)/base
+  px+=(ux*scale-px)*(5*dt);pz+=(uz*scale-pz)*(5*dt)
+  x+=(vx-px)*dt;z+=(vz-pz)*dt
+  const d=Math.sqrt(x*x+z*z)
+  if(d<core)return true
+  if(d>edge&&x*(vx-px)+z*(vz-pz)>=0)return false
+  const pull=chase*(1+r*.6)/((1+hr*.6)*d)
+  vx-=(vx+x*pull)*(1.6*dt);vz-=(vz+z*pull)*(1.6*dt)
+  if(d<edge){
+   mass-=mass*tidalDrain((edge-d)/(edge-core))*dt
+   const tidal=(16+r*2.5)*dt/d
+   px+=x*tidal;pz+=z*tidal
+  }
+  if(feeding){
+   const change=accEffOf(mass)/eff
+   const next=(given+feeding*(t+dt))*change
+   mass+=Math.max(0,next-credited)
+   credited=Math.max(next,credited)
+  }
+ }
+ return false
+}
 // 빨간 호는 추격자의 실제 방위, 민트 화살표는 관성과 교차 궤도를 감안한 이동 입력이다.
 // 0.1초씩 1초를 내다본다. 같은 방향을 유지할 때의 속도 수렴은 25ms 물리 4틱을 합산한다.
 function escapeHeading(danger){
@@ -4286,6 +4349,12 @@ function escapeHeading(danger){
   const radius=rival?1.55*o.r:hr*FORMS[S.formIdx].mouth+o.r*.6
   if(x*x+z*z<=(radius+speed+hr*6)**2)nearby.push(o)
  }
+ // 현재 흐름이 계속된다고 보고 유입량을 추정한다. 실제 질량과 조향은 건드리지 않는다.
+ let feeding=0,given=0
+ for(const f of S.feeds)if(f.t>0){
+  feeding+=f.given/f.t
+  given+=f.given
+ }
  const previousOffset=recent?(prior-first+12)%8-4:0
  for(const offset of Math.abs(previousOffset)>2?[0,-1,1,-2,2,previousOffset]:[0,-1,1,-2,2]){
   if(Math.abs(offset)>2&&bestRisk<lethalCost*(1-9*decayPerStep))break
@@ -4312,8 +4381,10 @@ function escapeHeading(danger){
   for(const o of nearby){
    const rival=o.type==='rival'
    let x=o.g.position.x-p.x,z=o.g.position.z-p.z
-   const radius=rival?1.55*o.r:hr*FORMS[S.formIdx].mouth+o.r*.6
    let vx=o.vx,vz=o.vz,lag=1,worst=0
+   const near=rival&&S.invT<=0&&!(o.jetStun>0)&&x*x+z*z<(1.55*o.r)**2
+   if(near&&crossesHorizon(o,x,z,ux,uz,hr,chase*(o.nemesis?1.35:1),feeding,given))worst=lethalCost
+   const radius=rival?1.55*o.r:hr*FORMS[S.formIdx].mouth+o.r*.6
    for(let n=0;n<10;n++){
     x+=.1*(vx-ux)-drift*(S.vx-ux)*lag
     z+=.1*(vz-uz)-drift*(S.vz-uz)*lag
@@ -4321,7 +4392,7 @@ function escapeHeading(danger){
     const d=Math.sqrt(x*x+z*z)
     const depth=Math.max(0,1.25-d/radius)
     // 포식 경계를 넘는 경로를 우선 피하고, 차선으로 조석 손실과 충돌을 줄인다.
-    const cost=rival?depth*depth*6+(d<.72*o.r?lethalCost:0):depth*1.5
+    const cost=rival?depth*depth*6+((!near||n>=5)&&d<.72*o.r?lethalCost:0):depth*1.5
     worst=Math.max(worst,cost*(1-decayPerStep*n))
     if(rival){
      const pull=o.jetStun>n*.1?0:chase*(o.nemesis?1.35:1)/Math.max(.01,d)
@@ -4543,6 +4614,7 @@ function hud(){
   alertText=trk('NEXT HUNTER IN ')+Math.ceil(nemPending-S.t)+'s'
  }
  const ap=$('apex')
+ if(alertClass&&(danger||exitCore||flank))alertClass+=' steering'
  if(ap.className!==alertClass)ap.className=alertClass
  if(alertClass)hudText('apex',alertText)
 }
@@ -5483,7 +5555,7 @@ function begin(){
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
  S.lastHunter=S.flank=null;S.hunterSeenAt=S.hunterSwitchAt=-Infinity
- S.scaleUntil=0;S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
+ S.steerDt=0;S.scaleUntil=0;S.highTier=0;S.intercept=null;S.counterSince=null;S.escapeDir=null;S.nextAlert=S.alertAt=S.escapeAt=S.focusUntil=S.repels=0
  S.retryMass=0;S.beatLast=false
  S.impactAt=S.litAt=-10;S.impactSize=0
  S.formIdx=0;S.invT=0;S.novaCount=0;S.shield=metaEffect('shield');S.saves=0;S.bhAt=null;applyForm(0);codexToast('protostar');shock.visible=false;jets.visible=false;jetsReady=false // 진화 아크 리셋 — 미행성으로 시작
