@@ -2454,6 +2454,21 @@ function spawnObj(type,mass,x,z){
  const sp0=(type==='sstar'?5.5:(type==='nucleus'?0.35:1))*(1+0.85*runHeat())   // S성은 근점에서 광속의 3%로 스친다 · 핵성단은 무겁고 굼뜨다 · 중심에 가까울수록 다 빨라진다
  const o={g,type,mass,r,vx:rnd(-2,2)*sp0,vz:rnd(-2,2)*sp0,spin:rnd(-1,1),eaten:false,nmCd:0}
  objects.push(o);return o}
+// 같은 천체가 화면을 떠났다가 다시 올 때 프로그램의 마지막 참조를 매번 버리면
+// 모바일에서 컴파일 완료를 기다리느라 조작이 끊긴다. 재질만 프로그램당 한 개 보관한다.
+// r128에서 이미 연결된 단일 프로그램만 대상으로 삼는다. 다른 렌더러 구조면 정상 해제한다.
+const bodyPrograms=new Map()
+function retireBodyMaterial(m){
+ const state=renderer.properties?.get(m)
+ const program=state?.currentProgram
+ if(program&&state.programs?.size===1&&!bodyPrograms.has(program)&&bodyPrograms.size<24){
+  bodyPrograms.set(program,m)
+ }else m.dispose()
+}
+function clearBodyPrograms(){
+ for(const m of bodyPrograms.values())m.dispose()
+ bodyPrograms.clear()
+}
 function disposeBody(g){
  if(!g||g.userData.bodyDisposed)return
  g.userData.bodyDisposed=true;scene.remove(g)
@@ -2461,8 +2476,8 @@ function disposeBody(g){
  g.traverse(n=>{if(n.geometry&&!n.isSprite&&n.geometry!==SPH&&n.geometry!==ROCK)geometries.add(n.geometry)
   for(const m of (Array.isArray(n.material)?n.material:[n.material]))if(m&&!m.userData.shared)materials.add(m)})
  // 구/암석·스프라이트 기하와 모든 텍스처는 다른 천체도 공유한다.
- // 개별 기하와 재질만 해제하고 map/emissiveMap/bumpMap은 보존한다.
- for(const g of geometries)g.dispose();for(const m of materials)m.dispose()
+ for(const geometry of geometries)geometry.dispose()
+ for(const m of materials)retireBodyMaterial(m)
 }
 function releaseObj(o){if(S.turnTarget===o)clearTurn();disposeBody(o.g);const i=objects.indexOf(o);if(i>=0)objects.splice(i,1)}
 
@@ -4558,6 +4573,7 @@ function resumeGraphics(){
 $('graphicsResume').onclick=resumeGraphics
 renderer.domElement.addEventListener('webglcontextlost',event=>{
  event.preventDefault()
+ clearBodyPrograms()
  graphicsLost=PAUSE.graphics=true
  syncPause()
  graphicsMessage('wait')
@@ -4597,7 +4613,7 @@ function frame(now){requestAnimationFrame(frame)
  if(!hold){dt=flightDelta(dt);update(dt);updateCore(dt)}
  if(!coreFinishing()||!PAUSE.on){updateParticles(dt);updateShock(dt);updateEvShock(dt);updateCamera(dt)}
  updateCoreCompletion(dt);hud();render()
- // 첫 장면이 필요한 프로그램을 참조한 다음 임시 재질의 참조를 돌려준다.
+ // 첫 장면을 그린 뒤 준비용 그룹을 해제하고 연결된 프로그램은 다음 출현에도 쓴다.
  if(openingMaterials&&S.alive){disposeBody(openingMaterials);openingMaterials=null}
  if(!PORTAL.loadingDone){if(!S.alive)warmOpening();PORTAL.loadingStop()}} // 첫 렌더 후 한 번만. 늦게 도착한 SDK에는 init에서 전달한다.
 requestAnimationFrame(frame)
