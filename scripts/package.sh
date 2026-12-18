@@ -16,7 +16,6 @@ assert 'sh-binx.github.io' not in out.split('<script')[0], 'head still reference
 open(sys.argv[2],'w',encoding='utf-8').write(out)
 print(f'  index.html  {len(src.encode())} → {len(out.encode())} bytes (Pages·홈 화면 설치용 메타 제거)')
 PY
-node "$ROOT/scripts/bake-opening.mjs" "$STAGE/index.html"
 cp "$ROOT/three.min.js" "$STAGE/three.min.js"
 ( cd "$STAGE" && zip -q -X "$ZIP" index.html three.min.js )
 echo "  ✓ $ZIP  ($(wc -c < "$ZIP" | tr -d ' ') bytes · $(unzip -l "$ZIP" | tail -1 | awk '{print $2}') files)"

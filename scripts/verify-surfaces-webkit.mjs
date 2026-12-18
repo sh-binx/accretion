@@ -8,28 +8,27 @@ const browser=await webkit.launch()
 const errors=[]
 try{
  const results=[]
- for(const scenario of ['즉시','준비 후','직접 생성']){
+ for(const scenario of ['즉시','준비 후','직접 생성','워커 거부']){
   const page=await browser.newPage({viewport:{width:880,height:411}})
   page.on('pageerror',e=>errors.push(e.message))
-  await page.route('**/*',r=>{
+  await page.route(/^https?:/,r=>{
    const url=new URL(r.request().url())
    return url.origin==='http://127.0.0.1:3040'&&['/index.html','/three.min.js'].includes(url.pathname)
     ?r.fulfill({path:root+url.pathname}):r.abort()
   })
-  await page.addInitScript(()=>{
+  await page.addInitScript(mode=>{
+   if(mode==='직접 생성')window.Worker=undefined
+   if(mode==='워커 거부')window.Worker=class{constructor(){throw new DOMException('blocked','SecurityError')}}
    const raf=requestAnimationFrame
    window.requestAnimationFrame=fn=>fn.name==='frame'?0:raf(fn)
    let seed=637
    Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
-  })
+  },scenario)
   await page.goto('http://127.0.0.1:3040/index.html?dev=1&lang=ko')
+  // 게임 프레임을 막았으므로 이 시점의 완성본은 워커만 만들 수 있다.
+  if(scenario==='준비 후')await page.waitForFunction(()=>surfaceJobs.length===7,undefined,{timeout:5000})
+  if(scenario==='워커 거부'||scenario==='직접 생성')assert.equal(await page.evaluate(()=>surfaceJobs.length),12)
   const result=await page.evaluate(mode=>{
-   const saved=document.querySelectorAll('img[id^="surface-"]')
-   if(saved.length!==5)throw Error('첫 무늬 누락')
-   for(const img of saved){
-    if(img.naturalWidth!==256||img.naturalHeight!==128)throw Error('첫 무늬 해상도')
-    if(mode==='직접 생성')img.removeAttribute('src')
-   }
    function finish(){
     for(let i=0;i<2000&&surfaceJobs.length;i++)prepareSurfaces()
     if(surfaceJobs.length)throw Error('무늬 준비 미완료')
@@ -73,7 +72,6 @@ try{
   results.push(result)
   await page.close()
  }
- assert.deepEqual(results[1],results[0])
- assert.deepEqual(results[2],results[0])
+ for(const other of results.slice(1))assert.deepEqual(other,results[0])
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
