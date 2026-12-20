@@ -1265,7 +1265,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  <div class="hud-line"><div class="lab" style="margin-top:7px">TIME</div><div class="v" id="tval">0.0s</div></div>
  <div class="hud-line"><div class="lab" style="margin-top:7px">PEAK</div><div class="v" id="pval">–</div></div>
  <div class="hud-line" id="diskRow" style="display:none"><div class="lab" id="diskLabel" style="margin-top:7px">DISK</div><div class="v" id="dval"><span id="diskCount"></span> <b id="diskMass"></b></div></div>
- <div class="hud-line" id="coreRow" style="display:none"><div class="lab" style="margin-top:7px">Galactic core</div><div class="v" id="cval">–</div></div>
+ <div class="hud-line" id="coreRow" style="display:none"><div id="coreLabel" class="lab" style="margin-top:7px">Galactic core</div><div class="v" id="cval">–</div></div>
 </div>
 <div id="apex"></div>
 <div id="combo"></div>
@@ -4642,7 +4642,10 @@ function hud(){
    const ready=S.tierIdx>=3   // 퀘이사부터 도전 가능 — 그 전엔 반대로 잡아먹힌다
    const gap=Math.hypot(dx,dz)-coreBoundary(rad(S.mass))
    const unsafe=!ready&&gap<flightSpeed()*1.2
-   hudText('cval',unsafe?L({ko:'접근 위험',en:'Keep out'}):gl+' '+fmtBig(Math.hypot(dx,dz)))
+   // 등급 하락 시에도 잠금과 접근 위험을 구분한다. 거리는 합체 판정선까지다.
+   hudText('coreLabel',ready||unsafe?L('Galactic core'):L({ko:'중심 · 잠김',en:'Core locked'}))
+   const remaining=gap<1?'<1':fmtBig(gap)
+   hudText('cval',unsafe?L({ko:'접근 위험',en:'Keep out'}):gl+' '+remaining)
    $('cval').style.color=ready?'#7bed4a':unsafe?'#ff9c95':'#ffcf4a'}}   // 삼킬 수 있을 만큼 크면 초록
  const cel=$('combo'),active=comboOn()   // 1400ms 하드코딩이 MAD 보온(+60%)·FRENZY 모드를 무시해, 콤보가 살아 있는데 표시만 사라졌다
  cel.style.opacity=active?1:0
