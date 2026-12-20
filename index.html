@@ -5119,13 +5119,15 @@ const recordKeys=['acc_codex','acc_skin','acc_best','acc_rank','acc_name','acc_a
 const sessionRecords=new Map()
 // 재시도는 키별 최신 사본만 쓴다. 별먼지·출석 호환 키는 acc_up에 이미 확정한 값이다.
 const pendingRecords=new Set()
-let portalData=null
+let portalData=null,sessionOnly=false
 function readRecord(key){
  if(sessionRecords.has(key))return sessionRecords.get(key)
+ if(sessionOnly)return null
  try{return localStorage.getItem(key)}catch{return null}
 }
 function writeRecord(key,value,required=false){
  const v=value===null?null:String(value)
+ if(sessionOnly){sessionRecords.set(key,v);return true}
  try{
   const data=portalData||localStorage
   if(v===null)data.removeItem(key)
@@ -5160,16 +5162,23 @@ function connectProgress(){
   if(backup!=null){
    try{source=JSON.parse(backup)}catch{}
   }else if(records.every(([,v])=>v===null)){
-   let migrate=false
-   try{migrate=localStorage.getItem('acc_cg_migrated')!=='1'}catch{}
-   if(migrate){
-    const local=Object.fromEntries(recordKeys.map(k=>[k,readRecord(k)]).filter(([,v])=>v!=null))
+   // 일반 조회는 오류를 빈 값으로 취급하지만, 이전 중에는 하나라도 읽지 못하면 사본을 만들지 않는다.
+   let local
+   try{
+    if(localStorage.getItem('acc_cg_migrated')!=='1')
+     local=Object.fromEntries(recordKeys.map(k=>[k,localStorage.getItem(k)]).filter(([,v])=>v!=null))
+   }catch{return 'device'}
+   if(local){
     if(local.acc_scorever!==SCOREVER){
      delete local.acc_best
      delete local.acc_rank
     }
     if(local.acc_up!=null||local.acc_dust!=null||local.acc_streak!=null){
-     const levels=metaGet(),balance=dustBal()
+     // 이미 읽은 강화와 잔액만 사용한다. 재조회하면 다른 시점의 잔액이 섞일 수 있다.
+     let levels
+     try{levels=JSON.parse(local.acc_up??'{}')}catch{return 'device'}
+     if(!levels||typeof levels!=='object'||Array.isArray(levels))return 'device'
+     const balance=levelBalance(levels,local)
      if(!levels._streak&&local.acc_streak)levels._streak=local.acc_streak
      local.acc_up=JSON.stringify({...levels,_dust:balance})
      local.acc_dust=String(balance)
@@ -5204,12 +5213,12 @@ function connectProgress(){
 function savedSet(key){return new Set((readRecord(key)||'').split(',').filter(Boolean))}
 // 공유 로컬 저장에서 누적되는 항목만 합친다. 포털 계정의 기록에는 기기 값을 섞지 않는다.
 function mergeSaved(key,items){
- if(portalData)return
+ if(portalData||sessionOnly)return
  // 쓰기 실패 뒤에는 임시 사본과 다른 창에서 보관한 항목을 모두 살린다.
  try{for(const item of (localStorage.getItem(key)||'').split(','))if(item)items.add(item)}catch{}
 }
 function syncCodex(){
- if(portalData)return
+ if(portalData||sessionOnly)return
  const before=CODEX.count()
  mergeSaved('acc_codex',CODEX.seen)
  // 다른 창에서 찾은 천체를 이 판의 발견 보너스에 넣지 않는다.
@@ -6052,10 +6061,13 @@ function metaLv(id){
  return Number.isSafeInteger(lv)&&lv>=0&&lv<=cap?lv:0
 }
 function metaEffect(id){return META_UP.find(u=>u.id===id).values[metaLv(id)]}
-function dustBal(){
- const balance=metaGet()._dust
- return Number.isSafeInteger(balance)&&balance>=0?balance:Math.max(0,+(readRecord('acc_dust')||0)||0)
+function levelBalance(levels,snapshot){
+ const balance=levels._dust
+ if(Number.isSafeInteger(balance)&&balance>=0)return balance
+ const legacy=snapshot?snapshot.acc_dust:readRecord('acc_dust')
+ return Math.max(0,+(legacy||0)||0)
 }
+function dustBal(){return levelBalance(metaGet())}
 // 강화·잔액·연속 출석은 같은 기록으로 확정한다. 두 호환 키는 성공한 뒤에만 쓴다.
 function storeEconomy(levels,balance,required){
  const saved=writeRecord('acc_up',JSON.stringify({...levels,_dust:balance}),required)
@@ -6071,6 +6083,13 @@ function refreshSaveNotes(){
  }
 }
 function showProgressRetry(el){
+ if(sessionOnly){
+  const note=document.createElement('span')
+  note.className='dustGuest'
+  note.textContent=LANG==='ko'?' · 저장 없이 플레이 중':' · Playing without saving'
+  el.appendChild(note)
+  return
+ }
  if(!pendingRecords.size)return
  const note=document.createElement('span'),retry=document.createElement('button')
  note.className='dustSave';note.setAttribute('role','status')
@@ -6132,7 +6151,7 @@ function renderOverDust(r,el=$('overDust')){if(!el)return
   return
  }
  h+=' <span style="color:#7c88ad">('+parts.join(' · ')+')</span>'
- if(r.daily&&!pendingRecords.size)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
+ if(r.daily&&!sessionOnly&&!pendingRecords.size)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
  el.innerHTML=h;showProgressRetry(el);refreshDustUI()}
 function refreshDustUI(){const b=dustBal(),can=canBuyAny()
  const c=$('chipDust');if(c)c.textContent='✧ '+b
@@ -6674,7 +6693,16 @@ if(PORTAL.kind==='cg'){
   localPlay.hidden=false
  }
  const timer=setTimeout(()=>offerLocalPlay(false),4000)
- localPlay.onclick=()=>{if(bootStatus.isConnected)restoreProgress()}
+ let deviceUnreadable=false
+ localPlay.onclick=()=>{
+  if(!bootStatus.isConnected)return
+  if(deviceUnreadable){
+   sessionOnly=true
+   sessionRecords.clear()
+   pendingRecords.clear()
+  }
+  restoreProgress()
+ }
  function readProgress(){
   if(!bootStatus.isConnected)return
   const result=connectProgress()
@@ -6683,7 +6711,11 @@ if(PORTAL.kind==='cg'){
   offerLocalPlay(true)
   bootStatus.classList.add('readError')
   const retried=!!bootStatus.querySelector('.retryRead')
-  bootStatus.firstElementChild.textContent=result==='transfer'
+  deviceUnreadable=result==='device'
+  if(deviceUnreadable)localPlay.textContent=ko?'저장 없이 플레이':'Play without saving'
+  bootStatus.firstElementChild.textContent=deviceUnreadable
+   ?(ko?'기기 기록을 읽지 못했습니다.':'Could not read device progress.')
+   :result==='transfer'
    ?(ko?'기기 기록을 포털로 옮기지 못했습니다.':'Could not transfer device progress to the portal.')
    :ko?(retried?'아직 포털 기록을 읽을 수 없습니다.':'포털 기록을 불러오지 못했습니다.')
    :(retried?'Portal progress is still unavailable.':'Could not load portal progress.')
