@@ -2934,7 +2934,7 @@ function clearParticles(){for(const p of particles)releaseSpark(p.s);particles.l
 
 /* ===== audio ===== */
 const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,drawAt:0,
- unlock(){if(!this.ac){try{this.ac=new (window.AudioContext||window.webkitAudioContext)();this.master=this.ac.createGain();this.master.gain.value=this.muted?0:0.85;this.master.connect(this.ac.destination)}catch(e){}}if(this.ac&&this.ac.state==='suspended')this.ac.resume()},
+ unlock(){if(!this.ac){try{this.ac=new (window.AudioContext||window.webkitAudioContext)();this.master=this.ac.createGain();this.master.gain.value=this.muted?0:0.85;this.master.connect(this.ac.destination)}catch(e){}}if(!PAUSE.on)audioHold(false)},
  tone(f,d,type,v,slide,delay,out=this.master){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||.05,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.03)}catch(e){}},
  // 배경음 켜기와 효과음이 같은 판의 다음 천체 위치를 바꾸지 않게 한다.
  soundSeed:417,
@@ -4815,7 +4815,18 @@ let gpActive=false
 function syncGameplay(){const want=S.alive&&!PAUSE.on
  if(want&&!gpActive){gpActive=true;PORTAL.gameplayStart()}
  else if(!want&&gpActive){gpActive=false;PORTAL.gameplayStop()}}
-function audioHold(on){const ac=AU.ac;if(!ac)return;try{if(on){if(ac.state==='running')ac.suspend()}else if(ac.state==='suspended')ac.resume()}catch(e){}}
+// WebKit은 suspend가 끝나기 전에 이어하기를 누르면 아직 running을 반환한다.
+// 뒤늦게 완료된 전환만 현재 정지 상태와 대조한다. 실패하면 다음 사용자 입력에서 다시 시도한다.
+async function audioHold(on){
+ const ac=AU.ac
+ if(!ac||ac.state==='closed')return
+ try{
+  if(on&&ac.state==='running')await ac.suspend()
+  else if(!on&&(ac.state==='suspended'||ac.state==='interrupted'))await ac.resume()
+  else return
+  if(AU.ac===ac&&PAUSE.on!==on)void audioHold(PAUSE.on)
+ }catch{}
+}
 function clearSteering(){
  pendingPullShift=null
  for(const k of Object.keys(keys))keys[k]=0
