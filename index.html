@@ -4622,8 +4622,10 @@ function hud(){
  else if(sig==='nebula')line=ko?'성운에서 질량 회복 중':'Refuelling in nebula'
  else if(S.turnWonUntil>S.t)line=(ko?'역전 흡수':'Turnabout')+(S.turnGain?(ko?' · 충전 +':' · Charge +')+S.turnGain+'%':ko?' · 충전 완료':' · Charged')
  else if(S.turnTarget){
-  const pos=ringPoint.copy(S.turnTarget.g.position).project(cam)
-  const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(-pos.y,pos.x)/(.25*Math.PI))+8)%8]
+  // 조이스틱·방향키와 같은 XZ 평면에서 안내한다. 화면 비율이나 카메라 지연으로 방향이 바뀌지 않는다.
+  const pos=S.turnTarget.g.position
+  const angle=Math.atan2(pos.z-hole.position.z,pos.x-hole.position.x)
+  const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle/(Math.PI/4))+8)%8]
   const time=(Math.ceil((S.turnEnd-S.t)*10)/10).toFixed(1)
   line=arrow+(ko?' 하늘빛 천체 흡수 '+time+'초':' Absorb blue target · '+time+'s')
   if(S.energy<1&&view.w>=660)line+=ko?' · 추가 충전':' · Extra charge'
