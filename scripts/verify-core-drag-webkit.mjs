@@ -68,7 +68,10 @@ try{
    }
    if(route==='pause'){
     const t=S.invT
-    showPause(true);const paused=PAUSE.on;showPause(false);drag(34)
+    showPause(true)
+    const hint=$('pauseHint')
+    const paused=PAUSE.on&&!hint.hidden&&hint.textContent===low.line
+    showPause(false);drag(34)
     return {start,low,end:held(),same:paused&&!PAUSE.on&&t===S.invT}
    }
    if(route!=='loss')drag(34)

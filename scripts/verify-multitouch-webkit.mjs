@@ -182,6 +182,15 @@ try{
     },event)
     console.log(event,result)
     assert.deepEqual(result,[0,0,false,1,0,0])
+    if(event==='hidden'){
+     const stopped=()=>page.evaluate(()=>[PAUSE.manual,gpActive,S.t,S.invT,document.activeElement.id])
+     const before=await stopped()
+     assert.deepEqual([before[0],before[1],before[4]],[true,false,'resumeBtn'])
+     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+     assert.deepEqual(await stopped(),before)
+     await page.tap('#resumeBtn')
+     assert.deepEqual(await page.evaluate(()=>[PAUSE.on,gpActive]),[false,true])
+    }
     assert.deepEqual(await page.evaluate(()=>window.dragAndArm(true)),[1,2])
    }
   }
