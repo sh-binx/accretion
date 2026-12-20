@@ -10,10 +10,11 @@ try{
  const records=process.argv.includes('--records')
  const settlement=records||process.argv.includes('--settlement')
  const migration=process.argv.includes('--migration')
+ const readError=process.argv.includes('--read-error')
  const windowLoss=process.argv.includes('--window')
- for(const mode of windowLoss?['window']:migration?['transfer','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
-  const core=mode==='coreRetry'||mode==='coreBest',lang=core?'en':'ko'
-  const viewport=settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
+ for(const mode of readError?['retryRead','localRead']:windowLoss?['window']:migration?['transfer','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
+  const core=mode==='coreRetry'||mode==='coreBest',lang=core||mode==='localRead'?'en':'ko'
+  const viewport=readError?{width:740,height:360}:settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
   page.setDefaultTimeout(8500)
   const errors=[]
@@ -26,7 +27,7 @@ try{
    }
    if(!sessionStorage.seeded){
     sessionStorage.seeded='1'
-    if(['window','reject','mirror','existing','denied','wait','late','best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
+    if(['retryRead','localRead','window','reject','mirror','existing','denied','wait','late','best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
      Object.assign(sessionStorage,{acc_scorever:'2',acc_best:'900',acc_dust:'85',acc_up:'{"head":1}',
       acc_codex:'rock,planet',acc_ach:'ignite',acc_runs:'5',acc_onboard:'1'})
     }
@@ -46,7 +47,9 @@ try{
    if(url.href==='https://sdk.crazygames.com/crazygames-sdk-v3.js')return route.fulfill({
     contentType:'application/javascript',body:`
      window.CrazyGames={SDK:{init:()=>new Promise(r=>window.finishInit=r),game:{loadingStop(){}},data:{
-      getItem(k){if(caseName==='disabled')throw Error('dataModuleDisabled');return sessionStorage.getItem(k)},
+      getItem(k){
+       if(caseName.endsWith('Read')&&k==='acc_up'&&!window.readReady){window.readFailed=true;throw Error('Read interrupted')}
+       if(caseName==='disabled')throw Error('dataModuleDisabled');return sessionStorage.getItem(k)},
       setItem(k,v){
        if(!sessionStorage.recovered&&(
           (caseName==='transfer'&&['acc_best','acc_codex'].includes(k))||
@@ -74,6 +77,27 @@ try{
     if(mode==='late')await page.tap('#bootStatus button')
     await page.evaluate(()=>finishInit())
     await page.waitForFunction(()=>!!PORTAL.sdk)
+   }
+   if(readError){
+    await page.waitForFunction(()=>window.readFailed)
+    if(process.env.ORBIT_SHOTS)await page.screenshot({path:process.env.ORBIT_SHOTS+'/'+mode+'.png'})
+    const gate=await page.evaluate(()=>({blocked:document.querySelector('#start').inert,balance:dustBal(),choice:document.querySelectorAll('#bootStatus button:not([hidden])').length}))
+    assert(gate.blocked&&gate.choice===2,'포털 읽기 실패 후 선택 없이 시작 '+JSON.stringify(gate))
+    const choices=page.locator('#bootStatus button')
+    const labels=await choices.allTextContents()
+    const bounds=await choices.evaluateAll(nodes=>nodes.map(node=>{
+     const {left,right,top,bottom,height}=node.getBoundingClientRect()
+     return left>=0&&right<=innerWidth&&top>=0&&bottom<=innerHeight&&height>=44
+    }))
+    assert.deepEqual(bounds,[true,true])
+    assert.deepEqual(labels,lang==='ko'?['다시 시도','이 기기에서만 플레이']:['Retry','Play on this device only'])
+    await page.tap('#bootStatus .retryRead')
+    assert.equal(await choices.count(),2)
+    assert(await page.evaluate(()=>document.querySelector('#start').inert))
+    if(mode==='retryRead'){
+     await page.evaluate(()=>window.readReady=true)
+     await page.tap('#bootStatus .retryRead')
+    }else await page.tap('#bootStatus button:last-child')
    }
    await page.waitForFunction(()=>!document.querySelector('#start').inert)
   }
@@ -229,7 +253,7 @@ try{
   }
   const state=()=>page.evaluate(()=>({balance:dustBal(),head:metaLv('head'),dust:document.querySelector('#chipDust').textContent,
    best:STATS.best,codex:[...CODEX.seen].sort(),awards:[...AWARDS.got].sort(),onboarded}))
-  const remote=['reject','mirror','existing','denied','wait'].includes(mode)
+  const remote=['retryRead','reject','mirror','existing','denied','wait'].includes(mode)
   const expected=remote?{balance:85,head:1,dust:'✧ 85',best:900,codex:['planet','rock'],awards:['ignite'],onboarded:true}:
    {balance:42,head:0,dust:'✧ 42',best:100,codex:['star'],awards:[],onboarded:false}
   await open()
@@ -245,6 +269,16 @@ try{
    continue
   }
   assert.deepEqual(await state(),expected,mode+' 시작 기록')
+  if(readError){
+   await page.tap('#startUp')
+   await page.tap('[data-up=head]')
+   assert.equal((await state()).balance,remote?25:17)
+   assert.deepEqual(await page.evaluate(()=>[localStorage.acc_dust,sessionStorage.acc_dust]),remote?['42','25']:['17','85'])
+   assert.deepEqual(errors,[])
+   console.log(mode,'재시도와 저장소 분리 확인')
+   await page.close()
+   continue
+  }
   if(['transfer','noCopy','noMarker'].includes(mode)){
    if(mode!=='transfer'){
     assert.deepEqual(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('acc_'))),[])

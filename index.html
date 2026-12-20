@@ -713,6 +713,11 @@ body:is(.intro,.modal-paused) :is(#hud,#massbar,#right,#apex,#combo,#banner,#cod
  font:500 clamp(15px,2vw,20px)/1.5 var(--sans);color:#eac591}
 #bootStatus button{display:block;margin-top:10px;border:1px solid #deb778;padding:10px 18px;color:#fff3cc;background:#101824}
 #bootStatus button[hidden]{display:none}
+#bootStatus.readError{top:52%;display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:min(480px,88vw);max-height:calc(48vh - 8px);overflow:auto}
+#bootStatus.readError span{width:100%;color:#fff2da;text-shadow:0 1px 4px #000}
+#bootStatus.readError button{margin:0;min-height:44px;font:600 14px var(--sans);background:#09111fec;border-color:#64798b;color:#e3efff}
+#bootStatus.readError .retryRead{color:#241707;background:linear-gradient(110deg,#fff1ce,#edb66d);border-color:#f9d397}
+#bootStatus.readError button:focus-visible{outline:2px solid white;outline-offset:-4px}
 #start .wm{width:100%;filter:drop-shadow(0 1px 13px #82cbfc44)}
 #start .wm svg{display:block;width:100%;overflow:visible}
 #start .tl{
@@ -5137,10 +5142,11 @@ function writeRecord(key,value,required=false){
   return false
  }
 }
+// false면 저장소를 열지 못한 상태로 유지하고 재시도 또는 기기 전용 플레이를 기다린다.
 function connectProgress(){
  try{
   const data=PORTAL.sdk?.data
-  if(!data?.getItem||!data.setItem)return
+  if(!data?.getItem||!data.setItem)return true
   // 키 하나씩 빈칸을 채우면 다른 조종사의 잔액과 강화 단계가 섞인다.
   const records=recordKeys.map(k=>[k,data.getItem(k)??null])
   // 처음 한 번만 이 계정 안에 이전 사본을 둔다. 중간 실패 후에는 기기 값을 다시 섞지 않는다.
@@ -5166,11 +5172,11 @@ function connectProgress(){
     }
     // 한 기기에서 두 계정으로 복제되지 않도록 먼저 이전 표시를 확보한다.
     if(Object.keys(local).length){
-     localStorage.setItem('acc_cg_migrated','1')
+     try{localStorage.setItem('acc_cg_migrated','1')}catch{return true}
      try{data.setItem(backupKey,JSON.stringify(local))}
      catch{
       localStorage.removeItem('acc_cg_migrated')
-      return
+      return true
      }
      source=local
     }
@@ -5185,7 +5191,11 @@ function connectProgress(){
    }else sessionRecords.set(key,value)
   }
   if(source&&complete)data.removeItem(backupKey)
- }catch{/* 비활성화된 데이터 모듈에서는 로컬 저장을 유지한다 */}
+ }catch(error){
+  // 계정 기록을 읽다 끊기면 기기 기록을 대신 열지 않는다. 이미 연결된 뒤의 정리 실패는 제외한다.
+  return !!portalData||error?.message==='dataModuleDisabled'
+ }
+ return true
 }
 function savedSet(key){return new Set((readRecord(key)||'').split(',').filter(Boolean))}
 // 공유 로컬 저장에서 누적되는 항목만 합친다. 포털 계정의 기록에는 기기 값을 섞지 않는다.
@@ -6661,12 +6671,30 @@ if(PORTAL.kind==='cg'){
  }
  const timer=setTimeout(()=>offerLocalPlay(false),4000)
  localPlay.onclick=()=>{if(bootStatus.isConnected)restoreProgress()}
+ function readProgress(){
+  if(!bootStatus.isConnected)return
+  if(connectProgress()){restoreProgress();return}
+  const ko=LANG==='ko'
+  offerLocalPlay(true)
+  bootStatus.classList.add('readError')
+  const retried=!!bootStatus.querySelector('.retryRead')
+  bootStatus.firstElementChild.textContent=ko
+   ?(retried?'아직 포털 기록을 읽을 수 없습니다.':'포털 기록을 불러오지 못했습니다.')
+   :(retried?'Portal progress is still unavailable.':'Could not load portal progress.')
+  if(retried)return
+  const retry=document.createElement('button')
+  retry.type='button'
+  retry.className='retryRead'
+  retry.textContent=ko?'다시 시도':'Retry'
+  retry.onclick=readProgress
+  localPlay.before(retry)
+  retry.focus({preventScroll:true})
+ }
  portalReady.then(()=>{
   clearTimeout(timer)
   if(!bootStatus.isConnected)return
   if(!PORTAL.sdk){offerLocalPlay(true);return}
-  connectProgress()
-  restoreProgress()
+  readProgress()
  })
 }else restoreProgress()
 </script>
