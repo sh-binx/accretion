@@ -34,12 +34,23 @@ try{
     const [dx,dz]=directions[arrow]
     if(COARSE){
      joyStart({identifier:2,clientX:120,clientY:180})
+     const bearing=$('joyBearing')
+     if(getComputedStyle(bearing).visibility!=='hidden')throw Error('이전 손짓 방향 잔류')
+     joyMove({clientX:123,clientY:183})
+     if(getComputedStyle(bearing).visibility!=='hidden'||!joyMag)throw Error('미세 조향을 막거나 방향이 흔들림')
      joyMove({clientX:120+dx*75,clientY:180+dz*75})
+     const style=getComputedStyle(bearing),axis=new DOMMatrix(style.transform)
+     const knob=$('joyThumb').getBoundingClientRect(),stick=$('joy').getBoundingClientRect()
+     const px=knob.x+knob.width/2-stick.x-stick.width/2,pz=knob.y+knob.height/2-stick.y-stick.height/2
+     if(style.visibility!=='visible'||style.pointerEvents!=='none'||
+        Math.hypot(axis.a-joyX,axis.b-joyZ)>.001||Math.hypot(px-52*axis.a,pz-52*axis.b)>.1)
+       throw Error('방향·손잡이·실제 입력 불일치 '+expected)
     }else{
      keys.KeyD=dx>0;keys.KeyA=dx<0;keys.KeyS=dz>0;keys.KeyW=dz<0
     }
     a.step(1.55,25)
     joyEnd();keys.KeyD=keys.KeyA=keys.KeyS=keys.KeyW=false
+    if(COARSE&&($('joy').getClientRects().length||joyMag))throw Error('손을 뗀 뒤 조향 잔류')
     results.push({expected,arrow,won:S.turnWins===1})
    }
    return results
