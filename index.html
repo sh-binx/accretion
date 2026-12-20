@@ -3393,7 +3393,10 @@ const FACTS={rock:'Leftover rubble from planet formation — rock & metal.',
  extremal:'Spin a black hole up and its innermost stable orbit falls toward the horizon, until at the theoretical limit (a = M) accretion converts 42% of infalling mass to energy. It cannot be spun any further.',
  disk:'Matter does not fall straight into a black hole — it must shed angular momentum first, so it circles in a disk for a long time before it descends. That waiting disk is what makes quasars the brightest things in the universe.'}
 const CODEX={seen:new Set(),
- discover(t){if(!NAMES[t]||this.seen.has(t))return false;this.seen.add(t);writeRecord('acc_codex',[...this.seen].join(','));return true},
+ discover(t){if(!NAMES[t]||this.seen.has(t))return false
+  syncCodex()
+  if(this.seen.has(t))return false
+  this.seen.add(t);writeRecord('acc_codex',[...this.seen].join(','));return true},
  count(){return CODEX_ORDER.filter(k=>this.seen.has(k)).length},total(){return CODEX_ORDER.length}}
 // 블랙홀 스킨(강착원반 팔레트) — 코덱스 수집률로 언락. 수집이 곧 보상 = 교육을 리텐션 동력으로.
 const SKINS={void:{name:'VOID',cA:0xcaf0ff,cR:0xff4a12,ph:0xffe8bf,need:0},
@@ -5160,6 +5163,23 @@ function connectProgress(){
  }catch{/* 비활성화된 데이터 모듈에서는 로컬 저장을 유지한다 */}
 }
 function savedSet(key){return new Set((readRecord(key)||'').split(',').filter(Boolean))}
+// 공유 로컬 저장에서 누적되는 항목만 합친다. 포털 계정의 기록에는 기기 값을 섞지 않는다.
+function mergeSaved(key,items){
+ if(portalData)return
+ // 쓰기 실패 뒤에는 임시 사본과 다른 창에서 보관한 항목을 모두 살린다.
+ try{for(const item of (localStorage.getItem(key)||'').split(','))if(item)items.add(item)}catch{}
+}
+function syncCodex(){
+ if(portalData)return
+ const before=CODEX.count()
+ mergeSaved('acc_codex',CODEX.seen)
+ // 다른 창에서 찾은 천체를 이 판의 발견 보너스에 넣지 않는다.
+ if(S.alive&&Number.isFinite(S.codexAtStart))S.codexAtStart+=CODEX.count()-before
+}
+function syncCollection(){
+ syncCodex();mergeSaved('acc_ach',AWARDS.got);mergeSaved('acc_verbs',VERBS)
+ checkCollection(true)
+}
 const LB={
  URL:'https://znboesjyunfkfqepsumu.supabase.co',
  KEY:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuYm9lc2p5dW5ma2ZxZXBzdW11Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNTczODAsImV4cCI6MjA5ODYzMzM4MH0.iCpln-ZRd0WkeutlAfC-G93mE3kyKtY9VhRoCXT-wUU',
@@ -5249,6 +5269,7 @@ function leaveMenu(id,restore=true){
 function closeBoard(){leaveMenu('board')}
 function closeCodex(){leaveMenu('codexScreen');refreshStrip();refreshCodexBtn()}
 function openCodex(origin){
+ syncCollection()
  $('catalogArt').src=$('diskPlate').src
  $('codexClose').setAttribute('aria-label',L('CLOSE'))
  $('codexPlay').textContent=LANG==='ko'?'시작':'Begin run'
@@ -5409,6 +5430,8 @@ const AWARDS={
  has(id){return this.got.has(id)},
  count(){return ACH.filter(a=>this.got.has(a.id)).length},
  unlock(id,silent=false){if(this.got.has(id)||!ACH.some(a=>a.id===id))return false
+  mergeSaved('acc_ach',this.got)
+  if(this.got.has(id))return false
   this.got.add(id);writeRecord('acc_ach',[...this.got].join(','))
   if(silent)return true
   const a=ACH.find(x=>x.id===id),ak=ACH_KO[id]||[a.n,a.d];banner({en:'★ '+a.n,ko:'★ '+ak[0]},{en:a.d,ko:ak[1]},1);AU.tierUp();return true}   // 업적은 최저 우선순위 — 사건 배너 뒤에 줄 선다(중앙 동시 표시 1개)
@@ -5679,7 +5702,7 @@ const HINTS=[{t:0.6,m:'◆ MOVE',s:COARSE?'drag anywhere to steer':'WASD · arro
 // 동사는 '쓸 수 있게 된 순간' 가르친다(시작 카드는 조종·대시만). 에너지가 처음 차면 세 능력을 알려 주고,
 // 셋 다 한 번씩 써 본 플레이어에겐 더 이상 띄우지 않는다.
 const VERBS=new Set()
-function learnVerb(v){if(VERBS.has(v))return;VERBS.add(v);writeRecord('acc_verbs',[...VERBS].join(','))}
+function learnVerb(v){if(VERBS.has(v))return;mergeSaved('acc_verbs',VERBS);VERBS.add(v);writeRecord('acc_verbs',[...VERBS].join(','))}
 function verbTick(){if(S.verbHinted||S.energy<1||!S.alive)return
  S.verbHinted=true
  if(['dash','pull','wave'].every(v=>VERBS.has(v)))return
@@ -5788,6 +5811,7 @@ function continueAfterCore(){
 $('coreContinue').onclick=continueAfterCore
 $('coreRestart').onclick=()=>{if(PAUSE.result&&!PAUSE.interrupted)begin()}
 function begin(waitForInput=false){
+ syncCollection()
  PAUSE.intro=waitForInput||PAUSE.hidden
  AU.pursuit(null,false)
  for(const id of menuIds)leaveMenu(id,false)
@@ -6015,7 +6039,11 @@ function showProgressRetry(el){
   // 정산을 다시 실행하지 않는다. 최고점이나 판수만 실패할 수도 있다.
   for(const key of [...pendingRecords]){
    if(key==='acc_up')storeEconomy(metaGet(),dustBal(),true)
-   else writeRecord(key,sessionRecords.get(key),true)
+   else if(['acc_codex','acc_ach','acc_verbs'].includes(key)&&sessionRecords.get(key)!=null){
+    const items=savedSet(key)
+    mergeSaved(key,items)
+    writeRecord(key,[...items].join(','),true)
+   }else writeRecord(key,sessionRecords.get(key),true)
   }
   if(pendingRecords.size)retry.textContent=LANG==='ko'?'임시 보관 중 · 다시 저장':'Unsaved · Retry'
   else{
@@ -6088,8 +6116,10 @@ function renderUp(){const b=dustBal(),st=streakInfo()
   bt.setAttribute('aria-label',[name,label,current,next,c==null?L('MAX'):c+' '+L('STARDUST')].join(' '))
   bt.dataset.up=u.id
   bt.onclick=()=>{
-   if(!buyUp(u.id))return
+   const stale=lv!==metaLv(u.id)||c!==upCost(u)||c>dustBal()
+   if(!stale&&!buyUp(u.id))return
    renderUp();refreshDustUI()
+   if(stale)$('upStreak').textContent=LANG==='ko'?'기록이 갱신됐습니다. 비용을 다시 확인하세요.':'Progress changed. Check the new cost.'
    const again=list.querySelector('[data-up="'+u.id+'"]:enabled')
    ;(again||$('upClose')).focus({preventScroll:true})
   }
