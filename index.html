@@ -2074,7 +2074,7 @@ function openChoice(tierName){
  window.__choicePick=pick
  // 승급 전 누른 포획·이동·기술은 새 조합을 고른 뒤 재생하지 않는다.
  clearSteering()
- $('choice').classList.add('on');choiceOpen=true
+ $('choice').classList.add('on');choiceOpen=true;syncRunClocks()
  document.body.classList.add('intro')            // 뒤 UI를 비운다(인트로 카드와 같은 규칙)
  $('choiceTitle').focus({preventScroll:true})
 }
@@ -2086,6 +2086,7 @@ function takeBoon(b){
 function closeChoice(){
  choiceOpen=false;pendingPullShift=null;window.__choicePick=null
  if(PAUSE.choice){PAUSE.choice=false;syncPause()}
+ else syncRunClocks()
  const el=$('choice');if(el)el.classList.remove('on')
  document.body.classList.remove('intro')
 }
@@ -2108,16 +2109,14 @@ function comboMul(c){
 }
 function comboBoon(c){for(const b of COMBO_BOONS)if(c>=b.at)return b;return null}
 function comboWin(){return (S.modFrenzy?2400:1400)*boonMul('cwin')}
-function comboOn(){return S.combo>=2&&S.alive&&(performance.now()-S.comboAt<comboWin())}
+function comboOn(){return S.combo>=2&&S.alive&&((chainPausedAt??performance.now())-S.comboAt<comboWin())}
 // ── 완전체 — EXTREMAL KERR ──
 // 최대 회전 커 블랙홀(a = M)은 이론적 한계까지 회전한 상태다. 더는 스핀업이 불가능하고
 // 강착 효율이 42%에 이른다 — 문자 그대로 '완전한' 블랙홀. 강착으로 스핀업하고, 이후 스핀다운한다.
 // 콤보 단계는 먹기를 멈추면 바로 풀리므로, 최상단만은 '10초 래치'로 붙잡아 절정을 느끼게 한다.
-const HOLD_TIP={m:{en:'◍ NEW — HOLD TO BANK',ko:'◍ 새 동작 — 붙잡아 쌓기'},
- s:{en:'hold C (or ◍ HOLD) to catch bodies into orbit instead of eating — slower, but worth far more',
-    ko:'C(또는 ◍ 붙잡기)를 누르고 있으면 먹는 대신 궤도에 붙잡는다 — 느리지만 훨씬 많이 번다'},
- st:{en:'press and hold ◍ HOLD to catch bodies into orbit instead of eating — slower, but worth far more',
-    ko:'◍ 붙잡기를 누르고 있으면 먹는 대신 궤도에 붙잡는다 — 느리지만 훨씬 많이 번다'}}   // 터치: 키보드 키를 말하지 않는다
+const HOLD_TIP={m:{en:'Capture unlocked',ko:'궤도 포획 개방'},
+ s:{en:'Hold C to bank mass in orbit. You slow down but gain more.',ko:'C를 길게 눌러 궤도에 쌓으세요. 느려지지만 질량을 더 얻습니다.'},
+ st:{en:'Keep HOLD pressed to store matter. Move slower, gain more mass.',ko:'붙잡기를 길게 누르세요. 이동은 느려지고 흡수량은 늘어납니다.'}}
 const EXTREMAL=COMBO_BOONS[0], EXT_DUR=10
 function extremalOn(){return (S.extT||0)>0}
 function fireExtremal(){
@@ -2318,7 +2317,7 @@ function updateCore(dt){
    supernova();banner('★ GALACTIC CORE','you swallowed the heart of a galaxy');AU.tierUp()
    eatBurst(hole.position.x,hole.position.z,0xffd9a0,40);codexToast('supermassive')
    S.peak=Math.max(S.peak,S.mass);hole.scale.setScalar(rad(S.mass))
-   coreFinishTime=performance.now();coreFinishDelay=0.85
+   coreFinishTime=performance.now();coreFinishDelay=0.85;syncRunClocks()
    clearSteering()
   } else if(S.invT<=0){ codexToast('devoured');gameOver('eaten',CORE_MASS,'core') }
  }
@@ -3491,7 +3490,7 @@ function pushMsg(m){
  if(MSGQ.some(x=>x.key===m.key))return            // 같은 메시지 중복 대기 방지
  // 같은 프레임에 들어온 제트와 포식 경보도 읽던 도감을 밀어낸다.
  // 우선 알림이 만료 시각을 지우기 전에 한 번만 보관한다.
- if(activeFact&&m.pri>msgPri&&msgUntil>performance.now()&&!MSGQ.some(x=>x.key===activeFact.key)){
+ if(activeFact&&m.pri>msgPri&&msgUntil>(messagePausedAt??performance.now())&&!MSGQ.some(x=>x.key===activeFact.key)){
   MSGQ.push({...activeFact,resumed:true})
  }
  MSGQ.push(m)
@@ -3512,6 +3511,7 @@ function resetRunMessages(){
 function hideMsgs(){activeFact=null;$('feedwrap').style.removeProperty('--feed-bottom');$('banner').style.opacity=0;$('codex').classList.remove('on')}
 function pumpMsg(now){
  if(onbT){hideMsgs();return}
+ if(PAUSE.on||choiceOpen)return
  // 읽다가 경보가 뜬 도감은 한 번만 대기열로 돌린다. 조향 중에는 중앙 시야부터 확보한다.
  const deferFact=!!S.intercept||(COARSE&&view.h<=360&&S.feeds.length>0)
  if(deferFact&&activeFact&&now<msgUntil){
@@ -3538,7 +3538,7 @@ function pumpMsg(now){
   $('banner').dataset.key=m.key
   $('bmain').textContent=m.main;$('bsub').textContent=m.sub||'';$('banner').style.opacity=1
   dockMessage($('banner'))
-  msgUntil=now+1700; banT=msgUntil
+  msgUntil=now+(m.key==='holdHelp'?3200:1700); banT=msgUntil
  }else{
   const nu=CODEX.count(),tot=CODEX.total()
   $('codex').innerHTML='<b>'+trk('◆ CODEX')+' '+nu+'/'+tot+' · '+esc(cName(m.type)||m.type)+'</b><span>'+esc(cFact(m.type)||'')+'</span>'
@@ -4027,7 +4027,7 @@ function update(dt){
   S.formIdx=nf;applyForm(nf);if(nf===2)S.bhAt=S.t   // 블랙홀이 된 순간 — 추격 적응 시간(huntRamp)의 기준
   // 새 동사는 '생애 첫 판'이 아니라 '쓸 수 있게 된 순간'에 가르쳐야 한다.
   // HINTS에 넣었더니 onboarded 플래그 때문에 재방문 플레이어는 영영 못 봤다(오너: 뭐가 달라진지 모르겠다).
-  if(nf===2&&prev<2)holdTipTimer=setTimeout(()=>{if(S.alive)banner(T(HOLD_TIP.m),T(COARSE?HOLD_TIP.st:HOLD_TIP.s),4)},1500)   // 죽은 뒤 결과 화면에 잔류하던 문제
+  if(nf===2&&prev<2)holdTipTimer=setTimeout(()=>{if(S.alive)banner(T(HOLD_TIP.m),T(COARSE?HOLD_TIP.st:HOLD_TIP.s),4,'holdHelp')},1500)   // 죽은 뒤 결과 화면에 잔류하던 문제
   // 블랙홀은 반드시 항성 붕괴를 거쳐야 한다 — 한 번에 뛰어넘어도(거대 천체 흡수) 초신성은 터진다.
   // 실제로도 별 단계를 건너뛰고 항성질량 블랙홀이 되는 경로는 없다.
   if(nf===2&&prev<2){if(prev===0){codexToast('mainsequence')}supernova()}
@@ -4821,7 +4821,25 @@ function clearSteering(){
  for(const k of Object.keys(keys))keys[k]=0
  captureInputs.clear();holdCap=false;joyEnd();clearChargeTouches();chargePress=null
 }
-function syncPause(){if(PAUSE.on)clearSteering();audioHold(PAUSE.on);syncGameplay();syncCoreResultFocus()}
+// 안내는 화면을 볼 수 있을 때, 연쇄는 직접 조종할 때만 시간이 흐른다.
+// 은하 중심 흡수 연출에는 안내가 보이지만 조작은 막힌다. 중첩된 정지는 한 번만 뺀다.
+let messagePausedAt=null,chainPausedAt=null
+function syncRunClocks(){
+ const now=performance.now(),blocked=PAUSE.on||choiceOpen
+ if(blocked)messagePausedAt??=now
+ else if(messagePausedAt!==null){
+  if(msgUntil)msgUntil+=now-messagePausedAt
+  messagePausedAt=null
+ }
+ if(blocked||coreFinishing())chainPausedAt??=now
+ else if(chainPausedAt!==null){
+  const held=now-chainPausedAt
+  if(S.comboAt)S.comboAt+=held
+  if(S.grazeAt)S.grazeAt+=held
+  chainPausedAt=null
+ }
+}
+function syncPause(){syncRunClocks();if(PAUSE.on)clearSteering();audioHold(PAUSE.on);syncGameplay();syncCoreResultFocus()}
 function focusFlight(){renderer.domElement.tabIndex=-1;renderer.domElement.focus({preventScroll:true})}
 function returnPointerFocus(e){
  // 키보드·보조기기의 활성화(detail 0)는 버튼에 초점을 남긴다.
@@ -5850,10 +5868,6 @@ function resetCoreResult(){
 }
 function continueAfterCore(){
  if(!PAUSE.result||PAUSE.interrupted)return
- const held=performance.now()-coreFinishTime
- // 콤보와 스침 연쇄는 실시간 타이머라 흡수 연출과 결과 화면의 대기 시간을 빼준다.
- if(S.comboAt)S.comboAt+=held
- if(S.grazeAt)S.grazeAt+=held
  resetCoreResult()
  syncPause()
  if(!PAUSE.on)focusFlight()
@@ -5861,6 +5875,8 @@ function continueAfterCore(){
 $('coreContinue').onclick=continueAfterCore
 $('coreRestart').onclick=()=>{if(PAUSE.result&&!PAUSE.interrupted)begin()}
 function begin(waitForInput=false){
+ messagePausedAt=chainPausedAt=null
+ S.comboAt=S.grazeAt=0
  syncCollection()
  PAUSE.intro=waitForInput||PAUSE.hidden
  AU.pursuit(null,false)
