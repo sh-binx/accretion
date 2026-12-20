@@ -5923,8 +5923,12 @@ function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(nu
   })
  }}
 $('startBtn').onclick=()=>{S.daily=null;begin()};$('retryBtn').onclick=()=>{
+ // 포커스가 남은 재시도 버튼의 Enter도 광고가 끝나기 전에는 다시 받지 않는다.
+ const over=$('over')
+ if(over.inert || S.alive)return
  const peak=S.peak
- PORTAL.midgameAd(()=>{begin();S.retryMass=peak})
+ over.inert=true
+ PORTAL.midgameAd(()=>{over.inert=false;begin();S.retryMass=peak})
 } // AGAIN — 자연스러운 휴지점에서만 광고(쿨다운 120s·워치독 15s)
 $('startBoard').onclick=e=>openBoard(false,e.currentTarget);$('overBoard').onclick=e=>openBoard(!!S.daily,e.currentTarget) // 게임오버 보드는 방금 모드 기준
 $('boardPlay').onclick=()=>{S.daily=null;begin()};$('boardClose').onclick=closeBoard
