@@ -30,7 +30,12 @@ try{
   await page.goto(origin+'/index.html?dev=1&lang=en&portal='+kind)
   await page.waitForFunction(()=>PORTAL.loadingSent && window.__acc)
   await page.click('#startBtn')
-  await page.keyboard.press('ArrowRight')
+  if(!away){
+   await page.keyboard.press('Shift')
+   await page.keyboard.press('Control+KeyD')
+   assert.deepEqual(await page.evaluate(()=>[!!onbT,!!pendingPullShift,S.t]),[true,false,0])
+  }
+  await page.keyboard.press(away?'ArrowRight':'Enter')
   await page.waitForFunction(()=>S.alive && S.t>0 && gpActive)
   await page.evaluate(()=>window.__acc.gameOver())
   await page.locator('#retryBtn').focus()
@@ -53,6 +58,17 @@ try{
     return [!!onbT,S.t,gpActive,starts]
    },leave==='blur'?'focus':'pageshow')
    assert.deepEqual(held,[true,0,false,1],kind+' 광고 중 이탈')
+  }
+  if(away){
+   // 화면 복귀 후 포커스 이동·브라우저 단축키·음소거는 비행 재개가 아니다.
+   const muted=await page.evaluate(()=>AU.muted)
+   const states=[]
+   for(const key of ['Shift+Tab','Alt','Control+KeyD','m']){
+    await page.keyboard.press(key)
+    states.push(await page.evaluate(()=>[!!onbT,!!gpActive,starts,!!pendingPullShift,AU.muted]))
+   }
+   console.log(kind,'복귀 직후',JSON.stringify(states))
+   assert.deepEqual(states,[muted,muted,muted,!muted].map(m=>[true,false,1,false,m]))
   }
   await page.keyboard.down('ArrowRight')
   assert.equal(await page.evaluate(()=>keys.ArrowRight),1)

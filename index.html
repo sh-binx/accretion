@@ -1275,7 +1275,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  <header class="choice-head"><h2 class="ct" id="choiceTitle" tabindex="-1">Evolve</h2><p class="cs" id="choiceSub"></p></header>
  <div class="cw" id="choiceWrap"></div>
 </section>
-<div id="onb"><div class="ob-t">HOW TO PLAY</div><div class="ob-r"><span id="obMoveK" class="kc"><b data-key>W</b><b data-key>A</b><b data-key>S</b><b data-key>D</b></span><i>steer</i></div><div class="ob-r"><span id="obDashK" class="kc"><b class="w">SPACE</b></span><i>dash</i></div><div class="ob-halo"><span style="color:#88ebcb">edible</span><span style="color:#ff8490">eats you</span><span style="color:#ffc477">shatters you</span></div><div class="ob-h" id="obGo">press any key to begin</div></div>
+<div id="onb"><div class="ob-t">HOW TO PLAY</div><div class="ob-r"><span id="obMoveK" class="kc"><b data-key>W</b><b data-key>A</b><b data-key>S</b><b data-key>D</b></span><i>steer</i></div><div class="ob-r"><span id="obDashK" class="kc"><b class="w">SPACE</b></span><i>dash</i></div><div class="ob-halo"><span style="color:#88ebcb">edible</span><span style="color:#ff8490">eats you</span><span style="color:#ffc477">shatters you</span></div><div class="ob-h" id="obGo">move or press Enter to begin</div></div>
 <div id="codex"></div>
 <button id="mute" inert type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="audible" d="M15 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="muted" d="m16 10 4 4m0-4-4 4"/></svg></button>
 <button id="pauseBtn" type="button" aria-label="Pause" aria-keyshortcuts="Escape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12m8-12v12"/></svg></button>
@@ -3197,7 +3197,7 @@ const keys={}
 let pendingPullShift=null,chargePress=null
 // e.code = 물리 키(레이아웃·IME 무관) — 한글 입력기에서도 WASD 작동(e.key면 ㅈㅁㄴㅇ로 들어와 실패)
 const typing=e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.target&&e.target.tagName)
-addEventListener('keydown',e=>{if(typing(e)||e.repeat||PAUSE.on||choiceOpen||coreFinishing()||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;keys[e.code]=1;if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault()})
+addEventListener('keydown',e=>{if(typing(e)||e.repeat||onbT||PAUSE.on||choiceOpen||coreFinishing()||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;keys[e.code]=1;if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault()})
 addEventListener('keyup',e=>{keys[e.code]=0})
 function setMouse(cx,cy){ndc.x=((cx-view.x)/view.w)*2-1;ndc.y=-((cy-view.y)/view.h)*2+1;ray.setFromCamera(ndc,cam);const hit=new THREE.Vector3();if(ray.ray.intersectPlane(plane,hit)){target.copy(hit);mouseActive=true}}
 // 마우스 조종은 제거했다(2026-07-28) — 시작 즉시 커서 위치로 끌려가 의도치 않게 움직였다.
@@ -3570,7 +3570,7 @@ const KO2={
  'QUASAR':'퀘이사','ULTRAMASSIVE':'극대질량',
  'EVOLVE':'진화',
  'edible':'먹을 수 있음','it eats you':'나를 먹는다','shatters you':'부딪히면 부서짐',
- 'press any key to begin':'아무 키나 눌러 시작','tap to begin':'탭해서 시작',
+ 'move or press Enter to begin':'이동 키 또는 Enter로 시작','tap to begin':'탭해서 시작',
  'HOW TO PLAY':'조작법','steer':'조종','dash':'대시','burst of speed':'순간 가속','eats you':'나를 먹는다','DRAG':'드래그',
  '⚡ CHARGED':'⚡ 충전 완료','SPACE dash · SHIFT pull · E wave':'스페이스 대시 · 시프트 당기기 · E 중력파','tap DASH · PULL · WAVE':'대시 · 당기기 · 중력파 버튼을 탭하라',
  '◉ PULL':'◉ 당기기','⚡ DASH':'⚡ 대시','◎ WAVE':'◎ 중력파','☄ JET':'☄ 제트','◍ HOLD':'◍ 붙잡기',
@@ -5712,6 +5712,11 @@ function hideOnboard(){
 }
 function acceptIntro(e){
  if(!onbT||PAUSE.interrupted||e.repeat)return
+ if(e.type==='keydown'){
+  // 포커스 이동, 단축키와 한글 조합 중에는 시작 안내를 유지한다.
+  if(typing(e)||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+  if(!/^(Arrow(Up|Down|Left|Right)|Key[WASDCEF]|Space|Enter|NumpadEnter)$/.test(e.code))return
+ }
  hideOnboard()
 }
 // 첫 터치 자체가 조이스틱에 들어가도록 touchstart의 버블 단계 전에 재개한다.
@@ -6286,6 +6291,10 @@ addEventListener('keydown',e=>{
    e.preventDefault()
    toggleFullscreen(screenStatus[PAUSE.manual?1:0],api)
   }else if(!coreFinishing())showPause(!PAUSE.manual)
+  return
+ }
+ if(onbT){
+  if(e.code==='KeyM'&&!PAUSE.interrupted&&!e.repeat&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)toggleSound()
   return
  }
  if(e.code==='Tab'&&(PAUSE.manual||PAUSE.result||choiceOpen)){
