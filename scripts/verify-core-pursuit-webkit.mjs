@@ -22,7 +22,7 @@ try{
   await page.goto('http://127.0.0.1:3040/index.html?dev=1&lang='+lang)
   // 오른쪽 은하 중심을 향하는 도중 동일 선상에 큰 포식자가 접근한다.
   // 첫 지시 직전까지 같은 입력이고, 이후 도주와 계속 접근을 비교한다.
-  const run=escape=>page.evaluate(escape=>{
+  const run=(escape,recover=false)=>page.evaluate(([escape,recover])=>{
    AU.muted=true
    const a=__acc
    a.begin();a.hideOnboard();a.clearField();a.setSpawn(false);clearFeats();a.setMass(16000)
@@ -39,17 +39,32 @@ try{
    const active={tier:S.tierIdx,danger:S.intercept===rival,line:$('drain').textContent,
     label:$('coreLabel').textContent,core:$('cval').textContent}
    keys.ArrowRight=!escape;keys.ArrowLeft=escape
-   let conflict=0,tidal=0
+   // 회피 방향에 작은 블랙홀을 놓고 실제 병합으로 퀘이사에 복귀한다.
+   const prey=recover?spawnObj('rival',7000,hole.position.x-3,z):null
+   if(prey)prey.vx=prey.vz=0
+   let conflict=0,tidal=0,restored=null
    for(let n=0;n<48&&S.alive;n++){
     a.step(.025,25);hud()
-    if(S.intercept||S.signal==='tidal'){
+    if(prey&&prey.eaten&&!restored){
+     restored={tier:S.tierIdx,objective:$('objectiveName').textContent,warning:$('drain').textContent,label:$('coreLabel').textContent,
+      core:$('cval').textContent,danger:!!S.intercept}
+    }
+    if(S.intercept||S.signal==='tidal'||S.flank){
      if(/[←↖↑↗→↘↓↙]/.test($('cval').textContent))conflict++
      if(!S.intercept&&S.signal==='tidal')tidal++
     }
    }
    clearSteering()
-   return {before,active,conflict,tidal,alive:S.alive,after:$('cval').textContent,peak:S.peak}
-  },escape)
+   return {restored,before,active,conflict,tidal,alive:S.alive,after:$('cval').textContent,peak:S.peak}
+  },[escape,recover])
+  const recovery=await run(true,true)
+  assert(recovery.active.tier===2&&recovery.restored?.tier===3&&recovery.restored.danger)
+  assert.match(recovery.restored.objective,/합체 가능|merger available/)
+  assert.match(recovery.restored.warning,/←/)
+  assert.equal(recovery.restored.label,lang==='ko'?'은하 중심':'Galactic core')
+  assert.match(recovery.restored.core,/^\d+$/)
+  assert(recovery.alive&&recovery.conflict===0)
+  assert.match(recovery.after,/^→ /)
   const safe=await run(true),lost=await run(false)
   console.log(width,lang,safe.active,safe.conflict,safe.tidal,safe.alive,safe.after,lost.alive)
   assert.deepEqual(safe.active,lost.active)
