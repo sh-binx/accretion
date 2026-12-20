@@ -12,9 +12,9 @@ try{
  const migration=process.argv.includes('--migration')
  const readError=process.argv.includes('--read-error')
  const windowLoss=process.argv.includes('--window')
- for(const mode of readError?['retryRead','localRead']:windowLoss?['window']:migration?['transfer','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
-  const core=mode==='coreRetry'||mode==='coreBest',lang=core||mode==='localRead'?'en':'ko'
-  const viewport=readError?{width:740,height:360}:settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
+ for(const mode of readError?['retryRead','localRead']:windowLoss?['window']:migration?['transfer','retryCopy','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
+  const core=mode==='coreRetry'||mode==='coreBest',lang=core||mode==='localRead'||mode==='retryCopy'?'en':'ko'
+  const viewport=readError||migration?{width:740,height:360}:settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
   page.setDefaultTimeout(8500)
   const errors=[]
@@ -53,7 +53,7 @@ try{
       setItem(k,v){
        if(!sessionStorage.recovered&&(
           (caseName==='transfer'&&['acc_best','acc_codex'].includes(k))||
-          (caseName==='noCopy'&&k==='acc_import_v1')))throw Error('QuotaExceededError')
+          (['noCopy','retryCopy'].includes(caseName)&&k==='acc_import_v1')))throw Error('QuotaExceededError')
        if((['best','coreBest'].includes(caseName)&&k==='acc_best')||
           (caseName==='coreBest'&&['acc_up','acc_runs'].includes(k))||
           (caseName==='partial'&&k==='acc_runs')||
@@ -77,6 +77,21 @@ try{
     if(mode==='late')await page.tap('#bootStatus button')
     await page.evaluate(()=>finishInit())
     await page.waitForFunction(()=>!!PORTAL.sdk)
+   }
+   if(!reopen&&['noMarker','noCopy','retryCopy'].includes(mode)){
+    await page.waitForFunction(()=>!document.querySelector('#start').inert||document.querySelector('#bootStatus .retryRead'))
+    const gate=await page.evaluate(()=>[document.querySelector('#start').inert,document.querySelectorAll('#bootStatus button:not([hidden])').length,localStorage.acc_dust,sessionStorage.getItem('acc_up')])
+    assert.deepEqual(gate,[true,2,'42',null],mode+' 이전 실패 시 기기 전용으로 자동 시작하지 않음')
+    const status=page.locator('#bootStatus')
+    assert.match(await status.innerText(),lang==='ko'?/옮기/:/transfer/i)
+    if(process.env.ORBIT_SHOTS)await page.screenshot({path:process.env.ORBIT_SHOTS+'/'+mode+'.png'})
+    await page.tap('#bootStatus .retryRead')
+    assert.equal(await status.locator('button').count(),2)
+    assert(await page.evaluate(()=>document.querySelector('#start').inert))
+    if(mode==='retryCopy'){
+     await page.evaluate(()=>sessionStorage.recovered='1')
+     await page.tap('#bootStatus .retryRead')
+    }else await page.tap('#bootStatus button:last-child')
    }
    if(readError){
     await page.waitForFunction(()=>window.readFailed)
@@ -279,10 +294,24 @@ try{
    await page.close()
    continue
   }
+  if(mode==='retryCopy'){
+   await page.tap('#startUp')
+   await page.tap('[data-up=head]')
+   assert.deepEqual(await page.evaluate(()=>[localStorage.acc_dust,sessionStorage.acc_dust]),['42','17'])
+   await open(true)
+   assert.deepEqual(await state(),{...expected,head:1,balance:17,dust:'✧ 17'})
+   assert.deepEqual(errors,[])
+   console.log(mode,'첫 이전 재시도 후 강화·잔액을 포털에서 복원')
+   await page.close()
+   continue
+  }
   if(['transfer','noCopy','noMarker'].includes(mode)){
    if(mode!=='transfer'){
     assert.deepEqual(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('acc_'))),[])
     assert.equal(await page.evaluate(()=>localStorage.getItem('acc_cg_migrated')),null)
+    await page.tap('#startUp')
+    await page.tap('[data-up=head]')
+    assert.deepEqual(await page.evaluate(()=>[localStorage.acc_dust,sessionStorage.getItem('acc_up')]),['17',null])
    }else{
     assert.deepEqual(await page.evaluate(()=>[sessionStorage.getItem('acc_best'),sessionStorage.getItem('acc_codex')]),[null,null])
     await page.tap('#startUp')
@@ -292,7 +321,7 @@ try{
    }
    await page.evaluate(()=>sessionStorage.recovered='1')
    await open(true)
-   assert.deepEqual(await state(),mode!=='transfer'?expected:{...expected,head:1,balance:17,dust:'✧ 17'},mode+' 이전 후 재접속')
+   assert.deepEqual(await state(),{...expected,head:1,balance:17,dust:'✧ 17'},mode+' 이전 후 재접속')
    assert.deepEqual(await page.evaluate(()=>[sessionStorage.acc_best,sessionStorage.acc_codex,sessionStorage.getItem('acc_import_v1')]),['100','star',null])
    if(mode==='transfer'){
     // 다른 빈 계정이 같은 기기의 이전 기록을 다시 가져오지 않는다.

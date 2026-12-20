@@ -5142,11 +5142,15 @@ function writeRecord(key,value,required=false){
   return false
  }
 }
-// false면 저장소를 열지 못한 상태로 유지하고 재시도 또는 기기 전용 플레이를 기다린다.
+// 읽기·이전 실패 시 저장 위치를 임의로 바꾸지 않고 선택을 기다린다.
+let undoMigration=false
 function connectProgress(){
  try{
   const data=PORTAL.sdk?.data
-  if(!data?.getItem||!data.setItem)return true
+  if(!data?.getItem||!data.setItem)return 'ready'
+  if(undoMigration){
+   try{localStorage.removeItem('acc_cg_migrated');undoMigration=false}catch{return 'transfer'}
+  }
   // 키 하나씩 빈칸을 채우면 다른 조종사의 잔액과 강화 단계가 섞인다.
   const records=recordKeys.map(k=>[k,data.getItem(k)??null])
   // 처음 한 번만 이 계정 안에 이전 사본을 둔다. 중간 실패 후에는 기기 값을 다시 섞지 않는다.
@@ -5172,11 +5176,11 @@ function connectProgress(){
     }
     // 한 기기에서 두 계정으로 복제되지 않도록 먼저 이전 표시를 확보한다.
     if(Object.keys(local).length){
-     try{localStorage.setItem('acc_cg_migrated','1')}catch{return true}
+     try{localStorage.setItem('acc_cg_migrated','1')}catch{return 'transfer'}
      try{data.setItem(backupKey,JSON.stringify(local))}
      catch{
-      localStorage.removeItem('acc_cg_migrated')
-      return true
+      try{localStorage.removeItem('acc_cg_migrated')}catch{undoMigration=true}
+      return 'transfer'
      }
      source=local
     }
@@ -5193,9 +5197,9 @@ function connectProgress(){
   if(source&&complete)data.removeItem(backupKey)
  }catch(error){
   // 계정 기록을 읽다 끊기면 기기 기록을 대신 열지 않는다. 이미 연결된 뒤의 정리 실패는 제외한다.
-  return !!portalData||error?.message==='dataModuleDisabled'
+  return portalData||error?.message==='dataModuleDisabled'?'ready':'read'
  }
- return true
+ return 'ready'
 }
 function savedSet(key){return new Set((readRecord(key)||'').split(',').filter(Boolean))}
 // 공유 로컬 저장에서 누적되는 항목만 합친다. 포털 계정의 기록에는 기기 값을 섞지 않는다.
@@ -6673,13 +6677,15 @@ if(PORTAL.kind==='cg'){
  localPlay.onclick=()=>{if(bootStatus.isConnected)restoreProgress()}
  function readProgress(){
   if(!bootStatus.isConnected)return
-  if(connectProgress()){restoreProgress();return}
+  const result=connectProgress()
+  if(result==='ready'){restoreProgress();return}
   const ko=LANG==='ko'
   offerLocalPlay(true)
   bootStatus.classList.add('readError')
   const retried=!!bootStatus.querySelector('.retryRead')
-  bootStatus.firstElementChild.textContent=ko
-   ?(retried?'아직 포털 기록을 읽을 수 없습니다.':'포털 기록을 불러오지 못했습니다.')
+  bootStatus.firstElementChild.textContent=result==='transfer'
+   ?(ko?'기기 기록을 포털로 옮기지 못했습니다.':'Could not transfer device progress to the portal.')
+   :ko?(retried?'아직 포털 기록을 읽을 수 없습니다.':'포털 기록을 불러오지 못했습니다.')
    :(retried?'Portal progress is still unavailable.':'Could not load portal progress.')
   if(retried)return
   const retry=document.createElement('button')
