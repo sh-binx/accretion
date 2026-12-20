@@ -10,7 +10,8 @@ try{
  const records=process.argv.includes('--records')
  const settlement=records||process.argv.includes('--settlement')
  const migration=process.argv.includes('--migration')
- for(const mode of migration?['transfer','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
+ const windowLoss=process.argv.includes('--window')
+ for(const mode of windowLoss?['window']:migration?['transfer','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
   const core=mode==='coreRetry'||mode==='coreBest',lang=core?'en':'ko'
   const viewport=settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
@@ -25,7 +26,7 @@ try{
    }
    if(!sessionStorage.seeded){
     sessionStorage.seeded='1'
-    if(['reject','mirror','existing','denied','wait','late','best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
+    if(['window','reject','mirror','existing','denied','wait','late','best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
      Object.assign(sessionStorage,{acc_scorever:'2',acc_best:'900',acc_dust:'85',acc_up:'{"head":1}',
       acc_codex:'rock,planet',acc_ach:'ignite',acc_runs:'5',acc_onboard:'1'})
     }
@@ -75,6 +76,42 @@ try{
     await page.waitForFunction(()=>!!PORTAL.sdk)
    }
    await page.waitForFunction(()=>!document.querySelector('#start').inert)
+  }
+  if(windowLoss){
+   await open()
+   await page.evaluate(()=>{
+    window.signals=[]
+    PORTAL.sdk.game.gameplayStart=()=>signals.push('play')
+    PORTAL.sdk.game.gameplayStop=()=>signals.push('stop')
+   })
+   await page.tap('#startBtn')
+   await page.waitForSelector('body.playing.intro')
+   await page.touchscreen.tap(422,195)
+   await page.waitForFunction(()=>S.alive&&S.t>0)
+   for(const event of ['blur','pagehide']){
+    await page.keyboard.down('ArrowRight')
+    const paused=await page.evaluate(event=>{
+     dispatchEvent(new Event(event))
+     dispatchEvent(new Event(event))
+     return [PAUSE.manual,gpActive,S.t,S.invT]
+    },event)
+    assert.deepEqual(paused.slice(0,2),[true,false],event+' 직후 정지')
+    await page.keyboard.up('ArrowRight')
+    await page.evaluate(event=>{
+     dispatchEvent(new Event(event==='blur'?'focus':'pageshow'))
+    },event)
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    assert.deepEqual(await page.evaluate(()=>[PAUSE.manual,gpActive,S.t,S.invT]),paused)
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'resumeBtn')
+    await page.tap('#resumeBtn')
+    await page.waitForFunction(t=>S.t>t&&gpActive,paused[2])
+    assert.equal(await page.evaluate(()=>steer().mag),0)
+   }
+   assert.deepEqual(await page.evaluate(()=>signals),['play','stop','play','stop','play'])
+   assert.deepEqual(errors,[])
+   console.log('창 이탈과 페이지 이탈, 중복 신호, 재개 후 조향 해제 통과')
+   await page.close()
+   continue
   }
   if(settlement){
    const finish=async core=>page.evaluate(({core,records})=>{

@@ -6218,7 +6218,14 @@ for(const [id,dismiss] of [['upScreen',closeUp],['board',closeBoard],['codexScre
   items[next].focus()
  })
 }
-addEventListener('blur',clearSteering)
+// 다른 창으로 옮겨도 화면이 보이면 visibilitychange가 오지 않을 수 있다.
+// 조향을 잃은 채 포식자가 다가오지 않도록 진행 중인 판만 멈춘다.
+function leaveFlight(){
+ clearSteering()
+ showPause(true)
+}
+addEventListener('blur',leaveFlight)
+addEventListener('pagehide',leaveFlight)
 const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
 addEventListener('keydown',e=>{
  if(e.code==='Tab')pendingPullShift=null

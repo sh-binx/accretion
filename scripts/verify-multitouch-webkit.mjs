@@ -182,7 +182,7 @@ try{
     },event)
     console.log(event,result)
     assert.deepEqual(result,[0,0,false,1,0,0])
-    if(event==='hidden'){
+    if(event==='hidden'||event==='blur'){
      const stopped=()=>page.evaluate(()=>[PAUSE.manual,gpActive,S.t,S.invT,document.activeElement.id])
      const before=await stopped()
      assert.deepEqual([before[0],before[1],before[4]],[true,false,'resumeBtn'])
