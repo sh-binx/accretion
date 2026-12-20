@@ -3079,7 +3079,10 @@ const PORTAL={
     document.head.appendChild(el)})
    if(this.kind==='cg'){await window.CrazyGames.SDK.init();this.sdk=window.CrazyGames.SDK;this.applyLocale()}
    else{await window.PokiSDK.init();this.sdk=window.PokiSDK}
-   if(this.loadingDone)this.loadingStop() // init보다 부팅이 빨랐던 경우 재생
+   if(this.loadingDone)this.loadingStop()
+   // Poki나 기기 기록으로 먼저 시작한 판은 SDK가 없을 때 시작 신호를 보낼 수 없었다.
+   // 연결 전 끝났거나 멈춘 판은 제외하고 현재 진행 중인 한 판만 알린다.
+   if(gpActive)this.gameplayStart()
   }catch(e){this.sdk=null;console.warn('[portal] SDK unavailable — local fallback',e)}
  },
  // CG 요건: 언어는 SDK의 사용자 locale을 따른다(없으면 영어). ?lang= 또는 사용자가 메뉴에서 직접 고른 언어가 우선.
@@ -4537,8 +4540,9 @@ function playerMass(m){
 }
 function hud(){
  hudText('mval',playerMass(S.mass))
- hudText('tier',L(S.formIdx<2?FORMS[S.formIdx].n:TIERS[Math.max(0,S.tierIdx)].n))
- const form=S.formIdx,tier=Math.max(0,S.tierIdx)
+ // 합체 질량은 즉시 반영된다. 진화 선택은 연출이 끝난 뒤 열고, 계기만 먼저 맞춘다.
+ const form=S.formIdx,tier=coreFinishing()?tierOf(S.mass):Math.max(0,S.tierIdx)
+ hudText('tier',L(form<2?FORMS[form].n:TIERS[tier].n))
  const next=form<2?FORMS[form+1]:TIERS[tier+1]
  const coreGoal=form===2&&tier>=3&&!coreEaten
  const lower=form===0?0:form===1?FORMS[0].max:tier===0?FORMS[1].max:TIERS[tier-1].max

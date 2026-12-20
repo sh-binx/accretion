@@ -35,6 +35,12 @@ try{
     return [S.flareCount,S.waveCount,S.energy,coreEaten]
    },action)
    assert.deepEqual(fired,action==='jet'?[1,0,0,true]:[0,1,0,true])
+   const merger=await page.evaluate(()=>{
+    hud()
+    return [$('tier').textContent,$('objectiveName').textContent,$('objectiveAt').textContent,S.tierIdx]
+   })
+   // 진화 선택은 합체 연출 뒤에 열되, 연출 중에도 계기는 합체 후 질량을 따른다.
+   assert.deepEqual(merger,lang==='ko'?['극대질량','은하 중심 흡수 완료','',3]:['ULTRAMASSIVE','Galactic core consumed','',3])
    for(let i=0;i<4;i++){
     const choice=await page.evaluate(()=>{updateCoreCompletion(1);return choiceOpen})
     if(!choice)break

@@ -1,102 +1,92 @@
-# ACCRETION — 포털 제출 가이드 (v1.0.0, 2026-09-26)
+# ACCRETION 포털 제출 자료
 
-빌드·SDK·에셋은 준비 완료. **계정 단계만 오너가 수행**한다. (이전판은 prototype 3.2 기준 — 크기·검증 수·에셋이 모두 낡아 전면 교체했다.)
+**2026년 12월 20일 · v1.1.1 · 내부 후보**
 
-## 1. 제출 패키지
+게임과 소개문, 플레이 컷은 아래 후보를 기준으로 관리한다. 업로드와 공개는 하지 않았다. 포털 심사 상태와 최종 광고·저장 동작은 실제 채널에서 따로 확인해야 한다.
 
-```bash
-cd ~/dev/accretion && sh scripts/package.sh
-```
-- 산출: **`dist/accretion-submission.zip`** — zip 루트에 `index.html` + `three.min.js` 2파일(폴더 없음, 상대 경로만)
-- 실측(2026-09-26): zip **286KB** · 풀면 index.html 339KB + three.min.js 603KB = **약 0.94MB**. 폰트(Anton·Martian Mono)·셰이더·텍스처는 전부 인라인/절차 생성.
-- 포털 빌드는 GitHub Pages 전용 메타(canonical·og·twitter·site_name)를 뺀다.
-- 스크립트 끝에서 **스모크 테스트**가 자동으로 돈다(`scripts/verify-package.mjs`): 임시 폴더에 풀어 3040–3044 중 빈 포트로 띄우고 실제 플레이 → 404 0 · 콘솔 에러 0 · 외부 요청 0 · 치트 훅 없음.
-- ⚠️ `index.html` 한 파일만 zip 하면 **부팅하지 않는다**(three.min.js 404 → `THREE is not defined`, 2026-09-26 실측). 반드시 위 스크립트를 쓴다.
+## 게임 소개
 
-## 2. 포털 연동 상태
+**ACCRETION** · 싱글플레이 우주 생존 아케이드 · 한국어와 영어 · 키보드와 터치
 
-단일 빌드가 호스트로 자동 판별한다(`*crazygames*` → CrazyGames SDK v3 · `*poki-gdn*`/`poki.com` → Poki SDK v2 · 그 외 → 로컬 no-op). QA 강제: `?portal=cg|poki|local`.
+> 작은 원시별로 출발해 은하 중심을 삼키세요. 먹이를 쫓을 때는 더 큰 블랙홀의 중력에 빨려 들어가지 않도록 조심하세요.
 
-| 항목 | 상태 |
-|---|---|
-| 로딩 완료 신호 | 첫 프레임 렌더 직후 |
-| gameplayStart / Stop | 판 시작·종료 + **탭 숨김·세로 회전 차단 때 Stop, 복귀 때 Start**(연속 중복 없음) |
-| 미드게임 광고 | AGAIN 버튼에서만(자연 휴지점) · 쿨다운 120s · 워치독 15s · 광고 중 메뉴 잠금 |
-| 광고 뮤트 | **`adStarted` 시점에** 뮤트, 끝나면 원래 상태로 복원(요청만 하고 안 채워지면 소리를 끊지 않는다) |
-| 리워디드 광고 | 어댑터만 있음 — **게임 내 배치는 없다(오너 결정 대기)** |
-| 언어 | CrazyGames 에선 `SDK.user.systemInfo.locale` 을 따른다(ko → 한국어, 그 외 영어). 사용자가 메뉴에서 고른 언어·`?lang=` 이 우선 |
-| Progress Save | CG Data Module 8키 + localStorage 미러 |
-| 사이트락 | localhost · sh-binx.github.io · CG 도메인군(`crazygames.com` 서브도메인·국가 TLD·앱 origin) · poki.com / poki-gdn.com / poki.dev 만 부팅 |
-| 외부 네트워크 | **0건**(포털 SDK 제외). 글로벌 리더보드는 출시 빌드에서 꺼져 있다 — 아래 3 |
-| 치트 훅 | `?dev=1` 정확히 일치할 때만 `window.__acc`. 프로덕션·`?device=` 등에선 undefined(실측) |
-| iOS 오디오 | 전화·알림으로 끊긴 AudioContext 를 다음 touchend 에서 재개 |
+초승달 표시가 붙은 천체를 따라가 질량을 키우세요. 위험을 가까스로 피하면 기술에 쓸 에너지가 찹니다. 눈앞의 먹이를 당길지, 포식자를 밀어낼 중력파를 남겨 둘지 결정하세요.
 
-## 3. 리더보드 — 출시 빌드에서 OFF (2026-09-26 오너 결정)
+블랙홀이 되면 먹이를 궤도에 붙잡아 천천히 흡수할 수 있습니다. 퀘이사로 성장하면 제트가 열리고 은하 중심과 합칠 수 있습니다. 중심을 삼킨 뒤에는 그 판을 계속해 최고 기록에 도전하거나 새로 시작할 수 있습니다.
 
-- `index.html` 의 `LB_ENABLED=false` 한 줄. 보드 입구·순위 줄·"board offline"·파일럿 이름 칸이 전부 숨겨지고 Supabase 요청 0건.
-- 이유: 백엔드(nova-surge 공유 Supabase)가 비활성(INACTIVE·NXDOMAIN) · Poki 는 외부 요청 기본 차단 · CG 는 자체 백엔드면 userId 연동과 개인정보 고지가 필요.
-- **개인 최고점(BEST)은 로컬에 남는다.** 부활 방법은 `accretion-wiki/decisions/2026-09-26-release-build.md`.
+## English listing
 
-## 4. 복붙 메타데이터 (EN)
+**ACCRETION** · Single-player arcade survival · Space, black holes, action, science
 
-| 필드 | 값 |
-|---|---|
-| Title | **ACCRETION** |
-| Tagline | become the black hole |
-| Short description | Start as a collapsing cloud core. End as a TON 618-class giant. Real astrophysics is the rule set, not the flavour. |
-| Category | Arcade / Casual (.io 아님 — 싱글 플레이) |
-| Tags | black hole, space, physics, educational, arcade, survival, science, atmospheric, single player |
-| Controls | **WASD / arrows / drag — steer · SPACE — dash · SHIFT — pull · E — wave · C (hold) — bank into orbit · F — jet** (hold & jet unlock as you grow). Mobile: drag to steer, on-screen DASH / PULL / WAVE / HOLD / JET buttons. |
-| Orientation | **Phones: landscape only**(세로면 회전 안내가 뜨고 일시정지) · Desktop: 아무 비율 |
-| Languages | English, 한국어(전 화면 — `verify-ko` 가 남은 영어 0건을 강제) |
-| Players | 1 |
-| Age | All ages |
+> Grow from a protostar into a black hole. Dodge predators, bend matter into orbit and swallow the heart of a galaxy.
 
-### Long description (EN)
+Follow the crescent marks to find bodies you can consume. Skim past a predator to charge your abilities. Spend that charge pulling in a meal, or save it for a wave that can push a bigger rival away.
 
-> You begin as a protostar — a collapsing cloud core, not yet a star — and end as a TON 618-class giant.
->
-> Feeding carries you through a real stellar life cycle: ignite into a main-sequence star, collapse only once you pass 40 solar masses, become a black hole, and light relativistic jets at quasar mass.
->
-> Real astrophysics is the rule set, not the flavour. The Eddington limit throttles how fast you can eat, so late growth has to come from merging with rival black holes. Cross into a larger hole's tidal zone and it strips your mass — but you can still tear free, because only the event horizon is final. Swallowing a body your own size takes time, the way an actual tidal disruption event does. Once you are a black hole you can bank prey into an accretion disk instead of swallowing it — slower, but worth far more.
->
-> A 39-entry science codex logs everything you meet, 20 awards track how you play, daily modifiers reshuffle the field, and an APEX rival hunts you once you reach black-hole tier.
+Once you become a black hole, hold prey in orbit to feed over time. Choose how to evolve as you grow. Reach quasar mass to fire jets and take on the galactic core. After the merger, keep growing for a higher score or start a new run.
 
-### 한국어 소개
+**Controls** — Steer with WASD or the arrow keys. Space dashes, Shift pulls on release and E sends out a wave. Hold C to bank prey after becoming a black hole. Press F to fire jets as a quasar. On touchscreens, drag to steer and use a second finger for abilities. Play in portrait or landscape.
 
-> 아직 별이 되지 못한 붕괴하는 구름 핵으로 시작해 TON 618급 거대 블랙홀로 끝난다.
->
-> 먹으며 실제 항성의 일생을 통과한다 — 주계열성으로 점화하고, 40 태양질량을 넘어야 비로소 붕괴해 블랙홀이 되고, 퀘이사 질량에서 상대론적 제트가 켜진다.
->
-> 실제 천체물리가 곧 규칙이다. 에딩턴 한계가 먹는 속도를 억제하므로 후반 성장은 라이벌 블랙홀과의 병합에서 나온다. 더 큰 블랙홀의 조석 영역에 들어가면 질량을 뜯기지만 벗어날 수 있다 — 되돌릴 수 없는 것은 사건의 지평선 안쪽뿐이다. 블랙홀이 되면 먹이를 곧장 삼키는 대신 강착원반에 붙잡아 쌓을 수 있다 — 느리지만 훨씬 많이 번다.
+## 조작과 진행
 
-## 5. 에셋 (`press/`, 전부 v1.0.0 현재 빌드에서 촬영)
-
-| 파일 | 규격 | 용도 |
+|기능|키보드|화면 조작|
 |---|---|---|
-| `cover-1920x1080.png` | 16:9 | CG 가로 커버(필수) |
-| `cover-800x1200.png` | 2:3 | CG 세로 커버(필수) |
-| `cover-800x800.png` | 1:1 | CG 정사각 커버(필수) |
-| `accretion-trailer-1920x1080.mp4` | 16.8s · 30fps · 무음 · 13.9MB | CG 가로 프리뷰 영상(필수) |
-| `accretion-trailer-1080x1620.mp4` | 16.8s · 30fps · 무음 · 9.4MB | CG 세로 프리뷰 영상(필수) |
-| `screenshot-01…06-*.jpg` | 1920×1080 | 원시별 · 점화 · 초신성 · 렌징 · 퀘이사 제트 · 포식자 |
+|이동 · Steer|WASD 또는 방향키|터치 드래그|
+|대시 · Dash|Space|Dash|
+|당기기 · Pull|Shift를 눌렀다가 놓기|Pull|
+|중력파 · Wave|E|Wave|
+|궤도에 붙잡기 · Hold|블랙홀부터 C 길게 누르기|Hold 길게 누르기|
+|제트 · Jet|퀘이사부터 F|Jet|
+|진화 선택 · Evolve|1, 2, 3|원하는 카드 선택|
+|일시정지 · Pause|Esc. 전체 화면에서는 먼저 전체 화면 해제|일시정지 단추|
+|소리 · Sound|M|소리 단추|
 
-- 커버: 제목 외 문구 없음 · 테두리·아이콘·블랙바 없음. 게임 엔진에서 렌더한 **렌징 블랙홀 + 별의 일생 아크**(암석→행성→항성→적색거성→백색왜성→펄서) — Holey.io 류(도시를 먹는 구멍)와 첫눈에 구별되게.
-- 영상: **첫 프레임 = 가로/세로 커버**(차이 평균 1.0/255) → 0.5s 크로스페이드 → 원시별 · 점화 · 초신성 · 블랙홀 렌징 · 퀘이사 제트. GPU 헤드리스 실시간 캡처(CDP screencast, 약 98fps 수집 → 30fps CFR) — **게임 시간 = 영상 시간, 빨리감기 없음**. 커서·소리·"Play now" 없음.
-- 재촬영: 커버는 엔진 플레이트(4K)에서 비율별로 잘라 워드마크를 얹는 방식, 영상은 세그먼트별 `?dev=1` 훅으로 상황을 만든 뒤 실제 조종(자동 조준)으로 찍었다.
+- 휴대폰 세로와 가로를 모두 지원한다. 조향 중 다른 손가락으로 기술을 사용할 수 있다.
+- 게임 내 질량 3에서 주계열성, 40에서 블랙홀, 12,000에서 퀘이사가 된다. 은하 중심에 들어가는 순간 퀘이사 이상이어야 합체한다. 조석력으로 질량을 잃으면 먼저 빠져나와 회복해야 한다. 수치는 게임 규칙이며 실제 천체의 진화 모형으로 소개하지 않는다.
 
-## 6. 검증 (제출 전 한 번 더)
+## 플레이 컷
 
-```bash
-sh scripts/serve.sh &                      # 3040
-for f in scripts/verify-*.mjs; do node $f || echo "FAIL $f"; done   # verify-package 는 zip 경로 필요 → package.sh 가 돌린다
-sh scripts/package.sh                      # zip + 스모크
+[현행 플레이 컷 6장](press/current/)은 모두 1920×1080 JPG다. 첫 이미지에는 [블랙홀로 붕괴하는 장면](press/current/03-collapse.jpg)을 권한다. 여러 종류의 천체와 빛의 휘어짐, 플레이어의 위치가 한 장에 보인다.
+
+|장면|게임 시간|보이는 것|
+|---|---:|---|
+|[원시별](press/current/01-protostar.jpg)|0.32초|작은 원시별과 흡수 가능한 천체|
+|[주계열성](press/current/02-main-sequence.jpg)|9.38초|항성, 혜성, 다음 성장 목표|
+|[붕괴](press/current/03-collapse.jpg)|11.22초|블랙홀과 새로 열린 붙잡기|
+|[렌징](press/current/04-lensing.jpg)|21.63초|휘어진 배경과 흡수 흐름|
+|[초대질량](press/current/05-supermassive.jpg)|24.62초|성단과 다음 목표|
+|[퀘이사](press/current/06-quasar.jpg)|37.33초|제트 단추와 은하 중심 목표|
+
+12월 20일 ZIP `63397a6de581`의 영문 화면을 WebKit에서 촬영했다. 개발자 기능 없이 게임 상태를 읽어 키보드 입력을 고른 자동 플레이 한 판이다. 난수, 시간, 질량을 바꾸지 않았다. 초행자 소요 시간이나 재미를 뜻하지 않는다. 이후 수정한 포털 연결 시점과 은하 중심 흡수 직후는 위 여섯 장면에 포함되지 않는다.
+
+[9월 자료](press/archive-20260926/)는 구판 커버 3장, 영상 2개와 게임 화면 6장의 보관용 사본이다. 두 영상 모두 8초 지점에서 구판 배경과 조작부를 확인했다. 새 제출에 혼용하지 않는다.
+
+## 패키지 확인
+
+현재 작업 브랜치의 루트에서 실행한다. Node.js와 Playwright WebKit이 필요하다.
+
+```sh
+sh scripts/package.sh
+shasum -a 256 dist/accretion-submission.zip
+unzip -l dist/accretion-submission.zip
 ```
 
-## 7. 남은 것 — 오너만 가능
+- 이번 검증 ZIP은 1,004,756바이트, SHA-256은 `b1b4522fc99a5d7c398016b830fa0599e88d4000c1bf3da9532e8739a7a4710f`다. 다시 묶을 때 항목 시각에 따라 해시가 달라질 수 있다.
+- 루트에 `index.html` 1,338,109바이트와 `three.min.js` 603,445바이트가 있다. HTML에는 제목 그림, 글꼴과 고지가 들어간다. Pages 및 홈 화면 설치용 메타는 제외한다.
+- 로컬 호스트에서만 정확한 `dev=1` 인자로 검사 도구가 켜진다. 포털 업로드에는 별도 검사 주소를 넣지 않는다.
+- 패키지 검사 15건을 통과했다. 외부 요청 0건은 로컬 부팅 검사 결과다. 실제 포털은 플랫폼 SDK를 요청한다.
+- 시뮬레이션을 다시 해야 할 때는 해당 변경과 연결되는 항목만 선택한다. 아래 인자는 ZIP을 새 디렉터리에 압축 해제한 경로다.
 
-- [ ] **CrazyGames** — developer.crazygames.com 로그인 → 게임 등록 → `dist/accretion-submission.zip` 업로드 → 위 메타·커버 3종·영상 2종 → QA 프리뷰에서 SDK 항목 점등 확인 → 제출
-- [ ] **Poki** — poki.com/developers 제출(CG 트랙션 후가 현실적 — daehee-wiki games/portals.md)
-- [ ] **실기기 확인** — iPhone/Android 가로: 드래그 조종 + HOLD 멀티터치(한 손가락 조종 중 다른 손가락으로 ◍ HOLD), 제트 뒤 프레임, 첫 탭 소리
-- [ ] 리워디드 광고를 둘지·어디에 둘지(현재 없음)
-- [ ] 리더보드 부활 여부(부활 시 백엔드 복구 + CG userId 연동 + 개인정보 고지 필요)
+|변경 범위|검사|
+|---|---|
+|SDK 도착 시점과 플레이 시작·중지|node scripts/verify-portal-start-webkit.mjs 폴더|
+|창 이탈과 복귀|node scripts/verify-portal-progress-webkit.mjs 폴더 --window|
+|계정 이전과 부분 저장 실패|node scripts/verify-portal-progress-webkit.mjs 폴더 --migration|
+|중심 흡수 직후 등급과 보상|node scripts/verify-core-ledger-webkit.mjs 폴더|
+
+## 포털별 동작과 남은 판단
+
+- CrazyGames는 SDK v3로 초기화한다. 계정 데이터 모듈이 연결되면 기록 13개 항목을 계정별로 다룬다. 빈 계정으로 처음 옮길 때는 이전용 사본을 사용한다. 계정 전환 중 다른 사람의 잔액이나 강화를 빈칸에 섞지 않는다. 연결 대기 4초 뒤에는 이 기기에서만 플레이할 수 있다. 이 선택 뒤 늦게 연결돼도 도중에 계정 기록으로 바꾸지 않는다.
+- Poki는 poki.com과 poki-gdn 호스트에서 SDK v2를 사용한다. 기기 저장을 사용하며 공개 순위표는 두 채널 모두 꺼져 있다. 로컬 검사에서는 모의 SDK만 연결했다.
+- 창을 떠나 일시정지한 판은 직접 재개해야 한다. 포털 연결 전에 출발했다면 연결 직후에 현재 진행 중인 판만 시작을 알린다.
+- 중간 광고는 패배 후 재도전에서만 요청한다. 간격은 120초, 시작 전 응답 대기는 15초, 시작 후 종료 대기는 90초다. 광고 시작 신호에 음소거하고 끝나면 복원한다. 보상형 광고는 실제 플레이에 배치하지 않았다.
+- 공개 전에 실제 포털 저장과 재접속, 광고 중단·복귀, 기기별 음향, 초행 관찰, 사용권과 채널별 자료를 확인해야 한다. 커버와 영상은 현행판으로 준비한다. 기존 운영판과 이전 패키지를 유지하고 최종 후보별로 복구 경로를 점검한다.
