@@ -4516,8 +4516,25 @@ function coreEscape(){
  const limit=coreBoundary(rad(S.mass))+flightSpeed()*.65
  return (c.x-p.x)**2+(c.z-p.z)**2<limit*limit
 }
+// 승급선 직전에는 반올림으로 현재 질량과 목표가 같아 보이지 않게 한다.
+// 예: 퀘이사에서 막 강등된 11,999.94를 12.0K로 표시하면 합체 가능 여부를 오판한다.
+const promotionMasses=[...FORMS.slice(0,-1),...TIERS.slice(0,-1)].map(t=>t.max)
+const wholeMass=new Intl.NumberFormat('en-US',{maximumFractionDigits:0})
+function nearPromotion(m,goal){
+ return m<goal&&goal-m<=(goal>=1000?50:goal>=10?.5:.05)
+}
+function playerMass(m){
+ for(const goal of promotionMasses){
+  if(m>=goal)continue
+  if(!nearPromotion(m,goal))break
+  if(goal>=1000)return wholeMass.format(Math.floor(m))
+  const unit=goal>=10?10:100
+  return String(Math.floor(m*unit)/unit)
+ }
+ return m<1?m.toFixed(2):fmtBig(m)
+}
 function hud(){
- hudText('mval',S.mass<1?S.mass.toFixed(2):fmtBig(S.mass))
+ hudText('mval',playerMass(S.mass))
  hudText('tier',L(S.formIdx<2?FORMS[S.formIdx].n:TIERS[Math.max(0,S.tierIdx)].n))
  const form=S.formIdx,tier=Math.max(0,S.tierIdx)
  const next=form<2?FORMS[form+1]:TIERS[tier+1]
@@ -4528,7 +4545,8 @@ function hud(){
  const deferBearing=S.intercept||S.signal==='tidal'||S.flank
  const coreObjective=deferBearing?{ko:'은하 중심 합체 가능',en:'Core merger available'}:'Consume the galactic core'
  hudText('objectiveName',coreGoal?L(coreObjective):next?L('Next: ')+L(next.n):L(coreEaten?'Galactic core consumed':'Keep growing'))
- hudText('objectiveAt',coreGoal?'':next?fmtBig(goal)+' M☉':'')
+ const targetMass=goal>=1000&&nearPromotion(S.mass,goal)?wholeMass.format(goal):fmtBig(goal)
+ hudText('objectiveAt',coreGoal||!next?'':targetMass+' M☉')
  const ko=LANG==='ko',sig=S.signal
  let line
  const danger=S.intercept,exitCore=!danger&&coreEscape()
@@ -4607,7 +4625,7 @@ function hud(){
  $('massbar').classList.toggle('core-goal',coreGoal)
  hudText('tval',S.t.toFixed(1)+'s')
  hudText('sval',S.score.toLocaleString())
- hudText('pval',fmtBig(S.peak))
+ hudText('pval',playerMass(S.peak))
  const fw=$('feedwrap')
  // FORCE_UI: 감사용. hud()가 매 프레임 .on을 지워 DEVOURING 게이지는 겹침 감사를 한 번도 못 받았다.
  if(S.feeds.length||FORCE_UI){fw.classList.add('on')
@@ -5639,7 +5657,7 @@ function updateCoreCompletion(dt){
  if(S.score>STATS.best)STATS.best=S.score
  refreshStrip()
  $('coreResultStat').innerHTML=[
-  ['Time',S.t.toFixed(1)+(LANG==='ko'?'초':'s')],['Peak mass',fmtBig(S.peak)+' M☉'],['Score',S.score.toLocaleString(LANG)]
+  ['Time',S.t.toFixed(1)+(LANG==='ko'?'초':'s')],['Peak mass',playerMass(S.peak)+' M☉'],['Score',S.score.toLocaleString(LANG)]
  ].map(([label,value])=>'<div><dt>'+L(label)+'</dt><dd>'+value+'</dd></div>').join('')
  $('coreResultBoons').replaceChildren(...(S.boons.length?S.boons.map(b=>L(b.n)):[L('None')]).map(name=>{
   const li=document.createElement('li');li.textContent=name;return li
@@ -5831,7 +5849,7 @@ function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(nu
  reportLoss(cause,byMass,source,attacker)
  S.intercept=null
  $('overStat').innerHTML=[
-  ['Score',S.score.toLocaleString()],['Peak mass',fmtBig(S.peak)+' M☉'],['Best combo','×'+S.comboMax],['Time',S.t.toFixed(1)+'s']
+  ['Score',S.score.toLocaleString()],['Peak mass',playerMass(S.peak)+' M☉'],['Best combo','×'+S.comboMax],['Time',S.t.toFixed(1)+'s']
  ].map(([k,v])=>'<div><dt>'+L(k)+'</dt><dd>'+v+'</dd></div>').join('')
  $('resultTier').textContent=L(S.formIdx===2?TIERS[Math.max(0,tierOf(S.peak))].n:FORMS[S.formIdx].n)
  $('over').classList.remove('off');$('overTitle').focus({preventScroll:true});refreshCodexBtn() // 이번 런 발견 반영
