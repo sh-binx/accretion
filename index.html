@@ -4645,7 +4645,10 @@ function hud(){
    // 등급 하락 시에도 잠금과 접근 위험을 구분한다. 거리는 합체 판정선까지다.
    hudText('coreLabel',ready||unsafe?L('Galactic core'):L({ko:'중심 · 잠김',en:'Core locked'}))
    const remaining=gap<1?'<1':fmtBig(gap)
-   hudText('cval',unsafe?L({ko:'접근 위험',en:'Keep out'}):gl+' '+remaining)
+   // 포식자에게서 도망치는 동안 잠긴 중심의 방위를 또 다른 이동 지시로 읽지 않게 한다.
+   // 일단 추격권을 벗어나도 조석 경고가 끝날 때까지는 거리만 유지한다.
+   const deferBearing=!ready&&(danger||sig==='tidal'||flank)
+   hudText('cval',unsafe?L({ko:'접근 위험',en:'Keep out'}):deferBearing?remaining:gl+' '+remaining)
    $('cval').style.color=ready?'#7bed4a':unsafe?'#ff9c95':'#ffcf4a'}}   // 삼킬 수 있을 만큼 크면 초록
  const cel=$('combo'),active=comboOn()   // 1400ms 하드코딩이 MAD 보온(+60%)·FRENZY 모드를 무시해, 콤보가 살아 있는데 표시만 사라졌다
  cel.style.opacity=active?1:0
