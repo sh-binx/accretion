@@ -5087,22 +5087,48 @@ function connectProgress(){
   if(!data?.getItem||!data.setItem)return
   // 키 하나씩 빈칸을 채우면 다른 조종사의 잔액과 강화 단계가 섞인다.
   const records=recordKeys.map(k=>[k,data.getItem(k)??null])
-  const empty=records.every(([,v])=>v===null)
-  let migrate=false
-  try{migrate=empty&&localStorage.getItem('acc_cg_migrated')!=='1'}catch{}
-  const previous=migrate?new Map(recordKeys.map(k=>[k,readRecord(k)])):null
+  // 처음 한 번만 이 계정 안에 이전 사본을 둔다. 중간 실패 후에는 기기 값을 다시 섞지 않는다.
+  const backupKey='acc_import_v1'
+  const backup=data.getItem(backupKey)
+  let source=null
+  if(backup!=null){
+   try{source=JSON.parse(backup)}catch{}
+  }else if(records.every(([,v])=>v===null)){
+   let migrate=false
+   try{migrate=localStorage.getItem('acc_cg_migrated')!=='1'}catch{}
+   if(migrate){
+    const local=Object.fromEntries(recordKeys.map(k=>[k,readRecord(k)]).filter(([,v])=>v!=null))
+    if(local.acc_scorever!==SCOREVER){
+     delete local.acc_best
+     delete local.acc_rank
+    }
+    if(local.acc_up!=null||local.acc_dust!=null||local.acc_streak!=null){
+     const levels=metaGet(),balance=dustBal()
+     if(!levels._streak&&local.acc_streak)levels._streak=local.acc_streak
+     local.acc_up=JSON.stringify({...levels,_dust:balance})
+     local.acc_dust=String(balance)
+    }
+    // 한 기기에서 두 계정으로 복제되지 않도록 먼저 이전 표시를 확보한다.
+    if(Object.keys(local).length){
+     localStorage.setItem('acc_cg_migrated','1')
+     try{data.setItem(backupKey,JSON.stringify(local))}
+     catch{
+      localStorage.removeItem('acc_cg_migrated')
+      return
+     }
+     source=local
+    }
+   }
+  }
   portalData=data
-  if(migrate&&(previous.get('acc_up')!=null||previous.get('acc_dust')!=null)){
-   // 이전 기기의 두 값을 함께 옮기기 전에는 다른 키로 빈 계정을 초기화하지 않는다.
-   if(!storeEconomy(metaGet(),dustBal(),true)){portalData=null;return}
-  }
+  let complete=true
   for(const [key,value] of records){
-   if(migrate&&(key==='acc_up'||key==='acc_dust')&&sessionRecords.has(key))continue
-   const local=previous?.get(key)
-   if(local!=null)writeRecord(key,local)
-   else sessionRecords.set(key,value)
+   // 이전 도중 달성한 최고점이나 새로 구매한 강화가 우선한다.
+   if(value===null&&typeof source?.[key]==='string'){
+    if(!writeRecord(key,source[key]))complete=false
+   }else sessionRecords.set(key,value)
   }
-  if(migrate)try{localStorage.setItem('acc_cg_migrated','1')}catch{}
+  if(source&&complete)data.removeItem(backupKey)
  }catch{/* 비활성화된 데이터 모듈에서는 로컬 저장을 유지한다 */}
 }
 function savedSet(key){return new Set((readRecord(key)||'').split(',').filter(Boolean))}

@@ -9,7 +9,8 @@ const site='http://127.0.0.1:3040'
 try{
  const records=process.argv.includes('--records')
  const settlement=records||process.argv.includes('--settlement')
- for(const mode of records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
+ const migration=process.argv.includes('--migration')
+ for(const mode of migration?['transfer','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
   const core=mode==='coreRetry'||mode==='coreBest',lang=core?'en':'ko'
   const viewport=settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
@@ -30,6 +31,13 @@ try{
     }
     Object.assign(localStorage,{acc_scorever:'2',acc_best:'100',acc_dust:'42',acc_codex:'star',acc_skin:'solar'})
    }
+   if(mode==='noMarker'&&!sessionStorage.recovered){
+    const set=Storage.prototype.setItem
+    Storage.prototype.setItem=function(k,v){
+     if(this===localStorage&&k==='acc_cg_migrated')throw new DOMException('full','QuotaExceededError')
+     return set.call(this,k,v)
+    }
+   }
    if(mode==='denied'||mode==='localDenied')Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError')}})
   },mode)
   await page.route(/^https?:/,route=>{
@@ -39,6 +47,9 @@ try{
      window.CrazyGames={SDK:{init:()=>new Promise(r=>window.finishInit=r),game:{loadingStop(){}},data:{
       getItem(k){if(caseName==='disabled')throw Error('dataModuleDisabled');return sessionStorage.getItem(k)},
       setItem(k,v){
+       if(!sessionStorage.recovered&&(
+          (caseName==='transfer'&&['acc_best','acc_codex'].includes(k))||
+          (caseName==='noCopy'&&k==='acc_import_v1')))throw Error('QuotaExceededError')
        if((['best','coreBest'].includes(caseName)&&k==='acc_best')||
           (caseName==='coreBest'&&['acc_up','acc_runs'].includes(k))||
           (caseName==='partial'&&k==='acc_runs')||
@@ -167,6 +178,33 @@ try{
    continue
   }
   assert.deepEqual(await state(),expected,mode+' 시작 기록')
+  if(['transfer','noCopy','noMarker'].includes(mode)){
+   if(mode!=='transfer'){
+    assert.deepEqual(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('acc_'))),[])
+    assert.equal(await page.evaluate(()=>localStorage.getItem('acc_cg_migrated')),null)
+   }else{
+    assert.deepEqual(await page.evaluate(()=>[sessionStorage.getItem('acc_best'),sessionStorage.getItem('acc_codex')]),[null,null])
+    await page.tap('#startUp')
+    await page.tap('[data-up=head]')
+    assert.equal((await state()).balance,17)
+    await page.evaluate(()=>Object.assign(localStorage,{acc_best:'990',acc_codex:'planet'}))
+   }
+   await page.evaluate(()=>sessionStorage.recovered='1')
+   await open(true)
+   assert.deepEqual(await state(),mode!=='transfer'?expected:{...expected,head:1,balance:17,dust:'✧ 17'},mode+' 이전 후 재접속')
+   assert.deepEqual(await page.evaluate(()=>[sessionStorage.acc_best,sessionStorage.acc_codex,sessionStorage.getItem('acc_import_v1')]),['100','star',null])
+   if(mode==='transfer'){
+    // 다른 빈 계정이 같은 기기의 이전 기록을 다시 가져오지 않는다.
+    await page.evaluate(()=>{for(const k of Object.keys(sessionStorage))if(k.startsWith('acc_'))sessionStorage.removeItem(k)})
+    await open(true)
+    const other=await state()
+    assert.deepEqual([other.best,other.codex,other.balance,other.head],[0,[],0,0])
+   }
+   assert.deepEqual(errors,[])
+   console.log(mode,'기기 기록 이전과 재접속 확인')
+   await page.close()
+   continue
+  }
   await page.tap('#startUp')
   await page.tap('[data-up=head]')
   if(mode==='reject'){
