@@ -850,6 +850,8 @@ body.touch :is(.linkbtn,#subs .lnk,#ribbon,#startDailyBoard){min-width:46px;min-
 .core-orbit{position:absolute;pointer-events:none;z-index:-1;width:42%;right:0;top:50%;transform:translateY(-50%);opacity:.85;mask-image:linear-gradient(90deg,transparent 4%,black 48%)}
 #coreDust{font:600 13px/1.5 var(--sans);margin:10px 0 0;letter-spacing:0}
 #coreDust b,#overDust b{color:var(--copper)}
+.dustSave{display:block;margin-top:5px;color:var(--copper);font:600 13px/1.4 var(--sans)}
+.dustSave button{min-height:44px;cursor:pointer;pointer-events:auto;padding:6px 12px;border:1px solid currentColor;background:#201a23;color:inherit;font:inherit}
 #coreDust .details{display:block;color:#bdafad;text-wrap:balance}
 @media(min-width:530px){
  #coreResultBoons{max-width:61%}
@@ -5833,6 +5835,7 @@ function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(nu
  const reward=settleRun()
  if(alreadyPaid){
   $('overDust').textContent=LANG==='ko'?'은하 중심 흡수 때 받은 별먼지 '+reward.total+' ✧':'Already earned at the core · '+reward.total+' ✧'
+  showDustRetry($('overDust'))
  }else renderOverDust(reward)
  refreshShield()
  resetRunMessages() // 런이 끝났다 — 남은 배너·코덱스가 결과 패널과 겹친다(실측: 마일스톤이 EVAPORATED 제목 위로)
@@ -5901,14 +5904,37 @@ function dustBal(){
  const balance=metaGet()._dust
  return Number.isSafeInteger(balance)&&balance>=0?balance:Math.max(0,+(readRecord('acc_dust')||0)||0)
 }
-// 단계와 결제 후 잔액을 한 번에 확정한다. acc_dust는 구판 호환용이다.
+// 강화·잔액·연속 출석은 같은 기록으로 확정한다. 두 호환 키는 성공한 뒤에만 쓴다.
+let dustPending=false
 function storeEconomy(levels,balance,required){
  const saved=writeRecord('acc_up',JSON.stringify({...levels,_dust:balance}),required)
- if(!saved&&required)return false
- if(saved)writeRecord('acc_dust',balance)
- return saved
+ if(!saved){
+  if(!required)dustPending=true
+  return false
+ }
+ writeRecord('acc_dust',balance)
+ if(levels._streak&&levels._streak!==readRecord('acc_streak'))writeRecord('acc_streak',levels._streak)
+ if(dustPending){
+  dustPending=false
+  for(const note of document.querySelectorAll('.dustSave'))note.textContent=LANG==='ko'?'저장 완료':'Saved'
+ }
+ return true
 }
-function addDust(n){storeEconomy(metaGet(),dustBal()+Math.max(0,Math.round(n)),false)}
+function showDustRetry(el){
+ if(!dustPending)return
+ const note=document.createElement('span'),retry=document.createElement('button')
+ note.className='dustSave';note.setAttribute('role','status')
+ retry.type='button'
+ retry.textContent=LANG==='ko'?'저장 실패 · 다시 저장':'Save failed · Retry'
+ retry.onclick=()=>{
+  // 현재 잔액을 그대로 저장한다. 합체·패배·재시도에서 보상을 다시 더하지 않는다.
+  if(!dustPending)return
+  if(storeEconomy(metaGet(),dustBal(),true)){
+   note.tabIndex=-1;note.focus({preventScroll:true})
+  }else retry.textContent=LANG==='ko'?'임시 보관 중 · 다시 저장':'Unsaved · Retry'
+ }
+ note.appendChild(retry);el.appendChild(note)
+}
 function upCost(u){const lv=metaLv(u.id);return lv>=u.cost.length?null:u.cost[lv]}
 function canBuyAny(){const b=dustBal();return META_UP.some(u=>{const c=upCost(u);return c!=null&&c<=b})}
 function buyUp(id){const u=META_UP.find(x=>x.id===id),c=u&&upCost(u);if(c==null||c>dustBal())return false
@@ -5926,14 +5952,16 @@ function applyMetaRun(){
 }
 // 연속 — 현지 날짜 기준(UTC 날짜를 쓰면 한국은 오전 9시에 하루가 바뀐다)
 function localDay(off){const d=new Date();d.setDate(d.getDate()+(off||0));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
-function streakInfo(){const r=String(readRecord('acc_streak')||'');const [day,n]=r.split('|');return {day:day||'',n:+n||0}}
+function streakInfo(){const r=String(metaGet()._streak||readRecord('acc_streak')||'');const [day,n]=r.split('|');return {day:day||'',n:+n||0}}
 // 판이 끝날 때 한 번: 별먼지 정산(+하루 첫 판 연속 보너스). 반환값은 결과 화면이 그린다.
 function settleDust(){const peak=Math.max(1,S.peak||1)
  const base=4+Math.floor(Math.log10(peak)*5)+Math.floor((S.t||0)/30)
  const disc=Math.max(0,CODEX.count()-(S.codexAtStart||0))*2
  const st=streakInfo(),today=localDay(0);let daily=0,streak=st.n
- if(st.day!==today){streak=st.day===localDay(-1)?st.n+1:1;daily=10+4*Math.min(streak-1,5);writeRecord('acc_streak',today+'|'+streak)}
- const total=base+disc+daily;addDust(total);return {base,disc,daily,streak,total}}
+ if(st.day!==today){streak=st.day===localDay(-1)?st.n+1:1;daily=10+4*Math.min(streak-1,5)}
+ const total=base+disc+daily
+ storeEconomy({...metaGet(),_streak:today+'|'+streak},dustBal()+total,false)
+ return {base,disc,daily,streak,total}}
 function settleRun(){if(S.dustSettlement)return S.dustSettlement
  S.dustSettlement=settleDust();writeRecord('acc_runs',(+(readRecord('acc_runs')||0))+1);return S.dustSettlement}
 function renderOverDust(r,el=$('overDust')){if(!el)return
@@ -5941,12 +5969,12 @@ function renderOverDust(r,el=$('overDust')){if(!el)return
  const parts=[L('run')+' '+r.base];if(r.disc)parts.push(L('discoveries')+' '+r.disc);if(r.daily)parts.push(L('daily streak')+' ×'+r.streak+' '+r.daily)
  if(el===$('coreDust')){
   el.innerHTML=h+'<span class="details">'+parts.join(' · ')+'</span>'
-  refreshDustUI()
+  showDustRetry(el);refreshDustUI()
   return
  }
  h+=' <span style="color:#7c88ad">('+parts.join(' · ')+')</span>'
- if(r.daily)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
- el.innerHTML=h;refreshDustUI()}
+ if(r.daily&&!dustPending)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
+ el.innerHTML=h;showDustRetry(el);refreshDustUI()}
 function refreshDustUI(){const b=dustBal(),can=canBuyAny()
  const c=$('chipDust');if(c)c.textContent='✧ '+b
  $('startUp')&&$('startUp').classList.toggle('can',can);$('overUp')&&$('overUp').classList.toggle('can',can)
