@@ -1,13 +1,13 @@
 // node scripts/render-title.mjs — 로컬 WebKit으로 생성한 자작 천체화를 포털 단일 문서에 포함
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { readFileSync,writeFileSync,mkdtempSync,rmSync } from 'node:fs'
+import { readFileSync,writeFileSync,mkdirSync,mkdtempSync,rmSync } from 'node:fs'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
 
 /* 타이틀용 천체화. 빛이 휘어 올라가는 뒷면과 앞을 가로지르는 원반을
    분리해 그린다. WebKit과 cwebp로 미리 구워 저사양 기기의 시작 비용을 없앤다. */
-function exposeDisk(canvas){
+function exposeDisk(canvas,cover){
  let seed=9173
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const tex=Float32Array.from({length:65536},random)
@@ -16,11 +16,12 @@ function exposeDisk(canvas){
   const k=(i&255)+((j&255)<<8),m=((i+1)&255)+((j&255)<<8)
   return (tex[k]*(1-a)+tex[m]*a)*(1-b)+(tex[(k+256)&65535]*(1-a)+tex[(m+256)&65535]*a)*b
  }
- const w=canvas.width=1920,h=canvas.height=w*2/3
+ const w=canvas.width=cover?.w??1920,h=canvas.height=cover?.h??w*2/3
+ const centerY=cover?h*.6:h*.5
  const ctx=canvas.getContext('2d',{alpha:false}),img=ctx.createImageData(w,h)
- const radius=w/12,fall=x=>1/(1+x*x)
+ const radius=cover?Math.min(w*.224,h*.204):w/12,fall=x=>1/(1+x*x)
  for(let j=0,p=0;j<h;j++)for(let i=0;i<w;i++,p+=4){
-  const u=(i-w*.5)/radius,v=(j-h*.5)/radius
+  const u=(i-w*.5)/radius,v=(j-centerY)/radius
   const x=u*.944-v*.33,y=v*.944+u*.33,r=Math.sqrt(x*x+y*y)
   const ang=Math.atan2(y,x),rim=r-1
   // 찢어진 성운과 성간 먼지
@@ -51,7 +52,7 @@ function exposeDisk(canvas){
   img.data[p+3]=255
  }
  ctx.putImageData(img,0,0)
- ctx.translate(w/2,h/2);ctx.scale(radius,radius)
+ ctx.translate(w/2,centerY);ctx.scale(radius,radius)
  const tau=Math.PI*2
  function spark(x,y,size,color){
   const g=ctx.createRadialGradient(x,y,0,x,y,size*10)
@@ -99,7 +100,9 @@ function exposeDisk(canvas){
 
 // --check <제출 ZIP>은 저장소 파일을 변경하지 않고 배포본의 내장 그림과 대조한다.
 const args=process.argv.slice(2)
-assert(args.length===0||args.length===2&&args[0]==='--check'&&args[1].endsWith('.zip'),'사용법: render-title.mjs [--check <ZIP>]')
+const covers=args[0]==='--covers'
+assert(args.length===0||args.length===(covers?3:2)&&(covers||args[0]==='--check')&&args[1].endsWith('.zip'),
+ '사용법: render-title.mjs [--check <ZIP> | --covers <ZIP> <출력 폴더>]')
 const {webkit}=createRequire(import.meta.url)('playwright')
 const browser=await webkit.launch()
 const dir=mkdtempSync(tmpdir()+'/accretion-art-')
@@ -121,4 +124,34 @@ try{
  if(args.length)assert(webp.equals(Buffer.from(html.match(slot)[2],'base64')),'제출 ZIP의 천체화가 현재 생성물과 다릅니다')
  else writeFileSync(file,html.replace(slot,(_,prefix)=>prefix+webp.toString('base64')+'"'))
  console.log('천체화',webp.length,'bytes')
+ if(covers){
+  // 게임에 내장한 경로형 로고와 동일한 광원·원반을 각 화면에 맞춰 원래 해상도로 그린다.
+  const logo=html.match(/<h1 class="wm"[^>]*>\s*(<svg[\s\S]*?<\/svg>)/)?.[1]
+  assert(logo&&logo.includes('starlight')&&!/<script|href=/i.test(logo))
+  mkdirSync(args[2],{recursive:true})
+  for(const [w,h] of [[1920,1080],[800,1200],[800,800]]){
+   await page.setViewportSize({width:w,height:h})
+   await page.setContent(`<!doctype html><style>
+    body{margin:0;background:#030710;overflow:hidden}
+    svg{position:absolute;left:50%;top:16%;width:${w>h?70:87}%;transform:translate(-50%,-50%);
+        filter:drop-shadow(0 2px 5px #000) drop-shadow(0 0 16px #7abbff50)}
+   </style><canvas></canvas>${logo}`)
+   await page.evaluate(`(()=>{
+    const clamp=(x,min,max)=>Math.max(min,Math.min(x,max))
+    const draw=${exposeDisk.toString()}
+    draw(document.querySelector('canvas'),{w:${w},h:${h}})
+   })()`)
+   const lit=await page.evaluate(()=>{
+    const c=document.querySelector('canvas')
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    let count=0
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>540)count++
+    return count/(c.width*c.height)
+   })
+   assert(lit>.01&&lit<.45,'원반 발광부 확인 '+lit)
+   const bounds=await page.locator('svg').boundingBox()
+   assert(bounds.x>=w*.05&&bounds.y>=h*.05&&bounds.x+bounds.width<=w*.95)
+   await page.screenshot({path:args[2]+'/cover-'+w+'x'+h+'.png'})
+  }
+ }
 }finally{rmSync(dir,{recursive:true,force:true});await browser.close()}
