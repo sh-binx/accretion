@@ -1,7 +1,9 @@
 // 제출 zip 스모크 — 임시 폴더에 풀고, 3040–3044 중 빈 포트로 띄워, 실제 부팅·플레이를 확인한다.
 // 계약: zip 루트에 index.html · 404 0건 · 콘솔 에러 0건 · 외부 요청 0건 · 치트 훅 없음 · Pages 메타 없음.
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { createRequire } from 'module'
-import { execFileSync, spawn } from 'child_process'
+import { execFileSync, spawn, spawnSync } from 'child_process'
 import fs from 'fs'; import os from 'os'; import path from 'path'
 const require = createRequire(import.meta.url)
 const { webkit } = require('playwright')
@@ -21,7 +23,16 @@ try {
   execFileSync('unzip', ['-q', ZIP, '-d', dir])
   const html = fs.readFileSync(path.join(dir,'index.html'),'utf8')
   const notices = html.match(/<script id="third-party-notices" type="text\/plain">([\s\S]*?)<\/script>/)?.[1] || ''
-  ok('ZIP에 Three.js와 세 글꼴의 고지 포함', ['Three.js r128','Permission is hereby granted','Kil Hyung-jin','Martian Mono Project Authors','Anton Project Authors','SIL OPEN FONT LICENSE','TERMINATION','DISCLAIMER'].every(x=>notices.includes(x)))
+  // dd2cd09에서 검토한 고지 전체와 대조한다. 글꼴·렌더러 변경 시 고지를 재검토한다.
+  const digest = createHash('sha256').update(notices.replaceAll('\r\n','\n')).digest('hex')
+  const noticesMatch = digest === '8f2294b2b4271ce18c36f237b558de3692fa2e720dbb1f6bafda8bea024c54be'
+  ok('ZIP에 Three.js와 세 글꼴의 고지 전문 포함', noticesMatch)
+  const checker = fileURLToPath(new URL('./hangul.py', import.meta.url))
+  if (!noticesMatch) throw Error('고지 전문 변경. 검토한 원문과 대조 필요')
+  const fonts = spawnSync('uv', ['run', checker, '--html', path.join(dir, 'index.html')], {encoding:'utf8'})
+  if (fonts.error) throw fonts.error
+  ok('ZIP에 실제 쓰인 한글의 본문·제목 글리프 포함', fonts.status === 0, fonts.stdout.trim().replaceAll('\n', ', '))
+  if (fonts.status !== 0) throw Error(fonts.stderr)
   ok('portal build has no GitHub Pages meta (canonical/og/twitter)', !/rel="canonical"|property="og:|name="twitter:/.test(html))
   ok('portal build has no home-screen assets or install metadata', !/data-web-app|rel="manifest"|apple-touch-icon|apple-mobile-web-app/.test(html.split("</head>")[0]))
   ok('only relative asset paths', /<script src="three\.min\.js">/.test(html) && !/src="\/|src="https?:\/\/[^"]*three/.test(html))
