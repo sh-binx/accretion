@@ -2169,6 +2169,12 @@ function applyJets(){const on=S.formIdx===2&&S.tierIdx>=3
   banner({en:'Jet unlocked',ko:'제트 개방'},COARSE?
    {en:'Tap Jet to blast both poles and recoil away.',ko:'제트를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'}:
    {en:'Press F to blast both poles and recoil away.',ko:'F를 누르면 양쪽으로 분출하며 위험에서 벗어납니다.'},2,'jetHelp')}
+ // 자격을 잃으면 사라지는 제트의 입력만 폐기한다. 조향과 나머지 능력은 유지한다.
+ if(jetsReady&&!on){
+  const jet=$('actFlare')
+  clearChargeTouches(jet)
+  if(chargePress?.button===jet)chargePress.blocked=true
+ }
  jetsReady=on
  // 평상시엔 보이지 않는다(오너). 정지 상태의 제트는 플레어보다 수십 배 어두워 실제로도 잘 안 보인다.
  if(!on)jets.visible=false
@@ -4549,7 +4555,7 @@ function hud(){
   }else line=(changed?(ko?'새 위협 · 회피 ':'New threat · evade '):(ko?'포식 위험 · 회피 ':'Predator · evade '))+arrow+(wave?(ko?'  /  중력파 50%':'  /  Wave 50%'):'')
  }else if(exitCore){
   const arrow=escapeHeading(null)
-  const left=(Math.ceil(S.invT*10)/10).toFixed(1)
+  const left=(Math.max(1,Math.ceil(S.invT*10-1e-8))/10).toFixed(1)
   line=(ko?'중심 이탈 ':'Exit core ')+arrow+(S.invT>0?(ko?' · 보호 ':' · Safe ')+left+(ko?'초':'s'):'')
  }else if(reclaim){
   const left=(Math.ceil((S.salvageUntil-S.t)*10)/10).toFixed(1)
@@ -5749,7 +5755,10 @@ function reportLoss(cause,byMass,source,attacker){
  const time=t=>t.toFixed(1)+(ko?'초':'s')
  const m=v=>fmtBig(v)+' M☉'
  let reason,tip
- if(source==='core'){
+ if(source==='core'&&S.highTier>=3){
+  reason=ko?'질량이 12,000 아래로 떨어져 은하 중심에 삼켜졌습니다.':'Your mass fell below 12,000 and the core swallowed you.'
+  tip=ko?'먼저 중심에서 벗어나 퀘이사로 돌아오세요.':'Pull away and regain quasar mass before returning.'
+ }else if(source==='core'){
   reason=ko?'퀘이사가 되기 전에 은하 중심에 진입했습니다.':'You reached the core before becoming a quasar.'
   tip=ko?'질량 12,000에 도달하면 중심으로 선회하세요.':'Reach 12,000 solar masses before turning inward.'
  }else if(cause==='collision'){
@@ -5789,7 +5798,7 @@ function reportLoss(cause,byMass,source,attacker){
  $('retryGoal').textContent=(S.beatLast?(ko?'직전 기록 돌파  ·  ':'Peak beaten  ·  '):'')+(ko?'다음 목표  '+m(S.peak)+' 돌파':'Next flight · beat '+m(S.peak))
  $('over').scrollTop=0
 }
-function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(null,false);clearTurn();S.alive=false;resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
+function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(null,false);clearTurn();S.alive=false;clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
  const alreadyPaid=!!S.dustSettlement
  const reward=settleRun()
  if(alreadyPaid){
@@ -5954,9 +5963,12 @@ function refreshDailyBtn(){const m=todayMod(),el=$('ribbonTxt');if(el)el.innerHT
 refreshDailyBtn()
 const CHARGE_CONTROLS=['actDash','actPulse','actWave','actFlare'].map($)
 // 놓을 때 발동하는 조작은 누른 순간의 회수 기회와 반격 비용을 보존한다.
-function clearChargeTouches(){
- for(const {button} of chargeTouches.values())button.classList.remove('armed','cancelled')
- chargeTouches.clear()
+function clearChargeTouches(only){
+ for(const [id,{button}] of chargeTouches){
+  if(only&&button!==only)continue
+  button.classList.remove('armed','cancelled')
+  chargeTouches.delete(id)
+ }
 }
 function touchFeedback(button){
  let held=false,armed=false
