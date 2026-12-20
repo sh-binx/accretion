@@ -7,9 +7,10 @@ const root=resolve(process.argv[2]||'dist/portal')
 const browser=await webkit.launch()
 const site='http://127.0.0.1:3040'
 try{
- const settlement=process.argv.includes('--settlement')
- for(const mode of settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
-  const core=mode==='coreRetry',lang=core?'en':'ko'
+ const records=process.argv.includes('--records')
+ const settlement=records||process.argv.includes('--settlement')
+ for(const mode of records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
+  const core=mode==='coreRetry'||mode==='coreBest',lang=core?'en':'ko'
   const viewport=settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
   page.setDefaultTimeout(8500)
@@ -17,13 +18,13 @@ try{
   page.on('pageerror',e=>errors.push(e.name))
   await page.addInitScript(mode=>{
    window.caseName=mode
-   if(['lost','retry','coreRetry','bonus'].includes(mode)){
+   if(['best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
     const raf=requestAnimationFrame
     window.requestAnimationFrame=fn=>fn.name==='frame'?0:raf(fn)
    }
    if(!sessionStorage.seeded){
     sessionStorage.seeded='1'
-    if(['reject','mirror','existing','denied','wait','late','lost','retry','coreRetry','bonus'].includes(mode)){
+    if(['reject','mirror','existing','denied','wait','late','best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
      Object.assign(sessionStorage,{acc_scorever:'2',acc_best:'900',acc_dust:'85',acc_up:'{"head":1}',
       acc_codex:'rock,planet',acc_ach:'ignite',acc_runs:'5',acc_onboard:'1'})
     }
@@ -38,7 +39,10 @@ try{
      window.CrazyGames={SDK:{init:()=>new Promise(r=>window.finishInit=r),game:{loadingStop(){}},data:{
       getItem(k){if(caseName==='disabled')throw Error('dataModuleDisabled');return sessionStorage.getItem(k)},
       setItem(k,v){
-       if((['reject','lost','retry','coreRetry'].includes(caseName)&&k==='acc_up')||
+       if((['best','coreBest'].includes(caseName)&&k==='acc_best')||
+          (caseName==='coreBest'&&['acc_up','acc_runs'].includes(k))||
+          (caseName==='partial'&&k==='acc_runs')||
+          (['reject','lost','retry','coreRetry'].includes(caseName)&&k==='acc_up')||
           (caseName==='mirror'&&k==='acc_dust')||(caseName==='bonus'&&k==='acc_streak'))throw Error('QuotaExceededError')
        if(caseName==='disabled')throw Error('dataModuleDisabled')
        sessionStorage.setItem(k,v)
@@ -62,13 +66,13 @@ try{
    await page.waitForFunction(()=>!document.querySelector('#start').inert)
   }
   if(settlement){
-   const finish=async core=>page.evaluate(core=>{
+   const finish=async core=>page.evaluate(({core,records})=>{
     AU.muted=true;begin();hideOnboard()
-    Object.assign(S,{peak:1,t:10,codexAtStart:CODEX.count(),score:0})
+    Object.assign(S,{peak:1,t:10,codexAtStart:CODEX.count(),score:records?2500:0})
     if(core){coreEaten=true;coreFinishTime=performance.now();coreFinishDelay=0;updateCoreCompletion(1)}
     else gameOver('evaporated')
     return [S.dustSettlement.daily,dustBal()]
-   },core)
+   },{core,records})
    const stored=()=>page.evaluate(()=>{
     const m=JSON.parse(sessionStorage.acc_up)
     return [m._dust??+sessionStorage.acc_dust,m._streak??sessionStorage.acc_streak??null,m.head]
@@ -76,6 +80,40 @@ try{
    await open()
    const today=await page.evaluate(()=>localDay(0)+'|1')
    assert.deepEqual(await finish(core),[10,99])
+   if(records){
+    // 중심 흡수 결산에서 추가되는 진화 점수까지 화면에 찍힌 값과 대조한다.
+    const label=core?'#coreResultStat dd':'#overStat dd'
+    const score=Number((await page.locator(label).nth(core?2:0).textContent()).replaceAll(',',''))
+    assert(score>=2500)
+    const stats=()=>page.evaluate(()=>[STATS.best,+sessionStorage.acc_best,+sessionStorage.acc_runs])
+    const retry=page.locator((core?'#coreDust':'#overDust')+' .dustSave button')
+    assert.deepEqual(await stats(),[score,900,core?5:6])
+    if(!await retry.count()){
+     console.log(mode,'재저장 없음',await stats(),await stored())
+     await open(true)
+     console.log('재접속',await stats(),await stored())
+     assert.fail('신기록 저장 실패가 표시되지 않음')
+    }
+    await page.evaluate(()=>window.caseName='partial')
+    await retry.tap()
+    assert.deepEqual(await stored(),[99,today,1])
+    assert.deepEqual(await stats(),[score,score,core?5:6])
+    if(core){
+     assert.match(await retry.textContent(),/Unsaved/)
+     await page.evaluate(()=>window.caseName='ok')
+     await retry.tap()
+     await page.tap('#coreContinue')
+     await page.evaluate(()=>gameOver('evaporated'))
+    }
+    assert.equal(await page.locator('.dustSave button').count(),0)
+    await open(true)
+    assert.deepEqual(await stats(),[score,score,6])
+    assert.deepEqual(await stored(),[99,today,1])
+    assert.deepEqual(errors,[])
+    console.log(mode,'최고점',score,'6판, 잔액 99, 출석 1회 유지')
+    await page.close()
+    continue
+   }
    if(mode==='bonus'){
     assert.deepEqual(await stored(),[99,today,1])
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('acc_streak')),null)

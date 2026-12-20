@@ -5056,6 +5056,8 @@ function doPulse(){
 // 저장 함수 자체를 바꾸지 않는다. 이 판에서 사용할 저장소를 조작 시작 전에 한 번만 정한다.
 const recordKeys=['acc_codex','acc_skin','acc_best','acc_rank','acc_name','acc_ach','acc_onboard','acc_verbs','acc_scorever','acc_dust','acc_up','acc_streak','acc_runs']
 const sessionRecords=new Map()
+// 재시도는 키별 최신 사본만 쓴다. 별먼지·출석 호환 키는 acc_up에 이미 확정한 값이다.
+const pendingRecords=new Set()
 let portalData=null
 function readRecord(key){
  if(sessionRecords.has(key))return sessionRecords.get(key)
@@ -5069,9 +5071,13 @@ function writeRecord(key,value,required=false){
   else data.setItem(key,v)
   if(portalData)sessionRecords.set(key,v)
   else sessionRecords.delete(key)
+  pendingRecords.delete(key)
   return true
  }catch{
-  if(!required)sessionRecords.set(key,v)
+  if(!required){
+   sessionRecords.set(key,v)
+   if(key!=='acc_dust'&&key!=='acc_streak')pendingRecords.add(key)
+  }
   return false
  }
 }
@@ -5833,15 +5839,15 @@ function reportLoss(cause,byMass,source,attacker){
 function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(null,false);clearTurn();S.alive=false;clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
  const alreadyPaid=!!S.dustSettlement
  const reward=settleRun()
- if(alreadyPaid){
-  $('overDust').textContent=LANG==='ko'?'은하 중심 흡수 때 받은 별먼지 '+reward.total+' ✧':'Already earned at the core · '+reward.total+' ✧'
-  showDustRetry($('overDust'))
- }else renderOverDust(reward)
  refreshShield()
  resetRunMessages() // 런이 끝났다 — 남은 배너·코덱스가 결과 패널과 겹친다(실측: 마일스톤이 EVAPORATED 제목 위로)
  document.body.classList.remove('playing') // HUD 숨김
  if(S.daily&&S.score>=100)AWARDS.unlock('daily');checkAch()
  if(S.score>STATS.best){STATS.best=S.score} // 개인 최고점(메인 스트립)
+ if(alreadyPaid){
+  $('overDust').textContent=LANG==='ko'?'은하 중심 흡수 때 받은 별먼지 '+reward.total+' ✧':'Already earned at the core · '+reward.total+' ✧'
+  showProgressRetry($('overDust'))
+ }else renderOverDust(reward)
  refreshStrip()
  // 충돌음은 질량이 깎이는 순간에 이미 한 번 난다.
  if(cause==='evaporated')AU.evap()
@@ -5905,33 +5911,36 @@ function dustBal(){
  return Number.isSafeInteger(balance)&&balance>=0?balance:Math.max(0,+(readRecord('acc_dust')||0)||0)
 }
 // 강화·잔액·연속 출석은 같은 기록으로 확정한다. 두 호환 키는 성공한 뒤에만 쓴다.
-let dustPending=false
 function storeEconomy(levels,balance,required){
  const saved=writeRecord('acc_up',JSON.stringify({...levels,_dust:balance}),required)
- if(!saved){
-  if(!required)dustPending=true
-  return false
- }
+ if(!saved)return false
  writeRecord('acc_dust',balance)
  if(levels._streak&&levels._streak!==readRecord('acc_streak'))writeRecord('acc_streak',levels._streak)
- if(dustPending){
-  dustPending=false
-  for(const note of document.querySelectorAll('.dustSave'))note.textContent=LANG==='ko'?'저장 완료':'Saved'
- }
+ refreshSaveNotes()
  return true
 }
-function showDustRetry(el){
- if(!dustPending)return
+function refreshSaveNotes(){
+ if(!pendingRecords.size){
+  for(const note of document.querySelectorAll('.dustSave'))note.textContent=LANG==='ko'?'저장 완료':'Saved'
+ }
+}
+function showProgressRetry(el){
+ if(!pendingRecords.size)return
  const note=document.createElement('span'),retry=document.createElement('button')
  note.className='dustSave';note.setAttribute('role','status')
  retry.type='button'
  retry.textContent=LANG==='ko'?'저장 실패 · 다시 저장':'Save failed · Retry'
  retry.onclick=()=>{
-  // 현재 잔액을 그대로 저장한다. 합체·패배·재시도에서 보상을 다시 더하지 않는다.
-  if(!dustPending)return
-  if(storeEconomy(metaGet(),dustBal(),true)){
+  // 정산을 다시 실행하지 않는다. 최고점이나 판수만 실패할 수도 있다.
+  for(const key of [...pendingRecords]){
+   if(key==='acc_up')storeEconomy(metaGet(),dustBal(),true)
+   else writeRecord(key,sessionRecords.get(key),true)
+  }
+  if(pendingRecords.size)retry.textContent=LANG==='ko'?'임시 보관 중 · 다시 저장':'Unsaved · Retry'
+  else{
+   refreshSaveNotes()
    note.tabIndex=-1;note.focus({preventScroll:true})
-  }else retry.textContent=LANG==='ko'?'임시 보관 중 · 다시 저장':'Unsaved · Retry'
+  }
  }
  note.appendChild(retry);el.appendChild(note)
 }
@@ -5969,12 +5978,12 @@ function renderOverDust(r,el=$('overDust')){if(!el)return
  const parts=[L('run')+' '+r.base];if(r.disc)parts.push(L('discoveries')+' '+r.disc);if(r.daily)parts.push(L('daily streak')+' ×'+r.streak+' '+r.daily)
  if(el===$('coreDust')){
   el.innerHTML=h+'<span class="details">'+parts.join(' · ')+'</span>'
-  showDustRetry(el);refreshDustUI()
+  showProgressRetry(el);refreshDustUI()
   return
  }
  h+=' <span style="color:#7c88ad">('+parts.join(' · ')+')</span>'
- if(r.daily&&!dustPending)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
- el.innerHTML=h;showDustRetry(el);refreshDustUI()}
+ if(r.daily&&!pendingRecords.size)h+='<br><span style="color:#8fd0ff">'+L('come back tomorrow — the streak bonus grows')+'</span>'
+ el.innerHTML=h;showProgressRetry(el);refreshDustUI()}
 function refreshDustUI(){const b=dustBal(),can=canBuyAny()
  const c=$('chipDust');if(c)c.textContent='✧ '+b
  $('startUp')&&$('startUp').classList.toggle('can',can);$('overUp')&&$('overUp').classList.toggle('can',can)
