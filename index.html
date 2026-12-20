@@ -4320,7 +4320,7 @@ function update(dt){
  }
  if(S.retryMass&&S.mass>S.retryMass&&!S.beatLast){
   S.beatLast=true
-  banner({ko:'직전 최고 질량 돌파',en:'Last peak beaten'},fmtBig(S.retryMass)+' M☉',4)
+  banner({ko:'직전 최고 질량 돌파',en:'Last peak beaten'},playerMass(S.retryMass)+' M☉',4)
  }
  onboardTick();checkAch()
 }
@@ -5942,7 +5942,8 @@ function reportLoss(cause,byMass,source,attacker){
  // 마지막 흡수로 게이지가 뛰거나 경보가 스친 경우에는 다음 판의 조작만 안내한다.
  const charged=caught&&S.counterSince!=null&&S.t-S.counterSince>=.15&&S.energy>=.5&&S.surgeT<=0
  const time=t=>t.toFixed(1)+(ko?'초':'s')
- const m=v=>fmtBig(v)+' M☉'
+ // 결과·재도전도 비행 계기와 같은 승급 경계값을 사용한다.
+ const m=v=>playerMass(v)+' M☉'
  let reason,tip
  if(source==='core'&&S.highTier>=3){
   reason=ko?'질량이 12,000 아래로 떨어져 은하 중심에 삼켜졌습니다.':'Your mass fell below 12,000 and the core swallowed you.'
