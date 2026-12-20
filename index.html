@@ -3105,31 +3105,49 @@ const PORTAL={
   if(on){if(this.adMuting)return;this.adMuting=true;this.adMuted=AU.muted;if(!AU.muted&&AU.master)AU.master.gain.value=0}
   else{if(!this.adMuting)return;this.adMuting=false;if(AU.master)AU.master.gain.value=this.adMuted?0:0.85}
  },
+ // 닫힌 요청의 콜백은 다음 판의 소리·보상·대기 시간에 영향을 주지 않는다.
+ _adCallbacks(timeout,complete){
+  let closed=false,playing=false
+  const finish=(earned=false)=>{
+   if(closed)return
+   closed=true
+   clearTimeout(timer)
+   if(playing)this._mute(false)
+   complete(earned)
+  }
+  const start=()=>{
+   if(closed||playing)return
+   playing=true
+   clearTimeout(timer)
+   timer=setTimeout(finish,90000)
+   this._mute(true)
+  }
+  let timer=setTimeout(finish,timeout)
+  return {start,finish}
+ },
  midgameAd(onDone){
-  const done=(()=>{let c=false;return()=>{if(c)return;c=true;this._mute(false);document.body.classList.remove('adbreak');onDone&&onDone()}})()
   const now=Date.now()
-  if(!this.sdk||now-this.lastAd<AD_COOLDOWN)return done()
-  this.lastAd=now;document.body.classList.add('adbreak') // 광고가 끝날 때까지 메뉴 버튼 잠금(CG 요건 — 중복 클릭으로 광고·시작이 겹치지 않게)
-  let wd=setTimeout(done,15000) // 시작 신호가 없는 요청만 짧게 복구한다
-  const fin=()=>{clearTimeout(wd);done()}
-  const started=()=>{clearTimeout(wd);wd=setTimeout(done,90000);this._mute(true)} // 긴 광고 중 15초 폴백으로 재개하지 않는다
+  if(!this.sdk||now-this.lastAd<AD_COOLDOWN){onDone&&onDone();return}
+  this.lastAd=now;document.body.classList.add('adbreak')
+  const {start,finish}=this._adCallbacks(15000,()=>{
+   document.body.classList.remove('adbreak')
+   onDone&&onDone()
+  })
   try{
-   if(this.kind==='cg')this.sdk.ad.requestAd('midgame',{adFinished:fin,adError:fin,adStarted:started})
-   else this.sdk.commercialBreak(started).then(fin).catch(fin)
-  }catch(e){fin()}
+   if(this.kind==='cg')this.sdk.ad.requestAd('midgame',{adFinished:finish,adError:finish,adStarted:start})
+   else this.sdk.commercialBreak(start).then(finish).catch(finish)
+  }catch(e){finish()}
  },
  rewardedAd(onReward,onDone){
-  let rewarded=false
-  const done=(()=>{let c=false;return()=>{if(c)return;c=true;this._mute(false)
-   if(rewarded&&onReward)onReward();onDone&&onDone()}})()
-  if(!this.sdk)return done()
-  let wd=setTimeout(done,20000)
-  const fin=()=>{clearTimeout(wd);done()}
-  const started=()=>{clearTimeout(wd);wd=setTimeout(done,90000);this._mute(true)}
+  if(!this.sdk){onDone&&onDone();return}
+  const {start,finish}=this._adCallbacks(20000,earned=>{
+   if(earned&&onReward)onReward()
+   onDone&&onDone()
+  })
   try{
-   if(this.kind==='cg')this.sdk.ad.requestAd('rewarded',{adFinished:()=>{rewarded=true;fin()},adError:fin,adStarted:started})
-   else this.sdk.rewardedBreak(started).then(ok=>{rewarded=!!ok;fin()}).catch(fin)
-  }catch(e){fin()}
+   if(this.kind==='cg')this.sdk.ad.requestAd('rewarded',{adFinished:()=>finish(true),adError:()=>finish(),adStarted:start})
+   else this.sdk.rewardedBreak(start).then(ok=>finish(!!ok)).catch(()=>finish())
+  }catch(e){finish()}
  }
 }
 const portalReady=PORTAL.init()
