@@ -2055,12 +2055,13 @@ function openChoice(tierName){
  $('choiceTitle').focus({preventScroll:true})
 }
 function takeBoon(b){
- if(!choiceOpen||!b)return
+ if(!choiceOpen||!b||PAUSE.interrupted)return
  S.boons.push(b);closeChoice();if(!PAUSE.on&&!coreFinishing())focusFlight()
  banner('◆ '+trk(b.n),T(b.sum),3);if(AU.tierUp)AU.tierUp()
 }
 function closeChoice(){
  choiceOpen=false;pendingPullShift=null;window.__choicePick=null
+ if(PAUSE.choice){PAUSE.choice=false;syncPause()}
  const el=$('choice');if(el)el.classList.remove('on')
  document.body.classList.remove('intro')
 }
@@ -4778,9 +4779,9 @@ const partCap=()=>fxLow?45:140
 /* ===== 일시정지 — 탭 숨김 · 세로 회전 차단 · 광고. 한 곳에서 판정하고 포털 이벤트를 짝 맞춰 보낸다 =====
  * Poki/CG: 중단마다 gameplayStop, 복귀 때 gameplayStart. 같은 이벤트를 연달아 보내지 않는다. */
 let retryAway=false
-const PAUSE={intro:false,hidden:document.hidden,orient:false,manual:false,result:false,graphics:false,
+const PAUSE={intro:false,choice:false,hidden:document.hidden,orient:false,manual:false,result:false,graphics:false,
  get interrupted(){return this.hidden||this.orient||this.graphics},
- get on(){return this.interrupted||this.intro||this.manual||this.result}}
+ get on(){return this.interrupted||this.intro||this.choice||this.manual||this.result}}
 let gpActive=false
 function syncGameplay(){const want=S.alive&&!PAUSE.on
  if(want&&!gpActive){gpActive=true;PORTAL.gameplayStart()}
@@ -4869,7 +4870,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 document.addEventListener('visibilitychange',()=>{
  const returning=PAUSE.hidden&&!document.hidden
  PAUSE.hidden=document.hidden
- if(PAUSE.hidden)holdIntro()
+ if(PAUSE.hidden)holdPendingInput()
  // 기기가 복귀 전에 터치를 취소해도 조작할 준비가 될 때까지 정지한다.
  // 중간에 소리나 포털의 gameplayStart가 먼저 재개되지 않게 한다.
  if(returning&&showPause(true))return
@@ -5728,9 +5729,11 @@ function showOnboard(){const el=$('onb')
  // 입력 전까지 대기 — 자동 해제(9초)는 안전장치일 뿐이다
  el.classList.add('on');document.body.classList.add('intro');onbT=performance.now()+9000}
 // 광고 중단과 조작 안내 중 이탈은 모두 다음 조작을 기다린다. 안내의 자동 종료는 재개 신호가 아니다.
-function holdIntro(){
+function holdPendingInput(){
  if($('over').inert)retryAway=true
  if(onbT)PAUSE.intro=true
+ // 선택 화면은 정지 메뉴를 덮어쓰지 않고, 카드를 직접 고를 때까지 멈춘다.
+ if(choiceOpen)PAUSE.choice=true
 }
 function hideOnboard(){
  if(!onbT)return
@@ -6306,8 +6309,8 @@ for(const [id,dismiss] of [['upScreen',closeUp],['board',closeBoard],['codexScre
 // 다른 창으로 옮겨도 화면이 보이면 visibilitychange가 오지 않을 수 있다.
 // 조향을 잃은 채 포식자가 다가오지 않도록 진행 중인 판만 멈춘다.
 function leaveFlight(){
- holdIntro()
- if(PAUSE.intro){syncPause();return}
+ holdPendingInput()
+ if(PAUSE.intro||PAUSE.choice){syncPause();return}
  clearSteering()
  showPause(true)
 }
@@ -6337,8 +6340,13 @@ addEventListener('keydown',e=>{
   if(document.activeElement===edge||(e.shiftKey&&!items.includes(document.activeElement))){e.preventDefault();(e.shiftKey?items[items.length-1]:items[0]).focus()}
   return
  }
- if(PAUSE.on||e.repeat)return
- if(choiceOpen){if(/^Digit[123]$/.test(e.code)&&window.__choicePick)takeBoon(window.__choicePick[+e.code.slice(5)-1]);return}
+ if(e.repeat)return
+ if(choiceOpen){
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.isComposing&&/^Digit[123]$/.test(e.code)&&window.__choicePick)
+   takeBoon(window.__choicePick[+e.code.slice(5)-1])
+  return
+ }
+ if(PAUSE.on)return
  if(coreFinishing())return
  if(e.code==='KeyC'&&S.alive)captureInput(e.code,true)
  if(e.code==='KeyM'&&!e.repeat)toggleSound()

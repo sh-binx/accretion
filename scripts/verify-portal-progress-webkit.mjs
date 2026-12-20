@@ -108,6 +108,36 @@ try{
     assert.equal(await page.evaluate(()=>steer().mag),0)
    }
    assert.deepEqual(await page.evaluate(()=>signals),['play','stop','play','stop','play'])
+   for(const event of ['blur','pagehide']){
+    const before=await page.evaluate(()=>{
+     signals.length=0
+     openChoice('TEST')
+     return [choiceOpen,AU.ac.state,S.boons.length,S.t]
+    })
+    assert.equal(before[0],true)
+    assert.equal(before[1],'running')
+    const held=await page.evaluate(async event=>{
+     dispatchEvent(new Event(event))
+     dispatchEvent(new Event(event))
+     await new Promise(resolve=>setTimeout(resolve,180))
+     return [choiceOpen,AU.ac.state,gpActive,S.t,signals.slice()]
+    },event)
+    console.log('진화 선택 중 이탈',event,held)
+    assert.deepEqual(held,[true,'suspended',false,before[3],['stop']])
+    await page.evaluate(event=>dispatchEvent(new Event(event==='blur'?'focus':'pageshow')),event)
+    assert.deepEqual(await page.evaluate(()=>[AU.ac.state,gpActive,choiceOpen]),['suspended',false,true])
+    // 다른 탭으로 이동하는 단축키와 그래픽 정지 중인 늦은 클릭은 선택이 아니다.
+    await page.evaluate(()=>{
+     dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1',ctrlKey:true}))
+     PAUSE.graphics=true
+     try{document.querySelector('#choiceWrap button').click()}finally{PAUSE.graphics=false}
+    })
+    assert.deepEqual(await page.evaluate(()=>[choiceOpen,S.boons.length,signals.slice()]),[true,before[2],['stop']])
+    if(event==='blur')await page.keyboard.press('1')
+    else await page.locator('#choiceWrap button').first().tap()
+    await page.waitForFunction(()=>!choiceOpen&&gpActive&&AU.ac.state==='running')
+    assert.deepEqual(await page.evaluate(()=>[S.boons.length,signals.slice()]),[before[2]+1,['stop','play']])
+   }
    assert.deepEqual(errors,[])
    console.log('창 이탈과 페이지 이탈, 중복 신호, 재개 후 조향 해제 통과')
    await page.close()
