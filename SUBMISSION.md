@@ -82,7 +82,7 @@ Once you become a black hole, hold prey in orbit to feed over time. Choose how t
 
 커버에는 게임 타이틀의 원반과 글자 경로를 사용했다. `node scripts/render-title.mjs --covers dist/accretion-submission.zip press/current/crazygames`는 내장 그림이 현재 생성물과 같은지 먼저 확인하고 세 가지 비율로 원본부터 그린다.
 
-각 영상은 첫 프레임에 커버를 보여 준 뒤 현재 후보의 한 판을 끊김 없이 담았다. 녹화기 여백을 제외했다. 가로는 자동 키보드, 세로는 합성 터치 입력이다. 두 영상 모두 25fps H.264이며 음성 트랙이 없다. 화면에서 항성의 붕괴와 진화 선택, 흡수를 확인할 수 있다.
+각 영상은 첫 프레임에 커버를 보여 준 뒤 렌즈 보정 전 ZIP `cdbea216daa9`의 한 판을 끊김 없이 담았다. 녹화기 여백을 제외했다. 가로는 자동 키보드, 세로는 합성 터치 입력이다. 두 영상 모두 25fps H.264이며 음성 트랙이 없다. 화면에서 항성의 붕괴와 진화 선택, 흡수를 확인할 수 있다.
 
 ## 패키지 확인
 
@@ -94,14 +94,15 @@ shasum -a 256 dist/accretion-submission.zip
 unzip -l dist/accretion-submission.zip
 ```
 
-- 이번 검증 ZIP은 1,005,314바이트, SHA-256은 `cdbea216daa9f19213288b9c28ed8c9e28a4d176ef935cbe34a87b0780e2d580`다. 다시 묶을 때 항목 시각에 따라 해시가 달라질 수 있다.
-- 루트에 `index.html` 1,339,478바이트와 `three.min.js` 603,445바이트가 있다. HTML에는 제목 그림, 글꼴과 고지가 들어간다. Pages 및 홈 화면 설치용 메타는 제외한다.
+- 이번 검증 ZIP은 1,005,432바이트, SHA-256은 `7dff59f42e78e1a1fd1d68545890833b4e24c3e2c475a70bc600893cffbcaf62`다. 다시 묶을 때 항목 시각에 따라 해시가 달라질 수 있다.
+- 루트에 `index.html` 1,339,755바이트와 `three.min.js` 603,445바이트가 있다. HTML에는 제목 그림, 글꼴과 고지가 들어간다. Pages 및 홈 화면 설치용 메타는 제외한다.
 - 로컬 호스트에서만 정확한 `dev=1` 인자로 검사 도구가 켜진다. 포털 업로드에는 별도 검사 주소를 넣지 않는다.
-- 패키지 검사 15건을 통과했다. 외부 요청 0건은 로컬 부팅 검사 결과다. 실제 포털은 플랫폼 SDK를 요청한다.
+- 패키지 검사 16건을 통과했다. 외부 요청 0건은 로컬 부팅 검사 결과다. 실제 포털은 플랫폼 SDK를 요청한다.
 - 시뮬레이션을 다시 해야 할 때는 해당 변경과 연결되는 항목만 선택한다. 아래 인자는 ZIP을 새 디렉터리에 압축 해제한 경로다.
 
 |변경 범위|검사|
 |---|---|
+|블랙홀 중심에서 배경 별이 사각형으로 번지는지 확인|node scripts/verify-lens-flash-webkit.mjs 폴더|
 |SDK 도착 시점과 플레이 시작·중지|node scripts/verify-portal-start-webkit.mjs 폴더|
 |창 이탈과 복귀|node scripts/verify-portal-progress-webkit.mjs 폴더 --window|
 |계정 이전과 부분 저장 실패|node scripts/verify-portal-progress-webkit.mjs 폴더 --migration|
