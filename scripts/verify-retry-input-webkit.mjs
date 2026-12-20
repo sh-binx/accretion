@@ -7,8 +7,8 @@ const root=resolve(process.argv[2]||'dist/portal')
 const origin='http://127.0.0.1:3040'
 const browser=await webkit.launch()
 try{
- for(const kind of ['cg','poki']){
-  const page=await browser.newPage({viewport:{width:844,height:390}})
+ for(const kind of ['cg','poki'])for(const away of [true,false]){
+  const page=await browser.newPage({hasTouch:kind==='poki',viewport:{width:844,height:390}})
   page.setDefaultTimeout(7500)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -39,18 +39,51 @@ try{
   await page.evaluate(()=>events.adStarted())
   await page.keyboard.press('Enter')
   const mid=await page.evaluate(()=>[S.alive,document.body.classList.contains('adbreak'),starts,adCount])
+  const leave=kind==='cg'?'pagehide':'blur'
+  if(away)await page.evaluate(type=>dispatchEvent(new Event(type)),leave)
   // 포털 종료와 오류 양쪽에서 대기가 풀리고, 직후 재시도는 광고 대기 없이 작동해야 한다.
   await page.evaluate(()=>events.adError ? events.adError() : events.adFinished())
   await page.waitForFunction(()=>S.alive&&!document.body.classList.contains('adbreak'))
-  await page.keyboard.press('ArrowRight')
-  await page.waitForFunction(()=>gpActive)
+  if(away){
+   const held=await page.evaluate(type=>{
+    dispatchEvent(new Event(type))
+    // 기본 9초 대기를 지나도 직접 조작하기 전에는 시작되지 않아야 한다.
+    onbT=performance.now()-1
+    hud()
+    return [!!onbT,S.t,gpActive,starts]
+   },leave==='blur'?'focus':'pageshow')
+   assert.deepEqual(held,[true,0,false,1],kind+' 광고 중 이탈')
+  }
+  await page.keyboard.down('ArrowRight')
+  assert.equal(await page.evaluate(()=>keys.ArrowRight),1)
+  await page.keyboard.up('ArrowRight')
+  await page.waitForFunction(()=>gpActive&&S.t>0)
   const after=await page.evaluate(()=>[starts,adCount])
   await page.evaluate(()=>window.__acc.gameOver())
   await page.locator('#retryBtn').focus()
   await page.keyboard.press('Enter')
   await page.waitForFunction(()=>S.alive)
   assert.deepEqual(await page.evaluate(()=>[document.getElementById('over').inert,adCount]),[false,1])
-  console.log(kind,mid,after,errors)
+  if(away){
+   const held=await page.evaluate(type=>{
+    dispatchEvent(new Event(type))
+    onbT=performance.now()-1
+    hud()
+    return [!!onbT,gpActive,starts]
+   },leave)
+   assert.deepEqual(held,[true,false,3],kind+' 안내 중 이탈')
+   await page.evaluate(type=>dispatchEvent(new Event(type)),leave==='blur'?'focus':'pageshow')
+   if(kind==='poki'){
+    await page.evaluate(()=>addEventListener('touchstart',()=>{
+     window.firstDrag=[joyOn,!!onbT,gpActive]
+    },{once:true}))
+    await page.touchscreen.tap(250,220)
+    assert.deepEqual(await page.evaluate(()=>firstDrag),[true,false,true])
+   }else await page.mouse.click(422,195)
+   await page.waitForFunction(()=>gpActive&&S.t>0)
+   assert.equal(await page.evaluate(()=>starts),4)
+  }
+  console.log(kind,away,mid,after,errors)
   await page.close()
   assert.deepEqual(errors,[])
   assert.deepEqual(mid,[false,true,1,1])
