@@ -3231,7 +3231,7 @@ function setMouse(cx,cy){ndc.x=((cx-view.x)/view.w)*2-1;ndc.y=-((cy-view.y)/view
 // 마우스 조종은 제거했다(2026-07-28) — 시작 즉시 커서 위치로 끌려가 의도치 않게 움직였다.
 // 조작은 키보드(WASD·방향키)와 모바일 조이스틱뿐. setMouse는 DEV/자동화용으로만 남는다.
 const joyEl=$('joy'),joyThumb=$('joyThumb'),joyBearing=$('joyBearing'),JOYR=52
-let joyTouchId=null,joyOn=false,joyOx=0,joyOy=0,joyX=0,joyZ=0,joyMag=0
+let hudTap=null,joyTouchId=null,joyOn=false,joyOx=0,joyOy=0,joyX=0,joyZ=0,joyMag=0
 const chargeTouches=new Map()
 let chargeSpent=0,pursuitId=0
 // 조향 원점은 손을 떼기 전까지 고정된다. 거리 경보가 가려질 쪽이면 건너편에 붙인다.
@@ -4828,6 +4828,7 @@ async function audioHold(on){
  }catch{}
 }
 function clearSteering(){
+ hudTap=null
  pendingPullShift=null
  for(const k of Object.keys(keys))keys[k]=0
  captureInputs.clear();holdCap=false;joyEnd();clearChargeTouches();chargePress=null
@@ -6376,6 +6377,28 @@ function renderSound(){ $('mute').setAttribute('aria-pressed',String(AU.muted)) 
 function toggleSound(){AU.toggleMute();renderSound()}
 renderSound()
 $('mute').onclick=e=>{AU.unlock();toggleSound();returnPointerFocus(e)}
+// 조이스틱을 잡고 있을 때 Android가 생략하는 두 번째 손가락의 클릭만 처리한다.
+for(const button of [$('pauseBtn'),$('mute')]){
+ button.addEventListener('touchstart',e=>{
+  if(!joyOn||hudTap||!e.cancelable||e.touches.length!==2||e.changedTouches.length!==1)return
+  e.preventDefault()
+  const t=e.changedTouches[0]
+  hudTap={button,id:t.identifier,x:t.clientX,y:t.clientY}
+ },{passive:false})
+ const track=e=>{
+  const tap=hudTap
+  if(tap?.button!==button)return
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===tap.id)
+  if(!t)return
+  const valid=Math.hypot(t.clientX-tap.x,t.clientY-tap.y)<=10
+  if(e.type==='touchmove'&&valid)return
+  hudTap=null
+  if(!valid||e.type!=='touchend'||PAUSE.on||!S.alive||!button.contains(document.elementFromPoint(t.clientX,t.clientY)))return
+  if(e.cancelable)e.preventDefault()
+  button.click()
+ }
+ for(const type of ['touchmove','touchcancel','touchend'])button.addEventListener(type,track,{passive:type!=='touchend'})
+}
 for(const [id,dismiss] of [['upScreen',closeUp],['board',closeBoard],['codexScreen',closeCodex]]){
  const menu=$(id)
  menu.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
@@ -6453,6 +6476,7 @@ function applyCameraView(){const a=view.w/view.h;cam.aspect=a;cam.fov=a<1?2*Math
 applyCameraView()
 let viewFrame=0
 function cancelRotatedTouches(){
+ hudTap=null
  joyEnd()
  clearChargeTouches()
  for(const input of captureInputs)if(typeof input==='number')captureInput(input,false)

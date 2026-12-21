@@ -45,5 +45,34 @@ try{
  await page.waitForFunction(()=>!PAUSE.on&&AU.ac.state==='running',null,{timeout:2500})
  assert(await page.evaluate(()=>AU.muted&&AU.master.gain.value===0))
  console.log('빠른 재정지와 터치 복귀, 개인 음소거 유지')
+ // A51 두 손가락의 정상 입력에 더해, 버튼 이탈과 취소, 회전 직후 남은 손가락을 합성한다.
+ const chord=await page.evaluate(()=>{
+  const first={identifier:1,target:renderer.domElement,clientX:250,clientY:180}
+  const send=(name,t,rest)=>t.target.dispatchEvent(Object.assign(new Event('touch'+name,{bubbles:true,cancelable:true}),
+   {changedTouches:[t],touches:name==='start'||name==='move'?[...rest,t]:rest}))
+  const states=[]
+  for(const action of ['move','cancel','turn','press']){
+   send('start',first,[])
+   for(const id of ['mute','pauseBtn']){
+    const target=$(id),r=target.getBoundingClientRect()
+    const t={identifier:2,target,clientX:r.x+r.width/2,clientY:r.y+r.height/2}
+    send('start',t,[first])
+    if(action==='move')send('move',{...t,clientX:t.clientX+35},[first])
+    if(action==='turn')cancelRotatedTouches()
+    send(action==='cancel'?'cancel':'end',t,[first])
+    states.push([AU.muted,PAUSE.manual,joyOn])
+   }
+   send('end',first,[])
+  }
+  return states
+ })
+ assert.deepEqual(chord,[
+  [true,false,true],[true,false,true],[true,false,true],[true,false,true],
+  [true,false,false],[true,false,false],[false,false,true],[false,true,false]
+ ])
+ await page.tap('#resumeBtn')
+ await page.tap('#mute')
+ assert(await page.evaluate(()=>AU.muted&&!PAUSE.on&&!joyOn))
+ console.log('두 손 조향, 취소, 회전, 음소거, 일시정지, 한 손 복귀 통과')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
