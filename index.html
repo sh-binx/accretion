@@ -5174,6 +5174,24 @@ function writeRecord(key,value,required=false){
   return false
  }
 }
+// 손상된 강화 기록을 0단계로 열면 다음 구매나 정산이 원본을 덮어쓴다.
+function checkedLevels(record){
+ let levels
+ try{levels=JSON.parse(record.acc_up??'{}')}catch{return null}
+ if(!levels||typeof levels!=='object'||Array.isArray(levels))return null
+ if('_dust' in levels){
+  if(!Number.isSafeInteger(levels._dust)||levels._dust<0)return null
+ }else if(record.acc_dust!=null&&(!/^\d+$/.test(record.acc_dust)||!Number.isSafeInteger(+record.acc_dust)))return null
+ for(const {id,cost} of META_UP){
+  if(id in levels&&(!Number.isSafeInteger(levels[id])||levels[id]<0||levels[id]>cost.length))return null
+ }
+ return levels
+}
+function deviceProgressReady(){
+ try{
+  return !!checkedLevels({acc_up:localStorage.getItem('acc_up'),acc_dust:localStorage.getItem('acc_dust')})
+ }catch{return false}
+}
 // 읽기·이전 실패 시 저장 위치를 임의로 바꾸지 않고 선택을 기다린다.
 let undoMigration=false
 function connectProgress(){
@@ -5185,12 +5203,16 @@ function connectProgress(){
   }
   // 키 하나씩 빈칸을 채우면 다른 조종사의 잔액과 강화 단계가 섞인다.
   const records=recordKeys.map(k=>[k,data.getItem(k)??null])
+  if(!checkedLevels(Object.fromEntries(records)))return 'read'
   // 처음 한 번만 이 계정 안에 이전 사본을 둔다. 중간 실패 후에는 기기 값을 다시 섞지 않는다.
   const backupKey='acc_import_v1'
   const backup=data.getItem(backupKey)
   let source=null
   if(backup!=null){
-   try{source=JSON.parse(backup)}catch{}
+   try{source=JSON.parse(backup)}catch{return 'read'}
+   if(!source||typeof source!=='object'||Array.isArray(source)||
+      !recordKeys.some(k=>typeof source[k]==='string')||
+      Object.values(source).some(v=>typeof v!=='string')||!checkedLevels(source))return 'read'
   }else if(records.every(([,v])=>v===null)){
    // 일반 조회는 오류를 빈 값으로 취급하지만, 이전 중에는 하나라도 읽지 못하면 사본을 만들지 않는다.
    let local
@@ -5205,9 +5227,8 @@ function connectProgress(){
     }
     if(local.acc_up!=null||local.acc_dust!=null||local.acc_streak!=null){
      // 이미 읽은 강화와 잔액만 사용한다. 재조회하면 다른 시점의 잔액이 섞일 수 있다.
-     let levels
-     try{levels=JSON.parse(local.acc_up??'{}')}catch{return 'device'}
-     if(!levels||typeof levels!=='object'||Array.isArray(levels))return 'device'
+     const levels=checkedLevels(local)
+     if(!levels)return 'device'
      const balance=levelBalance(levels,local)
      if(!levels._streak&&local.acc_streak)levels._streak=local.acc_streak
      local.acc_up=JSON.stringify({...levels,_dust:balance})
@@ -6732,7 +6753,8 @@ function restoreProgress(){
  $('start').removeAttribute('inert')
  bootStatus.remove()
 }
-if(PORTAL.kind==='cg'){
+{
+ const portal=PORTAL.kind==='cg'
  // 첫 렌더는 그대로 진행하고, 느린 SDK가 비행 도중 잔액을 바꾸는 것을 막는다.
  bootStatus.firstElementChild.textContent=LANG==='ko'?'비행 기록 불러오는 중…':'Loading flight records…'
  const localPlay=bootStatus.lastElementChild
@@ -6744,10 +6766,14 @@ if(PORTAL.kind==='cg'){
   localPlay.textContent=ko?'이 기기에서만 플레이':'Play on this device only'
   localPlay.hidden=false
  }
- const timer=setTimeout(()=>offerLocalPlay(false),4000)
+ const timer=portal?setTimeout(()=>offerLocalPlay(false),4000):null
  let deviceUnreadable=false
  localPlay.onclick=()=>{
   if(!bootStatus.isConnected)return
+  if(!deviceUnreadable&&!deviceProgressReady()){
+   showReadError('device')
+   return
+  }
   if(deviceUnreadable){
    sessionOnly=true
    sessionRecords.clear()
@@ -6757,8 +6783,11 @@ if(PORTAL.kind==='cg'){
  }
  function readProgress(){
   if(!bootStatus.isConnected)return
-  const result=connectProgress()
-  if(result==='ready'){restoreProgress();return}
+  const result=portal?connectProgress():'ready'
+  if(result==='ready'&&(portalData||deviceProgressReady())){restoreProgress();return}
+  showReadError(result==='ready'?'device':result)
+ }
+ function showReadError(result){
   const ko=LANG==='ko'
   offerLocalPlay(true)
   bootStatus.classList.add('readError')
@@ -6780,12 +6809,13 @@ if(PORTAL.kind==='cg'){
   localPlay.before(retry)
   retry.focus({preventScroll:true})
  }
- portalReady.then(()=>{
+ if(portal)portalReady.then(()=>{
   clearTimeout(timer)
   if(!bootStatus.isConnected)return
   if(!PORTAL.sdk){offerLocalPlay(true);return}
   readProgress()
  })
-}else restoreProgress()
+ else readProgress()
+}
 </script>
 </body></html>

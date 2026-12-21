@@ -11,11 +11,12 @@ try{
  const settlement=records||process.argv.includes('--settlement')
  const device=process.argv.includes('--device-read')
  const migration=device||process.argv.includes('--migration')
+ const broken=process.argv.includes('--corrupt')
  const readError=process.argv.includes('--read-error')
  const windowLoss=process.argv.includes('--window')
- for(const mode of device?['deviceLevels','deviceMarker','deviceGuest','deviceBroken']:readError?['retryRead','localRead']:windowLoss?['window']:migration?['transfer','retryCopy','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
-  const core=mode==='coreRetry'||mode==='coreBest',lang=mode==='deviceMarker'||core||mode==='localRead'||mode==='retryCopy'?'en':'ko'
-  const viewport=readError||migration?{width:740,height:360}:settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
+ for(const mode of broken?['accountBroken','accountBalance','importBroken','importLevels','localCorrupt','localGuest']:device?['deviceLevels','deviceMarker','deviceGuest','deviceBroken']:readError?['retryRead','localRead']:windowLoss?['window']:migration?['transfer','retryCopy','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
+  const core=mode==='coreRetry'||mode==='coreBest',lang=mode==='accountBalance'||mode==='importBroken'||mode==='deviceMarker'||core||mode==='localRead'||mode==='retryCopy'?'en':'ko'
+  const viewport=broken||readError||migration?{width:740,height:360}:settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
   page.setDefaultTimeout(8500)
   const errors=[]
@@ -31,6 +32,15 @@ try{
     if(['retryRead','localRead','window','reject','mirror','existing','denied','wait','late','best','coreBest','lost','retry','coreRetry','bonus'].includes(mode)){
      Object.assign(sessionStorage,{acc_scorever:'2',acc_best:'900',acc_dust:'85',acc_up:'{"head":1}',
       acc_codex:'rock,planet',acc_ach:'ignite',acc_runs:'5',acc_onboard:'1'})
+    }
+    if(mode==='localCorrupt'||mode==='localGuest')localStorage.acc_up='{"head":-1,"_dust":85}'
+    if(mode.startsWith('account')){
+     sessionStorage.acc_up=mode==='accountBroken'?'{':'{"head":1,"_dust":-5}'
+     sessionStorage.acc_dust='85'
+    }
+    if(mode.startsWith('import')){
+     sessionStorage.acc_import_v1=mode==='importBroken'?'{':JSON.stringify({acc_up:'[]',acc_dust:'85'})
+     localStorage.acc_cg_migrated='1'
     }
     Object.assign(localStorage,{acc_scorever:'2',acc_best:'100',acc_dust:'42',acc_codex:'star',acc_skin:'solar'})
    }
@@ -80,14 +90,51 @@ try{
    return route.fulfill({path:root+url.pathname})
   })
   const open=async(reopen=false)=>{
-   await page.goto(site+'/index.html?lang='+lang+(mode==='localDenied'?'':'&portal=cg'))
-   if(mode!=='localDenied'){
+   const local=mode==='localDenied'||mode==='localCorrupt'||mode==='localGuest'
+   await page.goto(site+'/index.html?lang='+lang+(local?'':'&portal=cg'))
+   if(!local){
     await page.waitForFunction(()=>!!window.finishInit)
     if(mode==='late'||(mode==='wait'&&!reopen))await page.waitForSelector('#bootStatus button')
     assert(await page.evaluate(()=>document.querySelector('#start').inert))
     if(mode==='late')await page.tap('#bootStatus button')
     await page.evaluate(()=>finishInit())
     await page.waitForFunction(()=>!!PORTAL.sdk)
+   }
+   if(local&&!reopen){
+    const status=page.locator('#bootStatus')
+    await status.locator('.retryRead').waitFor()
+    assert.equal(await status.locator('button:last-child').innerText(),'저장 없이 플레이')
+    if(mode==='localCorrupt'){
+     await page.evaluate(()=>localStorage.acc_up='{"head":1,"_dust":85}')
+     await status.locator('.retryRead').tap()
+    }else await status.locator('button:last-child').tap()
+   }
+   if(broken&&!local&&!reopen){
+    const status=page.locator('#bootStatus')
+    await page.waitForFunction(()=>!document.querySelector('#start').inert||document.querySelector('#bootStatus .retryRead'))
+    const blocked=await page.evaluate(()=>document.querySelector('#start').inert)
+    if(!blocked){
+     await page.tap('#startUp')
+     await page.tap('[data-up=head]')
+     const after=await page.evaluate(()=>[metaLv('head'),dustBal(),sessionStorage.acc_up??null,sessionStorage.acc_import_v1??null])
+     assert.fail(mode+' 손상된 기록에서 강화 허용 '+JSON.stringify(after))
+    }
+    const snapshot=()=>page.evaluate(()=>[sessionStorage.acc_up??null,sessionStorage.acc_dust??null,sessionStorage.acc_import_v1??null,localStorage.acc_dust])
+    const before=await snapshot()
+    await status.locator('.retryRead').tap()
+    assert.deepEqual(await snapshot(),before)
+    assert.equal(await status.locator('button:visible').count(),2)
+    assert.equal(await status.locator('button:last-child').innerText(),lang==='ko'?'이 기기에서만 플레이':'Play on this device only')
+    const guest=mode==='importLevels'
+    if(guest)await status.locator('button:last-child').tap()
+    else{
+     await page.evaluate(()=>{
+      const levels='{"head":1,"_dust":85}'
+      if(caseName.startsWith('account'))sessionStorage.acc_up=levels
+      else sessionStorage.acc_import_v1=JSON.stringify({acc_up:levels,acc_dust:'85'})
+     })
+     await status.locator('.retryRead').tap()
+    }
    }
    if(device&&!reopen){
     await page.waitForFunction(()=>!document.querySelector('#start').inert||document.querySelector('#bootStatus .retryRead'))
@@ -301,6 +348,44 @@ try{
   const expected=remote?{balance:85,head:1,dust:'✧ 85',best:900,codex:['planet','rock'],awards:['ignite'],onboarded:true}:
    {balance:42,head:0,dust:'✧ 42',best:100,codex:['star'],awards:[],onboarded:false}
   await open()
+  if(mode==='localGuest'||mode==='localCorrupt'){
+   if(mode==='localGuest'){
+    assert.equal((await state()).balance,0)
+    await page.tap('#startBtn')
+    await page.waitForSelector('body.playing.intro')
+    assert.deepEqual(await page.evaluate(()=>[localStorage.acc_up,localStorage.acc_dust,sessionOnly]),['{"head":-1,"_dust":85}','42',true])
+   }else{
+    assert.equal((await state()).balance,85)
+    await page.tap('#startUp')
+    await page.tap('[data-up=head]')
+    await open(true)
+    const result=await state()
+    assert.deepEqual([result.balance,result.head],[25,2])
+   }
+   assert.deepEqual(errors,[])
+   console.log(mode,'기기 기록 보호 확인')
+   await page.close()
+   continue
+  }
+  if(broken){
+   const guest=mode==='importLevels'
+   const original=await page.evaluate(()=>sessionStorage.acc_import_v1??null)
+   assert.equal((await state()).balance,guest?42:85)
+   await page.tap('#startUp')
+   await page.tap('[data-up=head]')
+   if(guest){
+    assert.deepEqual(await page.evaluate(()=>[localStorage.acc_dust,sessionStorage.acc_import_v1,sessionStorage.acc_up??null]),['17',original,null])
+    await page.evaluate(()=>sessionStorage.acc_import_v1=JSON.stringify({acc_up:'{"head":1,"_dust":85}',acc_dust:'85'}))
+   }
+   await open(true)
+   const result=await state()
+   assert.deepEqual([result.balance,result.head],guest?[85,1]:[25,2])
+   assert.deepEqual(await page.evaluate(()=>[localStorage.acc_dust,sessionStorage.acc_import_v1??null]),[guest?'17':'42',null])
+   assert.deepEqual(errors,[])
+   console.log(mode,'원본 보존과 재접속 확인')
+   await page.close()
+   continue
+  }
   if(device){
    const initial={...expected,head:1,balance:85,dust:'✧ 85'}
    if(mode==='deviceGuest'){
