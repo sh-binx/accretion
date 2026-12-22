@@ -25,7 +25,7 @@ try{
  await page.evaluate(()=>{
   AU.muted=true
   const cues=[]
-  for(const key of ['boom','evap']){
+  for(const key of ['boom','crash','evap']){
    const f=AU[key]
    AU[key]=function(...args){cues.push(key);return f.apply(this,args)}
   }
@@ -90,7 +90,7 @@ try{
   if(kind==='collision')assert(row.crashes===1)
   if(kind==='tidal')assert(row.mass<=.4 && !row.crashes)
   if(kind==='apex')assert(row.at!==null && row.trace.includes(lang==='ko'?'경보 후':'Alert +'))
-  assert.deepEqual(row.cues,[kind==='evap'?'evap':'boom'])
+  assert.deepEqual(row.cues,[{evap:'evap',collision:'crash'}[kind]||'boom'])
   assert(await page.locator('#over').isVisible())
   assert(!await page.locator('#surge').isVisible(),'결과창 뒤 기술 버튼 잔류')
   assert.equal(await page.locator('.pop').count(),0,'마지막 질량 수치가 결과 위에 남음')

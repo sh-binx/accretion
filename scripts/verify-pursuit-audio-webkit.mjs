@@ -10,8 +10,8 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  await page.route('**/*',route=>{
    const url=new URL(route.request().url())
-   if(url.origin!==origin||!['/','/three.min.js'].includes(url.pathname))return route.abort()
-   return route.fulfill({path:resolve(process.argv[2]||'.',url.pathname==='/'?'index.html':'three.min.js')})
+   if(url.origin!==origin||!['/','/three.min.js','/sound.mp3'].includes(url.pathname))return route.abort()
+   return route.fulfill({path:resolve(process.argv[2]||'.',url.pathname==='/'?'index.html':url.pathname.slice(1))})
  })
  await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
  await page.goto(origin+'/?dev=1&lang=ko')
@@ -23,7 +23,11 @@ try{
    __acc.spawn('rival',8200,0,0)
    const hunter=objects.at(-1)
    const rows=[]
-   for(const rate of [44100,48000])for(const mode of ['solo','mix','flip','exit','mute','mono'])for(const side of [-1,0,1])for(const combo of (mode==='mix'?[1,2,3,4,5,6]:[1])){
+  // 구운 소리를 받았을 때와 못 받아 합성음으로 대신할 때를 모두 잰다.
+  AU.useTape(await new OfflineAudioContext(2,1,44100).decodeAudioData(await(await fetch('sound.mp3')).arrayBuffer()))
+  const tape=AU.tape
+   for(const baked of [true,false])for(const rate of [44100,48000])for(const mode of ['solo','mix','flip','exit','mute','mono'])for(const side of [-1,0,1])for(const combo of (mode==='mix'?[1,2,3,4,5,6]:[1])){
+    AU.tape=baked?tape:null
     let seed=527
     Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
     const ac=new OfflineAudioContext(2,Math.ceil(.44*rate),rate)
@@ -64,15 +68,15 @@ try{
         return 10*Math.log10((rr+1e-14)/(ll+1e-14))
       }
       const rest=Math.max(...l.slice(Math.ceil(rate*.14)).map(Math.abs),...r.slice(Math.ceil(rate*.14)).map(Math.abs))
-      return {mode,rate,combo,side:x,peak,rest,first:db(0,.07),full:db(0,.125),tail:db(.125,.25)}
+      return {baked,mode,rate,combo,side:x,peak,rest,first:db(0,.07),full:db(0,.125),tail:db(.125,.25)}
     }
    }
    return rows
  })
  assert.deepEqual(errors,[])
- for(const mode of ['solo','mix','flip','exit','mute','mono']){
-   const subset=result.filter(x=>x.mode===mode&&x.side)
-   console.log(mode,'최소 방향차',Math.min(...subset.map(x=>x.side*x.full)).toFixed(2),
+ for(const baked of [true,false])for(const mode of ['solo','mix','flip','exit','mute','mono']){
+   const subset=result.filter(x=>x.baked===baked&&x.mode===mode&&x.side)
+   console.log(baked?'구운 소리':'대체음',mode,'최소 방향차',Math.min(...subset.map(x=>x.side*x.full)).toFixed(2),
      '후반',Math.min(...subset.map(x=>x.side*x.tail)).toFixed(2),'최고 피크',Math.max(...subset.map(x=>x.peak)).toFixed(3))
  }
  for(const r of result){
@@ -80,7 +84,8 @@ try{
    if(r.mode==='mute'){assert.equal(r.peak,0);continue}
    assert(r.peak>.01)
    if(r.mode==='exit'){assert(r.rest<.0001);continue}
-   if(!r.side||r.mode==='mono'){assert(Math.abs(r.full)<.01);continue}
+   // 배경과 잔향은 넓게 퍼져 있어 함께 울릴 때는 가운데가 완전히 같지 않다.
+   if(!r.side||r.mode==='mono'){assert(Math.abs(r.full)<(r.mode==='mix'?.6:.01),JSON.stringify(r));continue}
    if(r.mode==='flip'){assert(r.side*r.first>3&&r.side*r.tail< -3);continue}
    assert(r.side*r.full>=(r.mode==='mix'?2:5),JSON.stringify(r))
  }

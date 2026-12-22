@@ -9,19 +9,23 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  await page.route('**/*',route=>{
    const url=new URL(route.request().url())
-   if(url.origin!==origin||!['/','/three.min.js'].includes(url.pathname))return route.abort()
-   return route.fulfill({path:resolve(process.argv[2]||'.',url.pathname==='/'?'index.html':'three.min.js')})
+   if(url.origin!==origin||!['/','/three.min.js','/sound.mp3'].includes(url.pathname))return route.abort()
+   return route.fulfill({path:resolve(process.argv[2]||'.',url.pathname==='/'?'index.html':url.pathname.slice(1))})
  })
  await page.addInitScript(()=>window.requestAnimationFrame=()=>0)
  await page.goto(origin+'/?dev=1&lang=ko')
  // 실제 오디오 그래프와 게임 난수의 경계를 확인한다. f32 파일은 청취 비교 때만 저장한다.
  const result=await page.evaluate(async()=>{
   const rows=[]
-  for(const rate of [44100,48000])for(const muted of [false,true]){
+  // 구운 소리를 받았을 때와 못 받아 합성음으로 대신할 때를 모두 잰다.
+  AU.useTape(await new OfflineAudioContext(2,1,44100).decodeAudioData(await(await fetch('sound.mp3')).arrayBuffer()))
+  const tape=AU.tape
+  for(const baked of [true,false])for(const rate of [44100,48000])for(const muted of [false,true]){
+   AU.tape=baked?tape:null
    const reference=new OfflineAudioContext(1,rate*8,rate)
    const bed=reference.createGain()
    bed.gain.value=.85;bed.connect(reference.destination)
-   Object.assign(AU,{ac:reference,master:bed,muted,amb:[],soundSeed:417})
+   Object.assign(AU,{ac:reference,master:bed,muted,amb:[],bed:null,soundSeed:417})
    if(!muted)AU.startAmbient()
    const ambient=(await reference.startRendering()).getChannelData(0)
    AU.stopAmbient()
@@ -51,8 +55,8 @@ try{
    }
    const levels=events.map(([t])=>rms(t,t+.13))
    const silence=rms(0,.06)
-   rows.push({rate,muted,draws,peak,lowest:Math.min(...levels),silence})
-   if(!muted&&rate===48000){
+   rows.push({baked,rate,muted,draws,peak,lowest:Math.min(...levels),silence})
+   if(baked&&!muted&&rate===48000){
     const bytes=new Uint8Array(mix.buffer),blocks=[]
     for(let i=0;i<bytes.length;i+=16384)blocks.push(String.fromCharCode(...bytes.subarray(i,i+16384)))
     window.combat=btoa(blocks.join(''))
@@ -70,6 +74,6 @@ try{
  for(const r of result){
   assert.equal(r.draws,0,'음향이 전투 난수열을 바꿈')
   if(r.muted)assert.equal(r.peak,0)
-  else assert(r.peak<.98&&r.silence<.00001&&r.lowest>.001)
+  else assert(r.peak<.4&&r.silence<.00001&&r.lowest>.001)
  }
 }finally{await browser.close()}

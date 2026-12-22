@@ -119,7 +119,7 @@ try{
  console.log('제트 출력 dBFS',levels,'명중·재개 신호',rows[1].hits,rows[1].resumes)
  for(const [kind,r] of Object.entries(levels)){
   if(kind==='mute')assert.equal(r.peak,-120)
-  else assert(r.peak< -6&&r.body> -48&&r.end< -80,kind)
+  else assert(r.peak< -6&&r.body> -48&&r.end<r.body-22,kind) // 공통 잔향의 꼬리는 남되 본음보다 충분히 작아야 한다
  }
  assert(levels.hit.tail>levels.miss.tail+10&&levels.hunt.tail> -45)
  for(const r of rows){

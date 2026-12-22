@@ -16,7 +16,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.route(/^https?:/,route=>{
    const u=new URL(route.request().url())
-   if(u.origin===origin&&['/index.html','/three.min.js'].includes(u.pathname))return route.fulfill({path:root+u.pathname})
+   if(u.origin===origin&&['/index.html','/three.min.js','/sound.mp3'].includes(u.pathname))return route.fulfill({path:root+u.pathname})
    const sdk=kind==='cg'?'https://sdk.crazygames.com/crazygames-sdk-v3.js':'https://game-cdn.poki.com/scripts/v2/poki-sdk.js'
    if(u.href!==sdk){errors.push(u.hostname);return route.abort()}
    return route.fulfill({contentType:'application/javascript',body:`

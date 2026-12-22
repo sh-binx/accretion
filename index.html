@@ -2314,7 +2314,7 @@ function updateCore(dt){
    coreEaten=true;galCore.visible=false
    // 합체 보상은 에딩턴 감쇠를 받지 않는다 — 밀어낼 가스가 없다. 일회성이라 폭주하지 않는다.
    S.mass+=CORE_MASS*0.45;S.score+=Math.round(CORE_MASS*0.5)
-   supernova();banner('★ GALACTIC CORE','you swallowed the heart of a galaxy');AU.tierUp()
+   supernova();banner('★ GALACTIC CORE','you swallowed the heart of a galaxy');AU.rise()
    eatBurst(hole.position.x,hole.position.z,0xffd9a0,40);codexToast('supermassive')
    S.peak=Math.max(S.peak,S.mass);hole.scale.setScalar(rad(S.mass))
    coreFinishTime=performance.now();coreFinishDelay=0.85;syncRunClocks()
@@ -2934,19 +2934,102 @@ function clearParticles(){for(const p of particles)releaseSpark(p.s);particles.l
 
 /* ===== audio ===== */
 const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,drawAt:0,
- unlock(){if(!this.ac){try{this.ac=new (window.AudioContext||window.webkitAudioContext)();this.master=this.ac.createGain();this.master.gain.value=this.muted?0:0.85;this.master.connect(this.ac.destination)}catch(e){}}if(!PAUSE.on)audioHold(false)},
- tone(f,d,type,v,slide,delay,out=this.master){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||.05,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.03)}catch(e){}},
+ // tools/sounds/make.py 가 쓰는 표. sound.mp3 안의 시작과 길이(초).
+ SOUND:{"calm":[0.12,40.0],"peril":[40.25,16.0],"burst0":[56.33,2.13303],"burst1":[58.49303,2.13388],"crash":[60.65691,1.25431],"graze0":[61.94122,0.912],"graze1":[62.88322,0.92094],"strain":[63.83416,0.59031],"fling":[64.45447,1.43772],"fade":[65.92219,2.41684],"ascend":[68.36903,3.22281],"veer":[71.62184,1.07722],"pierce":[72.72906,1.07109],"wane":[73.83016,0.48672],"eat0":[74.34687,0.69688],"eat1":[75.07375,0.69928],"eat2":[75.80303,0.69434],"eat3":[76.52738,0.69134],"eat4":[77.24872,0.69447],"eat5":[77.97319,0.69806],"prize":[78.70125,1.27266],"sink":[80.00391,1.15631],"climb":[81.19022,1.65969],"stalk":[82.87991,0.92216],"hunt":[83.83206,0.39194],"touch":[84.254,0.20131]},
+ unlock(){
+  if(!this.ac)try{
+   const ac=this.ac=new (window.AudioContext||window.webkitAudioContext)(),lift=ac.createGain(),guard=ac.createDynamicsCompressor()
+   this.master=ac.createGain();this.master.gain.value=this.muted?0:0.85
+   // 여러 사건이 한꺼번에 터져도 찢어지지 않게 마지막에서 눌러 준다.
+   lift.gain.value=1.02;guard.threshold.value=-7;guard.knee.value=5;guard.ratio.value=14;guard.attack.value=.003;guard.release.value=.2
+   this.master.connect(lift);lift.connect(guard);guard.connect(ac.destination)
+  }catch(e){}
+  this.load()
+  if(!PAUSE.on)audioHold(false)
+ },
+ // 구운 소리는 첫 조작 뒤에 받는다. 받기 전이나 실패했을 때는 아래의 합성음이 대신한다.
+ load(){
+  if(this.tape||this.loading||!this.ac||!Object.keys(this.SOUND).length)return
+  this.loading=fetch('sound.mp3?v=20261222').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+   .then(b=>new Promise((ok,no)=>{const p=this.ac.decodeAudioData(b,ok,no);p?.catch?.(no)}))
+   .then(buf=>{this.useTape(buf);if(this.amb.length){this.stopAmbient();this.startAmbient()}})
+   .catch(()=>{}).finally(()=>{this.loading=null})
+ },
+ // 디코더마다 앞에 붙는 빈 구간이 다르다. 맨 앞의 표식 충격음으로 전체 시각을 맞춘다.
+ useTape(buf){
+  const a=buf.getChannelData(0),n=Math.min(a.length,buf.sampleRate*.11|0)
+  let at=0
+  for(let i=1;i<n;i++)if(Math.abs(a[i])>Math.abs(a[at]))at=i
+  this.tape=buf;this.lead=at/buf.sampleRate
+ },
+ takes:{},
+ // 같은 소리가 두 번 이어지지 않게 변주를 돌린다. 게임 난수는 쓰지 않는다.
+ play(name,level,delay=0,out=this.space()){
+  const ac=this.ac
+  if(!ac||this.muted)return true
+  if(!this.tape)return false
+  let cut=this.SOUND[name]
+  if(!cut){const i=this.takes[name]=((this.takes[name]??-1)+1)%2;cut=this.SOUND[name+i]}
+  const src=ac.createBufferSource(),g=ac.createGain()
+  src.buffer=this.tape;g.gain.value=level;src.connect(g);g.connect(out)
+  src.start(ac.currentTime+delay,this.lead+cut[0],cut[1])
+  return true
+ },
+ // 모든 사건이 같은 우주 안에서 울리게 하는 공통 잔향
+ space(){
+  const ac=this.ac
+  if(this.hall?.context===ac&&this.hall.master===this.master)return this.hall
+  const bus=this.hall=ac.createGain(),wet=ac.createGain(),room=ac.createConvolver()
+  bus.master=this.master
+  const n=ac.sampleRate*2.4|0,ir=ac.createBuffer(2,n,ac.sampleRate)
+  let seed=9173
+  for(let c=0;c<2;c++){
+   const a=ir.getChannelData(c)
+   let low=0,air=0
+   for(let i=0;i<n;i++){
+    seed=Math.imul(1664525,seed)+1013904223>>>0
+    const t=i/ac.sampleRate,w=seed/2147483648-1,k=.5*Math.exp(-t*2.1)+.04 // 높은 소리가 먼저 사라진다
+    low+=(w-low)*k;air+=(low-air)*.03
+    a[i]=(low-air)*Math.exp(-t*2.7)*Math.min(1,t/.02)
+   }
+  }
+  room.buffer=ir;wet.gain.value=.3
+  bus.connect(this.master);bus.connect(room);room.connect(wet);wet.connect(this.master)
+  return bus
+ },
+ tone(f,d,type,v,slide,delay,out=this.space()){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);g.gain.value=.0001;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||.05,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.03)}catch(e){}},
  // 배경음 켜기와 효과음이 같은 판의 다음 천체 위치를 바꾸지 않게 한다.
  soundSeed:417,
  soundRandom(){
   this.soundSeed=(Math.imul(this.soundSeed,1664525)+1013904223)>>>0
   return this.soundSeed/4294967296
  },
- noise(d,v,delay){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=(this.soundRandom()*2-1)*(1-i/n);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(g);g.connect(this.master);s.start(t)}catch(e){}},
- startAmbient(){const ac=this.ac;if(!ac||this.amb.length)return;try{const filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=380;filt.connect(this.master);const g=ac.createGain();g.gain.value=0.045;g.connect(filt);for(const f of [55,73.4,110]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=this.soundRandom()*14-7;o.connect(g);o.start();this.amb.push(o)}const lfo=ac.createOscillator();lfo.frequency.value=0.07;const lg=ac.createGain();lg.gain.value=160;lfo.connect(lg);lg.connect(filt.frequency);lfo.start();this.amb.push(lfo)}catch(e){}},
- stopAmbient(){for(const o of this.amb){try{o.stop()}catch(e){}}this.amb=[]},
+ noise(d,v,delay){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=(this.soundRandom()*2-1)*(1-i/n);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=0;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(g);g.connect(this.space());s.start(t)}catch(e){}},
+ startAmbient(){const ac=this.ac;if(!ac||this.amb.length)return;if(this.tape)return this.startBed();try{const filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=380;filt.connect(this.master);const g=ac.createGain();g.gain.value=0.045;g.connect(filt);for(const f of [55,73.4,110]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=this.soundRandom()*14-7;o.connect(g);o.start();this.amb.push(o)}const lfo=ac.createOscillator();lfo.frequency.value=0.07;const lg=ac.createGain();lg.gain.value=160;lfo.connect(lg);lg.connect(filt.frequency);lfo.start();this.amb.push(lfo)}catch(e){}},
+ stopAmbient(){for(const o of this.amb){try{o.stop()}catch(e){}}this.amb=[];this.bed=null},
+ // 고요한 화음은 몸집이 클수록 밝게 열리고, 쫓기거나 꺼져 갈 때만 위협 층이 위에 얹힌다.
+ startBed(){
+  const ac=this.ac,t=ac.currentTime,air=ac.createBiquadFilter(),near=ac.createGain()
+  air.type='lowpass';air.frequency.value=1500;air.Q.value=.4;near.gain.value=0
+  air.connect(this.master);near.connect(this.master)
+  for(const [name,out,level] of [['calm',air,.18],['peril',near,1]]){
+   const src=ac.createBufferSource(),g=ac.createGain(),[at,d]=this.SOUND[name]
+   src.buffer=this.tape;src.loop=true;src.loopStart=this.lead+at;src.loopEnd=src.loopStart+d
+   g.gain.value=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+1.6)
+   src.connect(g);g.connect(out);src.start(t,src.loopStart)
+   this.amb.push(src)
+  }
+  this.bed={ac,air,near,peril:0,open:0}
+ },
+ mood(peril,open){
+  const b=this.bed
+  if(!b||b.ac!==this.ac)return
+  const t=b.ac.currentTime
+  if(peril!==b.peril){b.near.gain.setTargetAtTime(peril*.2,t,peril>b.peril?.3:1.3);b.peril=peril}
+  if(Math.abs(open-b.open)>.02){b.air.frequency.setTargetAtTime(1500*Math.pow(6,open),t,1.2);b.open=open}
+ },
  // 한 번 만든 잡음에서 필터 중심만 움직인다. 물리·스폰 난수열에 손대지 않는다.
- rush(from,to,d,level,attack,out=this.master){
+ rush(from,to,d,level,attack,out=this.space()){
   const ac=this.ac
   if(!ac||this.muted)return
   if(!this.wind){
@@ -2958,6 +3041,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime
   src.buffer=this.wind;filter.type='bandpass';filter.Q.value=1.25
   filter.frequency.setValueAtTime(from,t);filter.frequency.exponentialRampToValueAtTime(to,t+d)
+  g.gain.value=.0001 // 예약 시각이 표본 사이에 걸리면 기본값 1이 한 표본 새어 나온다
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level,t+attack)
   g.gain.exponentialRampToValueAtTime(.0001,t+d)
   src.connect(filter);filter.connect(g);g.connect(out)
@@ -2965,9 +3049,11 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  },
  // 위험과 유입음이 동시에 시작되거나 먼저 시작한 흡수음이 남아도 짧게 자리를 내준다.
  feedBus(){
-  if(this.feed?.context!==this.ac){
+  const space=this.space()
+  if(this.feed?.space!==space){
    this.feed=this.ac.createGain()
-   this.feed.connect(this.master)
+   this.feed.space=space
+   this.feed.connect(space)
   }
   return this.feed
  },
@@ -2993,6 +3079,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
    return
   }
   const bus=ac.createGain()
+  bus.channelCount=1;bus.channelCountMode='explicit' // 구운 소리도 합성음과 같은 방식으로 좌우에 놓인다
   const panner=ac.createStereoPanner?.()
   if(panner){
    panner.pan.value=pan
@@ -3004,6 +3091,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   level.cancelScheduledValues(t)
   level.setTargetAtTime(.38,t,.003)
   level.setTargetAtTime(1,t+.18,.046)
+  if(this.play('hunt',.36,0,bus))return
   this.rush(1860,590,.21,.29,.028,bus)
   this.tone(392,.16,'triangle',.105,294,0,bus)
   this.tone(294,.19,'triangle',.076,196,.12,bus)
@@ -3013,14 +3101,14 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   const bus=this.feedBus()
   this.drawAt=this.ac.currentTime+.15
   const span=.28+.14*Math.min(1.6,rel)
-  this.rush(270,2100,span,.115,span*.63,bus)
+  this.rush(270,2100,span,.17,span*.63,bus)
   this.tone(170,span,'triangle',.032,380,0,bus)
  },
  eat(c,rel=.3,caught=false){
   const ac=this.ac
   if(!ac||this.muted)return
   const bus=this.feedBus()
-  if(caught){
+  if(caught&&!this.play('prize',.1,.04,bus)){
    this.tone(880,.48,'sine',.057,878,.042,bus)
    this.tone(1320,.63,'sine',.04,1316,.14,bus)
   }
@@ -3029,6 +3117,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   // 중심을 치는 짧은 하강음 위로 연쇄 단계에 맞춘 배음을 남긴다.
   const f=[220,277.18,329.63,440,493.88,659.26][Math.min(5,Math.max(0,c-1))]
   const weight=Math.min(1,rel)
+  if(this.play('eat'+Math.min(5,Math.max(0,c-1)),.18+.09*weight,0,bus))return
   this.tone(174,.19+.11*weight,'sine',.106+.036*weight,54,0,bus)
   this.rush(2200,480,.155,.14,.009,bus)
   this.tone(f*.97,.34,'triangle',.075,f*1.025,.016,bus)
@@ -3036,11 +3125,13 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   this.tone(f*3,.24,'sine',.016,f*3.015,.058,bus)
  },
  fadeAlert(){
+  if(this.play('wane',.24))return
   this.tone(196,.32,'sine',.086,98)
   this.tone(784,.16,'triangle',.081,698)
   this.tone(587,.25,'triangle',.085,494,.15)
  },
  turn(){
+  if(this.play('veer',.12))return
   this.tone(554,.34,'sine',.046,555,.055)
   this.tone(830,.44,'triangle',.048,832,.135)
   this.tone(1108,.52,'sine',.027,1104,.215)
@@ -3049,11 +3140,12 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   // 분출과 원반 파괴를 시간으로 분리한다. 여러 라이벌을 맞혀도 한 번만 울린다.
   this.rush(2850,290,.31,.205,.022)
   this.tone(182,.28,'sine',.125,58)
-  if(!hit)return
+  if(!hit||this.play('pierce',.27,.1))return
   this.tone(587,.25,'triangle',.072,586,.115)
   this.tone(880,.31,'sine',.062,882,.193)
  },
  resumeHunt(){
+  if(this.play('stalk',.24))return
   this.rush(260,1120,.26,.117,.096)
   this.tone(294,.23,'triangle',.095,275)
   this.tone(196,.35,'triangle',.104,165,.147)
@@ -3061,6 +3153,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  swallow(){
   if(!this.ac||this.muted||this.ac.currentTime<this.sinkAt)return
   this.sinkAt=this.ac.currentTime+.12
+  if(this.play('sink',.3))return
   this.tone(106,.51,'sine',.098,40,.048)
   this.tone(494,.38,'triangle',.054,165,.023)
   this.rush(1200,190,.36,.13,.044)
@@ -3069,16 +3162,19 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  tierUp(){
   if(!this.ac||this.muted||this.ac.currentTime<this.chordAt)return
   this.chordAt=this.ac.currentTime+.35
+  if(this.play('climb',.2))return
   this.rush(320,1650,.59,.082,.24)
   this.tone(110,.83,'sine',.077,109)
   ;[330,440,554,659,880].forEach((f,i)=>this.tone(f,.78,'sine',.053,f*.998,.063*i))
  },
- warn(){this.tone(78,.35,'sawtooth',.05,52)},
- nearMiss(){this.tone(680,.16,'sine',.05,1020);this.tone(900,.1,'sine',.03,1360,.04)},
- boom(){this.tone(58,.7,'sawtooth',.1,22);this.noise(.5,.08)},
- evap(){this.tone(420,.9,'sine',.06,38);this.noise(.7,.045)},
- ui(){this.tone(560,.08,'sine',.035,760)},
- surge(){this.tone(150,.5,'sawtooth',.06,880);this.tone(280,.4,'sine',.045,1500,.02);this.noise(.32,.06)}, // 상승 휘익 = 슬링샷 가속
+ warn(){if(this.play('strain',.22))return;this.tone(78,.35,'sawtooth',.05,52)},
+ nearMiss(){if(this.play('graze',.24))return;this.tone(680,.16,'sine',.05,1020);this.tone(900,.1,'sine',.03,1360,.04)},
+ boom(){if(this.play('burst',.42))return;this.tone(58,.7,'sawtooth',.1,22);this.noise(.5,.08)},
+ crash(){if(!this.play('crash',.42))this.boom()},
+ rise(){if(!this.play('ascend',.4))this.tierUp()}, // 몸집이나 단계가 바뀌는 큰 상승
+ evap(){if(this.play('fade',.38))return;this.tone(420,.9,'sine',.06,38);this.noise(.7,.045)},
+ ui(){if(this.play('touch',.2))return;this.tone(560,.08,'sine',.035,760)},
+ surge(){if(this.play('fling',.32))return;this.tone(150,.5,'sawtooth',.06,880);this.tone(280,.4,'sine',.045,1500,.02);this.noise(.32,.06)}, // 상승 휘익 = 슬링샷 가속
  toggleMute(){this.muted=!this.muted;if(this.master)this.master.gain.value=this.muted?0:0.85;if(this.muted)this.stopAmbient();else if(typeof S!=='undefined'&&S.alive)this.startAmbient();return this.muted}}
 
 /* ===== 포털 어댑터 — CrazyGames / Poki / 로컬 =====
@@ -4026,6 +4122,7 @@ function updateWarning(dt){
   if(S.signal==='tidal'){S.warnT=.5;AU.warn()}
   else {S.warnT=.36+.1*left;AU.fadeAlert()}
  }
+ AU.mood(S.intercept||S.signal==='tidal'?1:danger?.7:0,S.formIdx===2?Math.min(1,.45+.11*Math.max(0,S.tierIdx)):.22*S.formIdx)
  const alpha=danger ? .18+(quietMotion.matches?0:Math.sin(S.t*10)*.1):0
  $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,'+alpha+')'
 }
@@ -4046,7 +4143,7 @@ function update(dt){
   // 블랙홀은 반드시 항성 붕괴를 거쳐야 한다 — 한 번에 뛰어넘어도(거대 천체 흡수) 초신성은 터진다.
   // 실제로도 별 단계를 건너뛰고 항성질량 블랙홀이 되는 경로는 없다.
   if(nf===2&&prev<2){if(prev===0){codexToast('mainsequence')}supernova()}
-  else if(nf===1){S.litAt=S.t;PORTAL.happytime();banner('☀ IGNITION','fusion begins — you are a STAR',4);codexToast('mainsequence');AU.tierUp()}
+  else if(nf===1){S.litAt=S.t;PORTAL.happytime();banner('☀ IGNITION','fusion begins — you are a STAR',4);codexToast('mainsequence');AU.rise()}
   else if(nf===0){banner('◆ '+FORMS[0].n,'a collapsing cloud core — not yet a star');codexToast('protostar')}
  }
  const F=FORMS[S.formIdx]
@@ -4236,7 +4333,7 @@ function update(dt){
    o.mass*=0.55;o.r=rad(o.mass);o.g.scale.setScalar(o.r*1.15) // 상대도 깨져 작아진다(먹을 수 있게 됨)
    const nx=(o.g.position.x-hole.position.x)/(d||1),nz=(o.g.position.z-hole.position.z)/(d||1)
    o.vx+=nx*16;o.vz+=nz*16;S.vx-=nx*14;S.vz-=nz*14 // 서로 튕김
-   S.shake=Math.min(S.shake+0.7,1.2);AU.boom();S.combo=0
+   S.shake=Math.min(S.shake+0.7,1.2);AU.crash();S.combo=0
    eatBurst(o.g.position.x,o.g.position.z,0xffa83c,12)
    popup(hole.position,'−'+fmtBig(loss),'#ffa83c');codexToast('collision')
    if(S.mass<=S.evapFloor*1.05)return gameOver('collision')
@@ -4345,7 +4442,7 @@ function updateTier(){
  // 조석 손실 뒤 같은 문턱을 오가며 진화와 승급 점수를 중복 지급받지 않는다.
  if(ti>S.highTier){
   S.highTier=ti
-  banner('▲ '+TIERS[ti].n,TIERS[ti].d||'');AU.tierUp();S.shake=Math.min(S.shake+0.6,1.1);S.score+=Math.round(S.mass*0.6);$('zone').style.boxShadow=ZONES[zoneIdx()].fx
+  banner('▲ '+TIERS[ti].n,TIERS[ti].d||'');AU.rise();S.shake=Math.min(S.shake+0.6,1.1);S.score+=Math.round(S.mass*0.6);$('zone').style.boxShadow=ZONES[zoneIdx()].fx
   codexToast(ti===1?'intermediate':(ti===2?'supermassive':(ti===3?'quasar':'ultramassive')))
   if(ti>=3)applyJets()
   repaintDisk(ti)               // 승격은 세상뿐 아니라 '나'도 바꿔야 한다 — 원반이 한 단계 식는다
@@ -6056,7 +6153,7 @@ function reportLoss(cause,byMass,source,attacker){
  $('retryGoal').textContent=(S.beatLast?(ko?'직전 기록 돌파  ·  ':'Peak beaten  ·  '):'')+(ko?'다음 목표  '+m(S.peak)+' 돌파':'Next flight · beat '+m(S.peak))
  $('over').scrollTop=0
 }
-function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(null,false);clearTurn();S.alive=false;clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
+function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(null,false);AU.mood(0,0);clearTurn();S.alive=false;clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
  const alreadyPaid=!!S.dustSettlement
  const reward=settleRun()
  refreshShield()

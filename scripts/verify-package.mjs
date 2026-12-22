@@ -19,7 +19,7 @@ let srv = null, browser = null
 try {
   ok('zip exists', fs.existsSync(ZIP), ZIP)
   const list = execFileSync('unzip', ['-Z1', ZIP]).toString().trim().split('\n')
-  ok('zip root holds index.html (+ three.min.js), no folders', list.includes('index.html') && list.includes('three.min.js') && list.every(f=>!f.includes('/')), list.join(', '))
+  ok('zip root holds index.html + three.min.js + sound.mp3, no folders', ['index.html','three.min.js','sound.mp3'].every(f=>list.includes(f)) && list.every(f=>!f.includes('/')), list.join(', '))
   execFileSync('unzip', ['-q', ZIP, '-d', dir])
   const html = fs.readFileSync(path.join(dir,'index.html'),'utf8')
   const notices = html.match(/<script id="third-party-notices" type="text\/plain">([\s\S]*?)<\/script>/)?.[1] || ''
@@ -56,6 +56,7 @@ try {
   await page.keyboard.press('KeyD')
   for (let i=0;i<20;i++){ const k=['KeyW','KeyD','KeyS','KeyA'][i%4]; await page.keyboard.down(k); await sleep(150); await page.keyboard.up(k) }
   ok('run in progress (HUD live)', await page.evaluate(() => document.body.classList.contains('playing')))
+  ok('구운 소리를 받아 배경과 효과음에 쓴다', await page.waitForFunction(() => AU.tape && AU.bed, null, { timeout:8000 }).then(() => true, () => false))
   ok('no cheat hooks in the shipped build', await page.evaluate(() => typeof window.__acc==='undefined'))
   // 실제 배포 호스트에 접속하지 않고 ZIP의 파일만 응답한다.
   const publicPage = await browser.newPage()
@@ -63,8 +64,8 @@ try {
   publicPage.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await publicPage.route(/^https?:/, route => {
     const u = new URL(route.request().url())
-    const file = u.pathname === '/accretion/' ? 'index.html' : 'three.min.js'
-    if (u.origin !== 'https://sh-binx.github.io' || !['/accretion/','/accretion/three.min.js'].includes(u.pathname)) {
+    const file = u.pathname.replace('/accretion/', '') || 'index.html'
+    if (u.origin !== 'https://sh-binx.github.io' || !['index.html','three.min.js','sound.mp3'].includes(file)) {
       ext.push(u.href)
       return route.abort()
     }
