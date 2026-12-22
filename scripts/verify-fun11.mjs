@@ -43,11 +43,12 @@ try {
   // 3) 별먼지 정산 · 하루 첫 판 연속 보너스는 한 번 · 구매 · 다음 판 반영 · 저장 키
   const meta = await page.evaluate(() => {
     const A = window.__acc; localStorage.clear(); const o = {}
+    const put = change => localStorage.setItem('acc_up', JSON.stringify({ ...JSON.parse(localStorage.getItem('acc_up') || '{}'), ...change }))
     A.begin(); S.peak = 500; S.t = 95; A.gameOver(); o.d1 = dustBal(); o.txt = document.getElementById('overDust').innerText
     A.begin(); S.peak = 2; S.t = 10; A.gameOver(); o.d2 = dustBal()
-    localStorage.setItem('acc_streak', localDay(-1) + '|3'); A.begin(); S.peak = 2; S.t = 10; A.gameOver(); o.streak = streakInfo().n; o.d3 = dustBal()
+    put({ _streak: localDay(-1) + '|3' }); A.begin(); S.peak = 2; S.t = 10; A.gameOver(); o.streak = streakInfo().n; o.d3 = dustBal()
     o.buy = buyUp('head'); o.lv = metaLv('head'); A.begin(); o.start = S.mass
-    o.evap0 = 1; o.evapBuy = (localStorage.setItem('acc_dust', '999'), buyUp('evap')); A.begin(); o.modEvap = S.modEvap
+    o.evap0 = 1; o.evapBuy = (put({ _dust: 999 }), buyUp('evap')); A.begin(); o.modEvap = S.modEvap
     o.shieldBuy = buyUp('shield'); A.begin(); o.shield = A.shield()
     o.keys = ['acc_dust', 'acc_up', 'acc_streak', 'acc_runs'].every(k => localStorage.getItem(k) != null)
     A.gameOver(); return o })

@@ -1,7 +1,7 @@
 // 한국어 완전성 — KO 모드에서 화면에 보이는 문자열에 번역 안 된 영어가 0건이어야 한다.
 // 범위: 메뉴 · 시작 카드(데스크톱·터치) · 플레이 HUD · 배너/코덱스 토스트/팝업(발생 전량 수집) ·
 //       진화 선택 카드 · 결과 화면(증발·포식) · 코덱스(39 전부 발견) · 업적 · 데일리.
-// 허용: 고유명사·기호(ACCRETION 워드마크, TON 618, M87*, R136a1, LIGO, WASD 키캡, 단위 M☉·K·M·B, 버전).
+// 허용: 고유명사·기호(ACCRETION 워드마크, TON 618, M87*, R136a1, LIGO, WASD·Enter 키캡, 단위 M☉·K·M·B, 버전).
 import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
 const { webkit, devices } = require('playwright')
@@ -9,7 +9,7 @@ const BASE = 'http://localhost:3040/?dev=1&lang=ko'
 const results = []
 const ok = (n,c,x='') => { results.push([c,n,x]); console.log(`${c?'✓':'✗'} ${n}${x?'  '+x:''}`) }
 const sleep = ms => new Promise(r=>setTimeout(r,ms))
-const ALLOW = /ACCRETION|Accretion|Safari|TON\s?618|M87\*?|R136a1|LIGO|S2\b|WASD|\bv\d+\.\d+\.\d+|M☉|[0-9.,]+[KMB]\b|×\d+|\ba\s*=\s*M\b|\bA\*|\bE\b|\bC\b|\bF\b|\bW\b|\bA\b|\bS\b|\bD\b|X-1|\([A-Za-z -]+\)/g
+const ALLOW = /ACCRETION|Accretion|Safari|TON\s?618|M87\*?|R136a1|LIGO|S2\b|WASD|Enter|\bv\d+\.\d+\.\d+|M☉|[0-9.,]+[KMB]\b|×\d+|\ba\s*=\s*M\b|\bA\*|\bE\b|\bC\b|\bF\b|\bW\b|\bA\b|\bS\b|\bD\b|X-1|\([A-Za-z -]+\)/g
 const leftovers = s => (s.replace(ALLOW,' ').match(/[A-Za-z]{2,}(?:[ '’-][A-Za-z]{2,})*/g) || [])
 
 // 페이지 안: 보이는 잎 텍스트 + 이후 나타나는 모든 메시지 채널 텍스트를 수집한다
