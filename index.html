@@ -893,6 +893,8 @@ body.low-view #choice .ck{left:auto;right:6px;bottom:auto;top:8px;transform:none
  font-family:var(--sans);color:var(--paper);white-space:nowrap
 }
 #onb.on{opacity:1}
+/* 제목 화면에서 보이지 않게 미리 그려 둔다 */
+body #onb.near:not(.on){visibility:visible;opacity:.004;transition:none}
 #onb .ob-t{grid-column:1/3;margin:0;font-size:clamp(20px,3.6vh,36px);font-weight:700;letter-spacing:-.01em}
 #onb .ob-do{display:grid;grid-template-columns:auto auto;align-items:center;gap:clamp(14px,3vh,30px) clamp(16px,1.6vw,26px);align-self:center}
 #onb .ob-r{display:contents}
@@ -1446,7 +1448,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  <header class="choice-head"><h2 class="ct" id="choiceTitle" tabindex="-1">Evolve</h2><p class="cs" id="choiceSub"></p></header>
  <div class="cw" id="choiceWrap"></div>
 </section>
-<section id="onb" aria-labelledby="obTitle">
+<section id="onb" aria-labelledby="obTitle" inert>
  <h2 class="ob-t" id="obTitle">How to play</h2>
  <div class="ob-do">
   <div class="ob-r"><div class="ob-pic" id="obMoveK"><span class="kc"><b data-key>W</b><b data-key>A</b><b data-key>S</b><b data-key>D</b></span></div><p id="obMove">Move</p></div>
@@ -7713,7 +7715,7 @@ function onboardTick(){ // 첫 런에만 단계별 힌트
   if(S.hintIdx>=HINTS.length){onboarded=true;writeRecord('acc_onboard','1')}}
 }
 let guideSeen=false
-function showOnboard(){
+function fillGuide(){
  const el=$('onb'),label=(id,text)=>{$(id).dataset.en=text;$(id).textContent=text}
  for(const spot of el.querySelectorAll('[data-sight]:empty'))spot.innerHTML=eyepiece(spot.dataset.sight)
  if(COARSE){   // 터치: 자판 대신 화면의 조이스틱과 대시 단추를 그대로 보여 준다
@@ -7724,6 +7726,11 @@ function showOnboard(){
  localizeStatic()
  // 조작법은 처음 한 번만 크게 보여 준다. 다시 할 때는 한 줄만 두고 첫 조작을 기다린다.
  el.classList.toggle('brief',guideSeen||onboarded)
+ return el}
+// 큰 조작법을 시작과 동시에 처음 그리면 휴대폰에서 0.2초 넘게 멈춘다.
+function readyGuide(){if(!S.alive&&!guideSeen&&!onboarded)fillGuide().classList.add('near')}
+function showOnboard(){
+ const el=fillGuide();el.classList.remove('near');el.inert=false
  el.classList.add('on');document.body.classList.add('intro');onbT=1}
 // 광고 중단과 조작 안내 중 이탈은 모두 다음 조작을 기다린다.
 function holdPendingInput(){
@@ -7734,7 +7741,7 @@ function holdPendingInput(){
 }
 function hideOnboard(){
  if(!onbT)return
- $('onb').classList.remove('on');document.body.classList.remove('intro');onbT=0;guideSeen=true
+ $('onb').classList.remove('on');$('onb').inert=true;document.body.classList.remove('intro');onbT=0;guideSeen=true
  if(PAUSE.intro){PAUSE.intro=false;syncPause()}
 }
 function acceptIntro(e){
@@ -8840,6 +8847,7 @@ function restoreProgress(){
  $('mute').removeAttribute('inert')
  $('start').removeAttribute('inert')
  bootStatus.remove()
+ setTimeout(readyGuide,900)
 }
 {
  const portal=PORTAL.kind==='cg'
