@@ -21,7 +21,8 @@ try {
   window.requestAnimationFrame=fn=>fn.name==='frame'?0:raf(fn)
  })
  await page.goto('http://127.0.0.1:3040/index.html?dev=1')
- const result=await page.evaluate(()=>{
+ const result=await page.evaluate(async()=>{
+  await artReady
   const gl=renderer.getContext(),link=gl.linkProgram
   let links=0
   gl.linkProgram=function(p){links++;return link.call(this,p)}
@@ -32,9 +33,6 @@ try {
   world.fog=new THREE.FogExp2(0x152f65,.12)
   world.add(new THREE.HemisphereLight(0xffffff,0x808080,1))
   const kinds=['rock','planet','star','neutron','pulsar','comet','giant','redgiant','whitedwarf','binary','gascloud','sstar','nucleus','hypergiant','cluster','rival']
-  // 도형·항성 무늬 최초 생성 때만 발생하는 난수 소비를 비교에서 제외한다.
-  cloudStars().geometry.dispose()
-  for(let i=0;i<7;i++)texOf('star')
   const passes=[]
   renderer.setRenderTarget(target)
   for(let run=0;run<6;run++){
@@ -44,7 +42,7 @@ try {
    const images=[]
    for(const type of kinds){
     seed=637+kinds.indexOf(type)
-    const body=mkVisual(type,150,()=>GT)
+    const body=mkVisual(type,150)
     body.rotation.set(.3,.6,.15)
     world.add(body)
     renderer.render(world,camera)

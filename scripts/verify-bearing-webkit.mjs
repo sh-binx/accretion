@@ -44,9 +44,11 @@ try{
     }))
     const bounds=controls.concat($('pauseBtn'),$('mute')).map(el=>el.getBoundingClientRect())
     const inside=b=>b.left>=0&&b.top>=0&&b.right<=view.w&&b.bottom<=view.h
-    const separate=(b,i)=>bounds.slice(i+1).every(d=>b.right<=d.left||d.right<=b.left||b.bottom<=d.top||d.bottom<=b.top)
+    // 단추는 모두 원이다. 네모 경계 대신 중심 사이 거리로 겹침을 본다.
+    const separate=(b,i)=>bounds.slice(i+1).every(d=>Math.hypot(b.x+b.width/2-d.x-d.width/2,b.y+b.height/2-d.y-d.height/2)>=(b.width+d.width)/2)
     return {inside:bounds.every(inside),separate:bounds.every(separate),active:!!S.intercept,angle:$('escapeArc').getAttribute('transform'),level:$('escapeArc').dataset.closing,gap,
-      fits:controls.every(el=>el.clientWidth>=el.scrollWidth&&el.offsetHeight>=44)&&controls.length===(mass>12000?5:4)}
+      // 원반은 단추 밖으로 번지는 그림이다. 이름표가 고리 안쪽 구멍에 들어가는지를 글자 폭으로 본다.
+      fits:controls.every(el=>{const name=document.createRange();name.selectNodeContents(el.querySelector('span'));return name.getBoundingClientRect().width<=el.offsetWidth*.74&&el.offsetHeight>=44})&&controls.length===(mass>12000?5:4)}
    }
   }
  })

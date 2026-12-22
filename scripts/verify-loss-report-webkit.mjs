@@ -25,7 +25,7 @@ try{
  await page.evaluate(()=>{
   AU.muted=true
   const cues=[]
-  for(const key of ['boom','crash','evap']){
+  for(const key of ['boom','crash','evap','devour']){
    const f=AU[key]
    AU[key]=function(...args){cues.push(key);return f.apply(this,args)}
   }
@@ -62,7 +62,7 @@ try{
    keys.ArrowRight=false
    // step은 화면 갱신을 생략한다. 실제 패배 프레임과 같이 조작부를 갱신한 뒤 캡처한다.
    hud();render()
-   return {kind,cues,alive:S.alive,t:S.t,at,mass:S.mass,crashes:S.crashCount,peak:S.peak,
+   return {kind,cues,prey:!!ending?.prey,alive:S.alive,t:S.t,at,mass:S.mass,crashes:S.crashCount,peak:S.peak,
     stat:$('overStat').querySelectorAll('dd')[1].textContent,
     title:$('overTitle').textContent,message:$('overMsg').textContent,trace:$('traceEnd').textContent,
     tip:$('overMsg').querySelector('.result-note')?.textContent,goal:$('retryGoal').textContent}
@@ -90,7 +90,8 @@ try{
   if(kind==='collision')assert(row.crashes===1)
   if(kind==='tidal')assert(row.mass<=.4 && !row.crashes)
   if(kind==='apex')assert(row.at!==null && row.trace.includes(lang==='ko'?'경보 후':'Alert +'))
-  assert.deepEqual(row.cues,[{evap:'evap',collision:'crash'}[kind]||'boom'])
+  // 감겨 떨어지는 끝은 삼켜지는 소리, 그 자리에서 부서지는 끝은 폭발음이다.
+  assert.deepEqual(row.cues,[{evap:'evap',collision:'crash'}[kind]||(row.prey?'devour':'boom')],kind)
   assert(await page.locator('#over').isVisible())
   assert(!await page.locator('#surge').isVisible(),'결과창 뒤 기술 버튼 잔류')
   assert.equal(await page.locator('.pop').count(),0,'마지막 질량 수치가 결과 위에 남음')

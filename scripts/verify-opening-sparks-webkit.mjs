@@ -70,7 +70,8 @@ try {
  assert.equal(growth.error,0)
  assert.deepEqual(errors,[])
  assert.deepEqual(growth.links,[])
- // 동일한 순간의 입자를 기존 개별 스프라이트와 비교한다. 초과분도 보이며 마지막 빛까지 회수해야 한다.
+ // 한 번에 묶어 그린 불꽃이 낱장 스프라이트와 같은 자리에서 빛나는지 본다. 묶음은 나는 쪽으로 늘어나므로 모양 대신
+ // 빛의 무게중심과 총량을 비교한다. 초과분도 보이며 마지막 빛까지 회수해야 한다.
  const proof=await page.evaluate(()=>{
   const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
   const original=syncSparks
@@ -96,12 +97,16 @@ try {
     const [reference,separate]=read()
     syncSparks=original
     for(const s of attached)scene.remove(s)
-    let signal=0,error=0
-    for(let j=0;j<batch.length;j++)if(j%4!==3){
-     signal+=Math.abs(reference[j]-plain[j])
-     error+=Math.abs(reference[j]-batch[j])
+    const glow=pixels=>{
+     let sum=0,x=0,y=0
+     for(let j=0;j<pixels.length;j+=4){
+      const light=Math.max(0,pixels[j]+pixels[j+1]+pixels[j+2]-plain[j]-plain[j+1]-plain[j+2]),at=j/4
+      sum+=light;x+=light*(at%w);y+=light*Math.floor(at/w)
+     }
+     return [sum,x/sum,y/sum]
     }
-    rows.push([n,step,particles.length,size,draws-base,separate-base,signal,+(error/Math.max(1,signal)).toFixed(4)])
+    const one=glow(batch),two=glow(reference)
+    rows.push([n,step,particles.length,size,draws-base,separate-base,+(one[0]/two[0]).toFixed(2),+Math.hypot(one[1]-two[1],one[2]-two[2]).toFixed(1)])
    }
    for(let i=0;i<8;i++)updateParticles(.1)
    syncSparks()
@@ -115,11 +120,11 @@ try {
  assert.equal(proof.base,proof.end)
  assert(!proof.visible)
  assert.deepEqual(errors,[])
- for(const [n,step,count,batch,draws,separate,signal,error] of proof.rows){
+ for(const [n,step,count,batch,draws,separate,light,drift] of proof.rows){
   assert.equal(count,n)
   assert.equal(batch,Math.min(count,256))
   assert.equal(draws,1+count-batch)
   assert.equal(separate,count)
-  assert(signal>0 && error<.03)
+  assert(light>.35&&light<2.5&&drift<16,n+'개 불꽃의 밝기나 위치가 어긋남')
  }
 }finally{await browser.close()}

@@ -1,4 +1,4 @@
-// 같은 구름의 여섯 별을 개별 메시로 복원하고 회전·조석 변형 중 실제 픽셀을 비교한다.
+// 분자운과 성단의 별을 회전·조석 변형 중 실제 화소로 확인하고, 만들고 지워도 도형이 쌓이지 않는지 본다.
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {createRequire} from 'node:module'
@@ -21,49 +21,38 @@ try{
   Math.random=()=>((n=n*16807%2147483647)/2147483647)
  })
  await page.goto('http://127.0.0.1:3040/index.html?dev=1&lang=ko')
- const result=await page.evaluate(()=>{
+ const result=await page.evaluate(async()=>{
+  await artReady
   AU.muted=true
-  const group=mkVisual('gascloud',100)
-  const cores=group.children.filter(o=>o.isMesh)
-  if(cores.length!==1)throw Error('분자운 별 묶음 수 '+cores.length)
   const sceneTest=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,2,.1,100)
-  camera.position.z=3
-  sceneTest.fog=new THREE.FogExp2(0x152f65,.12)
-  sceneTest.add(group)
-  group.userData.halo.visible=false
-  const mesh=cores[0],points=mesh.geometry.attributes.position
-  const ref=new THREE.Group()
-  const sphere=new THREE.SphereGeometry(.085,8,6)
-  if(points.count!==6*sphere.attributes.position.count)throw Error('꼭짓점 수')
-  for(let i=0;i<6;i++){
-   const m=new THREE.Mesh(sphere,new THREE.MeshBasicMaterial())
-   m.position.fromBufferAttribute(points,i*sphere.attributes.position.count).sub(new THREE.Vector3(0,.085,0))
-   ref.add(m)
-  }
-  group.add(ref)
-  const target=new THREE.WebGLRenderTarget(640,320)
-  const frame=batch=>{
-   mesh.visible=batch;ref.visible=!batch
-   renderer.setRenderTarget(target)
-   renderer.clear();renderer.render(sceneTest,camera)
-   const calls=renderer.info.render.calls,triangles=renderer.info.render.triangles
-   const pixels=new Uint8Array(640*320*4)
-   renderer.readRenderTargetPixels(target,0,0,640,320,pixels)
-   renderer.setRenderTarget(null)
-   return {calls,triangles,pixels}
-  }
-  const compare=[]
-  for(const [rotation,scale] of [[0,1],[1.2,1.3],[-.7,1.65]]){
-   group.rotation.y=rotation;group.scale.set(scale,1,1/scale)
-   const a=frame(false),b=frame(true)
-   let changed=0,bright=0
-   for(let i=0;i<a.pixels.length;i+=4){
-    if(Math.abs(a.pixels[i]-b.pixels[i])+Math.abs(a.pixels[i+1]-b.pixels[i+1])+Math.abs(a.pixels[i+2]-b.pixels[i+2])>6)changed++
-    if(Math.min(a.pixels[i],a.pixels[i+1],a.pixels[i+2])>180)bright++
+  camera.position.z=5;camera.updateMatrixWorld()
+  const target=new THREE.WebGLRenderTarget(640,320),compare=[]
+  // 분자운의 어린 별과 성단은 각각 점 묶음 하나다. 돌고 늘어나도 별은 점으로 남고 개수대로 보인다.
+  for(const type of ['gascloud','cluster']){
+   const group=mkVisual(type,100),stars=group.children.filter(o=>o.isPoints)
+   if(stars.length!==1)throw Error(type+' 별 묶음 수 '+stars.length)
+   sceneTest.add(group);group.traverse(o=>{if(o!==group&&o!==stars[0])o.visible=false})
+   for(const [rotation,scale] of [[0,1],[1.2,1.3],[-.7,1.65]]){
+    group.rotation.y=rotation;group.scale.set(scale,1,1/scale);group.updateMatrixWorld(true)
+    renderer.setRenderTarget(target);renderer.clear();renderer.render(sceneTest,camera)
+    const calls=renderer.info.render.calls,pixels=new Uint8Array(640*320*4)
+    renderer.readRenderTargetPixels(target,0,0,640,320,pixels);renderer.setRenderTarget(null)
+    const p=stars[0].geometry.attributes.position,v=new THREE.Vector3();let lit=0
+    for(let i=0;i<p.count;i++){
+     v.fromBufferAttribute(p,i).applyMatrix4(stars[0].matrixWorld).project(camera)
+     const x=Math.round((v.x*.5+.5)*640),y=Math.round((v.y*.5+.5)*320)
+     let peak=0
+     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const k=((y+dy)*640+x+dx)*4;peak=Math.max(peak,pixels[k],pixels[k+1],pixels[k+2])}
+     if(peak>24)lit++
+    }
+    let covered=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>300)covered++
+    compare.push([type,p.count,lit,calls,covered])
    }
-   compare.push([a.calls,b.calls,a.triangles,b.triangles,changed,bright])
+   sceneTest.remove(group);disposeBody(group)
   }
-  target.dispose();disposeBody(group)
+  target.dispose()
+  // 운석 세 종류는 함께 쓰는 도형이다. 먼저 모두 올려 두고 그 뒤로 늘지 않는지 본다.
+  for(const shape of ROCKS){const m=new THREE.Mesh(shape,new THREE.MeshBasicMaterial());sceneTest.add(m);renderer.render(sceneTest,camera);sceneTest.remove(m)}
   const counts=[]
   for(let i=0;i<9;i++){
    const bodies=['gascloud','cluster','rival','nucleus','giant','planet','comet','rock','binary'].map(t=>mkVisual(t,3))
@@ -74,10 +63,10 @@ try{
   return {compare,counts,gl:renderer.getContext().getError()}
  })
  console.log(result)
- for(const [a,b,ta,tb,changed,bright] of result.compare){
-  assert.equal(a-b,5)
-  assert.equal(ta,tb)
-  assert.ok(changed<=10&&bright>200)
+ for(const [type,count,lit,calls,covered] of result.compare){
+  assert.equal(calls,1,type+' 그리기 횟수')
+  assert.ok(lit/count>.9,type+' 보이는 별 '+lit+'/'+count)
+  assert.ok(covered<640*320*.02,type+' 별이 덩어리로 번짐 '+covered)
  }
  assert.ok(result.counts.every(n=>n===result.counts[0]))
  assert.equal(result.gl,0)

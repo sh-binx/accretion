@@ -46,7 +46,7 @@ try{
  assert.deepEqual(await page.evaluate(()=>{__acc.hideOnboard();__acc.step(.05);hud();return [S.modFeats,S.modFeat,$('voyRow').hidden]}),[2,'nebula',false])
  await page.evaluate(()=>{__acc.hideOnboard();S.peak=VOYAGES[0].goal[1]})
  let r=await finish(page)
- assert.deepEqual([r.gain,r.stars],[25,2]);assert(r.text.includes('손님별이 꺼졌다'),r.text)
+ assert.deepEqual([r.gain,r.stars],[25,2]);assert(r.text.includes('꺼진 자리를 지도에')&&!r.text.includes('손님별이 꺼졌다'),r.text)
  let data=await saved(page)
  assert.deepEqual([data.head,data.evap,data._log],[1,2,3])
  await page.waitForTimeout(700)
@@ -68,7 +68,12 @@ try{
  await page.tap('#startBtn')
  assert.deepEqual(await page.evaluate(()=>{hud();return [S.voyage,S.modFeats,S.modEvent,S.modCompact,$('voyRow').hidden]}),[null,1,'',.16,true])
  await page.evaluate(()=>{__acc.step(.1);__acc.gameOver()})
+ // 자유 비행 뒤에는 아직 답하지 못한 다음 기록이 보이고, 일일 도전 뒤에는 자리를 비운다
+ assert.deepEqual(await page.evaluate(()=>[$('overLog').textContent.includes(VOYAGES[1].log[0]),$('retryGoal').hidden]),[true,false])
+ await page.evaluate(()=>{__acc.startDaily();__acc.hideOnboard();__acc.step(.1);__acc.gameOver()})
  assert.deepEqual(await page.evaluate(()=>[$('overLog').hidden,$('retryGoal').hidden]),[true,false])
+ await page.evaluate(()=>{S.daily=null;begin()})
+ assert.deepEqual(await page.evaluate(()=>{const lines=VOYAGES.flatMap(v=>[...v.seen,v.log]);return [lines.length,lines.every(l=>l.length===2&&l[0]&&l[1]),new Set(lines.map(l=>l[0])).size]}),[32,true,32])
  // 4. 규칙과 별 조건 여덟 곳
  for(const v of await page.evaluate(()=>VOYAGES.map(v=>[v.i,v.goal]))){
   const got=await page.evaluate(([i,goal])=>{
