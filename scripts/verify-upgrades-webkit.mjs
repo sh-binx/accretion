@@ -60,11 +60,14 @@ try{
    writeRecord('acc_dust',999)
    renderUp()
    const capped=META_UP.every(u=>!buyUp(u.id))&&dustBal()===999
-   writeRecord('acc_up',JSON.stringify({head:99,evap:-1,charge:.5,shield:900}))
+   // 플레이 중 들어온 잘못된 단계는 적용하지 않는다. 0단계로 낮추면 다음 구매가 원본을 덮으므로 마지막 정상 단계를 쓴다.
+   const invalid=JSON.stringify({head:99,evap:-1,charge:.5,shield:900})
+   writeRecord('acc_up',invalid)
    renderUp()
-   return [capped,...META_UP.map(u=>metaEffect(u.id))]
+   const kept=META_UP.every(u=>!buyUp(u.id))&&localStorage.getItem('acc_up')===invalid
+   return [capped,kept,...META_UP.map(u=>metaEffect(u.id))]
   })
-  assert.deepEqual(limits,[true,0,0,0,1])
+  assert.deepEqual(limits,[true,true,90,-40,48,3])
   assert.deepEqual(errors,[])
   await page.close()
  }

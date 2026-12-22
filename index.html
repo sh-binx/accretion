@@ -5150,20 +5150,23 @@ const sessionRecords=new Map()
 // 재시도는 키별 최신 사본만 쓴다. 별먼지·출석 호환 키는 acc_up에 이미 확정한 값이다.
 const pendingRecords=new Set()
 let portalData=null,sessionOnly=false
+// 플레이 도중 읽기가 끊기면 마지막으로 읽은 값을 보여 준다. 읽지 못한 것과 기록이 없는 것은 다르다.
+const lastRead=new Map()
 function readRecord(key){
  if(sessionRecords.has(key))return sessionRecords.get(key)
  if(sessionOnly)return null
- try{return localStorage.getItem(key)}catch{return null}
+ try{const v=localStorage.getItem(key);lastRead.set(key,v);return v}catch{return lastRead.get(key)??null}
 }
 function writeRecord(key,value,required=false){
  const v=value===null?null:String(value)
  if(sessionOnly){sessionRecords.set(key,v);return true}
  try{
   const data=portalData||localStorage
+  if(!portalData)data.getItem(key) // 지금 읽히지 않는 기록은 덮어쓰지 않고 임시 보관한다
   if(v===null)data.removeItem(key)
   else data.setItem(key,v)
   if(portalData)sessionRecords.set(key,v)
-  else sessionRecords.delete(key)
+  else{sessionRecords.delete(key);lastRead.set(key,v)}
   pendingRecords.delete(key)
   return true
  }catch{
@@ -5189,7 +5192,8 @@ function checkedLevels(record){
 }
 function deviceProgressReady(){
  try{
-  return !!checkedLevels({acc_up:localStorage.getItem('acc_up'),acc_dust:localStorage.getItem('acc_dust')})
+  for(const key of recordKeys)lastRead.set(key,localStorage.getItem(key))
+  return !!deviceEconomy()
  }catch{return false}
 }
 // 읽기·이전 실패 시 저장 위치를 임의로 바꾸지 않고 선택을 기다린다.
@@ -6100,14 +6104,30 @@ const META_UP=[
  {id:'shield',n:'SECOND CHANCE',label:['Saves per run','생존 기회'],cost:[60,160],values:[1,2,3],
   ink:'#99e1cd',path:'M18 3Q12 8 5 8Q5 25 18 33Q31 25 31 8Q24 8 18 3ZM11 17h14M18 10v14'}
 ]
-function metaGet(){try{
- const m=JSON.parse(readRecord('acc_up')||'{}')
- if(m&&typeof m==='object'&&!Array.isArray(m))return m
+// 기기 저장은 다른 창과 함께 쓴다. 읽지 못했거나 손상됐으면 null이며, 그 위에는 쓰지 않는다.
+let knownEconomy={_dust:0},unsavedGains=[]
+function deviceEconomy(){
+ try{
+  const record={acc_up:localStorage.getItem('acc_up'),acc_dust:localStorage.getItem('acc_dust')}
+  const levels=checkedLevels(record)
+  return levels&&(knownEconomy={...levels,_dust:levelBalance(levels,record)})
+ }catch{return null}
+}
+// 저장하지 못한 정산은 금액으로 들고 있다가 그때의 기록에 더한다. 그 사이 다른 창이 출석 보너스를 받았으면 겹쳐 주지 않는다.
+function addGain(levels,gain){
+ const first=gain.daily&&levels._streak===gain.before
+ return {...levels,_dust:levels._dust+gain.run+(first?gain.daily:0),...(first?{_streak:gain.streak}:{})}
+}
+function metaGet(){
+ if(!portalData&&!sessionOnly)return unsavedGains.reduce(addGain,deviceEconomy()||knownEconomy)
+ try{
+  const m=JSON.parse(readRecord('acc_up')||'{}')
+  if(m&&typeof m==='object'&&!Array.isArray(m))return m
  }catch{}
  return {}
 }
-function metaLv(id){
- const lv=Number(metaGet()[id]),cap=META_UP.find(u=>u.id===id).cost.length
+function metaLv(id,levels=metaGet()){
+ const lv=Number(levels[id]),cap=META_UP.find(u=>u.id===id).cost.length
  return Number.isSafeInteger(lv)&&lv>=0&&lv<=cap?lv:0
 }
 function metaEffect(id){return META_UP.find(u=>u.id===id).values[metaLv(id)]}
@@ -6122,10 +6142,19 @@ function dustBal(){return levelBalance(metaGet())}
 function storeEconomy(levels,balance,required){
  const saved=writeRecord('acc_up',JSON.stringify({...levels,_dust:balance}),required)
  if(!saved)return false
+ unsavedGains=[]
  writeRecord('acc_dust',balance)
  if(levels._streak&&levels._streak!==readRecord('acc_streak'))writeRecord('acc_streak',levels._streak)
  refreshSaveNotes()
  return true
+}
+function storeGains(){
+ const levels=deviceEconomy()
+ if(levels){
+  const next=unsavedGains.reduce(addGain,levels)
+  if(storeEconomy(next,next._dust,true))return
+ }
+ pendingRecords.add('acc_up')
 }
 function refreshSaveNotes(){
  if(!pendingRecords.size){
@@ -6148,7 +6177,15 @@ function showProgressRetry(el){
  retry.onclick=()=>{
   // 정산을 다시 실행하지 않는다. 최고점이나 판수만 실패할 수도 있다.
   for(const key of [...pendingRecords]){
-   if(key==='acc_up')storeEconomy(metaGet(),dustBal(),true)
+   if(key==='acc_up'){
+    if(portalData)storeEconomy(metaGet(),dustBal(),true)
+    else storeGains()
+   }else if((key==='acc_best'||key==='acc_runs')&&!portalData){
+    // 임시 보관하는 동안 다른 창이 더 높은 값을 남겼을 수 있다.
+    let kept
+    try{kept=+localStorage.getItem(key)||0}catch{continue}
+    writeRecord(key,Math.max(kept,+sessionRecords.get(key)||0),true)
+   }
    else if(['acc_codex','acc_ach','acc_verbs'].includes(key)&&sessionRecords.get(key)!=null){
     const items=savedSet(key)
     mergeSaved(key,items)
@@ -6163,11 +6200,18 @@ function showProgressRetry(el){
  }
  note.appendChild(retry);el.appendChild(note)
 }
-function upCost(u){const lv=metaLv(u.id);return lv>=u.cost.length?null:u.cost[lv]}
+function upCost(u,levels){const lv=metaLv(u.id,levels);return lv>=u.cost.length?null:u.cost[lv]}
 function canBuyAny(){const b=dustBal();return META_UP.some(u=>{const c=upCost(u);return c!=null&&c<=b})}
-function buyUp(id){const u=META_UP.find(x=>x.id===id),c=u&&upCost(u);if(c==null||c>dustBal())return false
- const m=metaGet();m[id]=metaLv(id)+1
- if(!storeEconomy(m,dustBal()-c,true)){
+function buyUp(id){
+ const u=META_UP.find(x=>x.id===id)
+ // 단계·비용·잔액을 같은 사본에서 정한다. 나눠 읽으면 중간에 끊긴 값으로 차감할 수 있다.
+ if(!portalData&&!sessionOnly&&!deviceEconomy()){
+  $('upStreak').textContent=LANG==='ko'?'기록을 읽지 못했습니다 · 별먼지는 차감되지 않았습니다.':'Progress unreadable. No stardust spent.'
+  return false
+ }
+ const m=metaGet(),balance=levelBalance(m),c=u&&upCost(u,m)
+ if(c==null||c>balance)return false
+ if(!storeEconomy({...m,[id]:metaLv(id,m)+1},balance-c,true)){
   $('upStreak').textContent=LANG==='ko'?'저장 실패 · 별먼지는 차감되지 않았습니다.':'Save failed. No stardust spent.'
   return false
  }
@@ -6188,7 +6232,11 @@ function settleDust(){const peak=Math.max(1,S.peak||1)
  const st=streakInfo(),today=localDay(0);let daily=0,streak=st.n
  if(st.day!==today){streak=st.day===localDay(-1)?st.n+1:1;daily=10+4*Math.min(streak-1,5)}
  const total=base+disc+daily
- storeEconomy({...metaGet(),_streak:today+'|'+streak},dustBal()+total,false)
+ if(portalData||sessionOnly)storeEconomy({...metaGet(),_streak:today+'|'+streak},dustBal()+total,false)
+ else{
+  unsavedGains.push({run:base+disc,daily,streak:today+'|'+streak,before:metaGet()._streak})
+  storeGains()
+ }
  return {base,disc,daily,streak,total}}
 function settleRun(){if(S.dustSettlement)return S.dustSettlement
  S.dustSettlement=settleDust();writeRecord('acc_runs',(+(readRecord('acc_runs')||0))+1);return S.dustSettlement}
