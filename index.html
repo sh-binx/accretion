@@ -984,9 +984,10 @@ body.low-view:not(.touch) #feedwrap{bottom:calc(110px + var(--safe-bottom))}
  body #combo{top:calc(35px + var(--safe-top));font-size:18px}
  body #feedwrap{left:var(--edge-left);transform:none;width:min(180px,calc(100% - 185px - var(--edge-left) - var(--edge-right)))}
  body #apex{top:max(calc(226px + var(--safe-top)),var(--msg-end,0px))}
- body #banner{display:flex;align-items:baseline;gap:8px;padding:5px 14px}
- body #banner .b{font-size:12px;line-height:1.4;flex-shrink:0;max-width:42%}
- body #banner .s{margin:0;line-height:1.4}
+ /* 짧은 안내는 한 줄, 긴 안내는 제목 아래로 넘긴다 */
+ body #banner{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;padding:5px 14px}
+ body #banner .b{font-size:12px;line-height:1.4;flex:none}
+ body #banner .s{margin:0;line-height:1.4;text-wrap:pretty}
  body #codex,body.touch #codex,body #banner{top:calc(142px + var(--safe-top));bottom:auto;max-width:calc(100% - var(--edge-left) - var(--edge-right));width:max-content}
  body.touch.expanded-stats #codex,body.touch.expanded-stats #banner{top:calc(157px + var(--safe-top))}
  #choice .cw{display:flex;flex-direction:column;gap:clamp(10px,2.4vh,26px)}
@@ -6814,7 +6815,7 @@ function meetTwins(){
  const hr=rad(S.mass),[x,z]=meetSpot(10),a=spawnObj('rival',S.mass*.84,x,z),b=spawnObj('rival',S.mass*.68,x,z)
  a.twin=b;b.twin=a
  meet={kind:'twins',a,b,x,z,gap:hr*5.4,turn:rnd(0,6.283),k:0,span:15,glow:0}
- banner({ko:'쌍둥이 블랙홀',en:'BINARY BLACK HOLES'},{ko:'합쳐지기 전에 하나씩 삼키세요',en:'take them one at a time before they merge'},3)
+ banner({ko:'쌍둥이 블랙홀',en:'TWIN BLACK HOLES'},{ko:'합쳐지기 전에 하나씩 삼키세요',en:'take them one at a time before they merge'},3)
  AU.warn();codexToast('inspiral')
 }
 const MEETS={system:meetSystem,signal:meetSignal,runaway:meetRunaway,twins:meetTwins}
@@ -6857,7 +6858,7 @@ function updateMeet(dt){
   const lit=here(m.sun)&&!feedOf(m.sun)
   for(const o of m.worlds){
    if(!o.path||!here(o)){o.path=null;continue}
-   if(!here(m.sun)){freeWorld(o,1.8);if(!m.loose){m.loose=true;if(mine(m.sun))banner({ko:'행성이 흩어집니다',en:'THE PLANETS SCATTER'},{ko:'붙잡아 둘 별이 사라졌습니다',en:'no star is left to hold them'})}continue}
+   if(!here(m.sun)){freeWorld(o,1.8);if(!m.loose){m.loose=true;if(mine(m.sun))banner({ko:'흩어지는 행성',en:'PLANETS ADRIFT'},{ko:'붙잡아 둘 별이 사라졌습니다',en:'no star is left to hold them'})}continue}
    const p=o.path;p.a+=p.w*dt
    const x=m.sun.g.position.x+Math.cos(p.a)*p.R,z=m.sun.g.position.z+Math.sin(p.a)*p.R
    if(Math.hypot(x-hole.position.x,z-hole.position.z)<(S.pullReach||hr*7)*.74){freeWorld(o,.6);continue}
@@ -6868,7 +6869,7 @@ function updateMeet(dt){
    if(got<m.all.length)popup(hole.position,(LANG==='ko'?'행성계 ':'SYSTEM ')+got+'/'+m.all.length,'#ffe0a8')
    else{ // 하나도 남기지 않았다
     S.systems++;gainEnergy(1);S.score+=Math.round(m.all.reduce((n,o)=>n+o.mass,0)*8)
-    banner({ko:'행성계를 통째로 삼켰습니다',en:'WHOLE SYSTEM CONSUMED'},{ko:'충전 완료',en:'fully recharged'},3);AU.star(2);endMeet();return
+    banner({ko:'행성계 완식',en:'SYSTEM CLEARED'},{ko:'충전 완료',en:'fully recharged'},3);AU.star(2);endMeet();return
    }}
   if(!m.all.some(here)||m.all.some(o=>!here(o)&&!mine(o))){endMeet();return}
   want=lit?1:0
@@ -6880,8 +6881,8 @@ function updateMeet(dt){
   const o=m.o
   if(!here(o)){
    if(mine(o)){S.hushed++
-    if(!m.done)banner({ko:'신호가 끊겼습니다',en:'THE SIGNAL STOPS'},{ko:'이웃 별들이 지켜보고 있었습니다',en:'the neighbouring stars were watching'},3)}
-   else if(o.eaten&&!m.done)banner({ko:'신호가 끊겼습니다',en:'THE SIGNAL STOPS'},{ko:'다른 블랙홀이 먼저 닿았습니다',en:'another black hole reached it first'})
+    if(!m.done)banner({ko:'끊긴 신호',en:'SIGNAL LOST'},{ko:'이웃 별들이 지켜보고 있었습니다',en:'the neighbouring stars were watching'},3)}
+   else if(o.eaten&&!m.done)banner({ko:'끊긴 신호',en:'SIGNAL LOST'},{ko:'다른 블랙홀이 먼저 닿았습니다',en:'another black hole reached it first'})
    endMeet();return
   }
   const zone=hr*6.4,d=o.g.position.distanceTo(hole.position)
@@ -6895,7 +6896,7 @@ function updateMeet(dt){
  }else if(m.kind==='runaway'){
   const o=m.o,r=runFx.material.uniforms
   if(mine(o)){S.runaways++;gainEnergy(1);S.boost=.6;S.score+=Math.round(o.mass*20)
-   banner({ko:'초속도별을 붙잡았습니다',en:'RUNAWAY CAUGHT'},{ko:'충전 완료 · 잠시 빨라집니다',en:'fully recharged · a burst of speed'},3);AU.star(1);endMeet();return}
+   banner({ko:'초속도별 포획',en:'RUNAWAY CAUGHT'},{ko:'충전 완료 · 잠시 빨라집니다',en:'fully recharged · a burst of speed'},3);AU.star(1);endMeet();return}
   if(m.wait>0){m.wait-=dt;o.g.position.x=m.mx-m.cx*m.reach*.8;o.g.position.z=m.mz-m.cz*m.reach*.8;o.vx=o.vz=0;if(m.wait<=0){o.vx=m.cx*m.speed;o.vz=m.cz*m.speed}}
   const along=(o.g.position.x-m.mx)*m.cx+(o.g.position.z-m.mz)*m.cz,off=Math.abs((o.g.position.z-m.mz)*m.cx-(o.g.position.x-m.mx)*m.cz)
   if(!here(o)||along>m.reach){if(here(o))releaseObj(o);endMeet();return}
@@ -6909,7 +6910,7 @@ function updateMeet(dt){
   const {a,b}=m,lost=[a,b].filter(o=>!here(o))
   if(lost.length){
    if(lost.every(mine)&&lost.length===2||m.one&&lost.length===2&&lost.some(mine)){S.score+=Math.round((a.mass+b.mass)*8);gainEnergy(1);S.twins++
-    banner({ko:'쌍둥이를 모두 삼켰습니다',en:'BOTH TWINS CONSUMED'},{ko:'충전 완료',en:'fully recharged'},3);AU.star(3);endMeet();return}
+    banner({ko:'쌍둥이 완식',en:'TWINS CLEARED'},{ko:'충전 완료',en:'fully recharged'},3);AU.star(3);endMeet();return}
    if(!m.one){m.one=true;m.until=S.t+9;a.twin=b.twin=null}
    if(lost.length===2||S.t>m.until||!lost.some(mine)){endMeet();return}
   }else{
@@ -6922,7 +6923,7 @@ function updateMeet(dt){
     for(const o of objects){if(o===a||o.eaten||o.nemesis)continue
      const dx=o.g.position.x-m.x,dz=o.g.position.z-m.z,d=Math.hypot(dx,dz)||1
      if(d<R){o.vx+=dx/d*(1-d/R)*30;o.vz+=dz/d*(1-d/R)*30}}
-    S.shake=Math.min(S.shake+.6,1.3);AU.merge();banner({ko:'쌍둥이가 합쳐졌습니다',en:'THEY MERGED'},{ko:'이제 더 큰 포식자 하나입니다',en:'now one greater predator'},3);endMeet();return
+    S.shake=Math.min(S.shake+.6,1.3);AU.merge();banner({ko:'쌍둥이 합체',en:'TWINS MERGED'},{ko:'이제 더 큰 포식자 하나입니다',en:'now one greater predator'},3);endMeet();return
    }
    m.turn+=dt*Math.min(13,1.05*Math.pow(m.gap/gap,1.5))
    const c=Math.cos(m.turn),n=Math.sin(m.turn),step=Math.max(dt,1/240)
@@ -6951,7 +6952,7 @@ function observe(n){
  if(S.voyage||n<=(S.observed??-1))return
  S.observed=n
  const line=OBSERVED[n][(+readRecord('acc_runs')||0)%2]
- pushMsg({kind:'b',pri:1,key:'observed',hold:3400,main:L({ko:'관측소의 기록',en:'FROM THE OBSERVATORY'}),sub:L({ko:line[0],en:line[1]})})
+ pushMsg({kind:'b',pri:1,key:'observed',hold:3400,main:L({ko:'관측소의 기록',en:'OBSERVATORY LOG'}),sub:L({ko:line[0],en:line[1]})})
 }
 // 같은 사건이 거푸 나오지 않게 한 벌을 섞어 차례로 나눈다.
 function dealEvent(){

@@ -24,7 +24,8 @@ const open=async(size=[844,390],lang='ko',save={})=>{
    const o=pick&&pick();mouseActive=true
    if(o){const p=o.g.position,dx=p.x-hole.position.x,dz=p.z-hole.position.z,d=Math.hypot(dx,dz)
     if(d>keep*rad(S.mass))target.set(p.x,0,p.z);else target.copy(hole.position)}
-   else if(push)target.set(hole.position.x-push,0,hole.position.z);else target.copy(hole.position)
+   else if(push){const v=hole.position.clone().sub(push).setY(0).setLength(400).add(hole.position);target.copy(v)} // push 자리에서 멀어진다
+   else target.copy(hole.position)
    S.invT=9;S.evT=1e9;nemPending=1e9;if(choiceOpen)closeChoice();__acc.step(.0166)
   }
   window.alive=o=>objects.includes(o)&&!o.eaten
@@ -50,7 +51,7 @@ try{
  const loose=await page.evaluate(()=>{
   stage();__acc.fireEvent('system');const {sun,worlds}=meet
   const spread=worlds.map(()=>[])
-  for(let i=0;i<60;i++){tick(null,0,400);worlds.forEach((o,k)=>o.path&&alive(sun)&&spread[k].push(o.g.position.distanceTo(sun.g.position)))}
+  for(let i=0;i<60;i++){tick(null,0,sun.g.position);worlds.forEach((o,k)=>o.path&&alive(sun)&&spread[k].push(o.g.position.distanceTo(sun.g.position)))}
   const drift=Math.max(...spread.filter(a=>a.length>5).map(a=>(Math.max(...a)-Math.min(...a))/a[0]))
   releaseObj(sun);tick()
   return {drift,free:worlds.every(o=>!o.path),moving:worlds.filter(alive).every(o=>Math.hypot(o.vx,o.vz)>.5),over:!meet,systems:S.systems}
@@ -138,7 +139,8 @@ try{
    await document.fonts.ready
    const still=document.createElement('style');still.textContent='*{transition:none!important;animation:none!important}';document.head.append(still)
    stage();const bad=[],i=LANG==='ko'?0:1
-   const all=[...HAILS.map(l=>[{ko:'교신',en:'CONTACT'},l]),...OBSERVED.flat().map(l=>[{ko:'관측소의 기록',en:'FROM THE OBSERVATORY'},l]),...Object.keys(MEETS).map(k=>[k])]
+   const DONE=[['행성계 완식','SYSTEM CLEARED'],['초속도별 포획','RUNAWAY CAUGHT'],['쌍둥이 완식','TWINS CLEARED'],['흩어지는 행성','PLANETS ADRIFT'],['끊긴 신호','SIGNAL LOST'],['쌍둥이 합체','TWINS MERGED']]
+   const all=[...DONE.map(([ko,en])=>[{ko,en},['붙잡아 둘 별이 사라졌습니다','another black hole reached it first']]),...HAILS.map(l=>[{ko:'교신',en:'CONTACT'},l]),...OBSERVED.flat().map(l=>[{ko:'관측소의 기록',en:'OBSERVATORY LOG'},l]),...Object.keys(MEETS).map(k=>[k])]
    for(const [main,l] of all){
     resetRunMessages()
     if(l)pushMsg({kind:'b',pri:3,key:'x',main:L(main),sub:l[i]});else{MEETS[main]();endMeet();objects.slice().forEach(releaseObj);MSGQ.splice(0,MSGQ.length,...MSGQ.filter(m=>m.kind==='b'))}
@@ -147,7 +149,9 @@ try{
     if(b.style.opacity==='0'||!$('bsub').textContent){bad.push('안 보임 '+name);continue}
     if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)bad.push('화면 밖 '+name)
     for(const el of [$('bmain'),$('bsub')])if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+2)bad.push('잘림 '+name)
-    for(const el of document.querySelectorAll('.act,#pauseBtn,#muteBtn')){const q=el.getBoundingClientRect();if(q.width&&Math.min(r.right,q.right)-Math.max(r.left,q.left)>1&&Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top)>1)bad.push('단추 덮음 '+name+' '+(el.id||el.className))}
+    const lines=el=>{const g=document.createRange();g.selectNodeContents(el);return new Set([...g.getClientRects()].map(q=>Math.round(q.top))).size}
+    if(lines($('bmain'))>1||lines($('bsub'))>(innerWidth<400||innerHeight<340?3:2))bad.push('여러 줄 '+lines($('bmain'))+'/'+lines($('bsub'))+' '+name)
+    for(const el of document.querySelectorAll('.act,#pauseBtn,#mute')){const q=el.getBoundingClientRect();if(q.width&&Math.min(r.right,q.right)-Math.max(r.left,q.left)>1&&Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top)>1)bad.push('단추 덮음 '+name+' '+(el.id||el.className))}
    }
    return bad
   },size).then(b=>b.map(x=>lang+' '+x)))
