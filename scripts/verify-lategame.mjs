@@ -158,9 +158,10 @@ try {
     for(let i=0;i<60;i++){ A.step(1.0); if(i%5===0)A.clearField() }
     out.proto=A.eventState().streams+A.eventState().blasts
     // 블랙홀이 되면 주기적으로 온다
-    A.begin(); A.hideOnboard(); A.setSpawn(false); A.clearField(); A.setMass(3000)
-    for(let i=0;i<80;i++){ A.step(1.0); if(i%5===0)A.clearField() }
-    out.bh={ n:A.eventState().streams+A.eventState().blasts, s:A.eventState().streams, b:A.eventState().blasts }
+    A.begin(); A.hideOnboard(); A.setMass(3000)
+    const seen=new Set()
+    for(let i=0;i<240;i++){ A.setInv(9); if(A.choiceOn())closeChoice(); A.step(1.0); if(lastMeet)seen.add(lastMeet); if(i%5===0){ A.clearField(); A.setMass(3000) } }
+    out.bh={ n:S.evN||0, kinds:[...seen] }
     return out
   })
   ok('event: stellar stream lays down a chain of stars', ev.stream.added>=12&&ev.stream.rec===1,
@@ -168,8 +169,8 @@ try {
   ok('event: shock breakout rings out and leaves a remnant', ev.blast.ring===true&&ev.blast.feats>=1&&ev.blast.rec===1,
      `ring=${ev.blast.ring} 지형+${ev.blast.feats}`)
   ok('event: none while still a protostar', ev.proto===0, `${ev.proto}건/60s`)
-  ok('event: both kinds arrive once you are a black hole', ev.bh.n>=2&&ev.bh.s>=1&&ev.bh.b>=1,
-     `80초에 ${ev.bh.n}건(흐름 ${ev.bh.s} · 충격파 ${ev.bh.b})`)
+  ok('event: varied encounters keep arriving once you are a black hole', ev.bh.n>=6&&ev.bh.kinds.length>=4,
+     `240초에 ${ev.bh.n}건 · ${ev.bh.kinds.join(' ')}`)
 
   // ── 후반 천체 구성 — 40,000 이후가 전부 같았다 ──
   const roster = await page.evaluate(() => {

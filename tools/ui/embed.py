@@ -1,5 +1,5 @@
 # 화면에 쓰는 그림을 webp 로 줄여 index.html 의 스타일 변수로 넣는다. 사용: python3 -I tools/ui/embed.py
-# ring, ringice 는 rings.py 가 그린 고리이고 eye0~2 와 sights(도감 39칸, 8열)는 게임 화면에서 찍은 천체다.
+# ring, ringice 는 rings.py 가 그린 고리이고 eye0~2 와 sights(도감 43칸, 8열 6행)는 게임 화면에서 찍은 천체다.
 import base64, pathlib, re, subprocess
 
 root = pathlib.Path(__file__).resolve().parents[2]

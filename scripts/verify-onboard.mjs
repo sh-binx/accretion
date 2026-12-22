@@ -55,8 +55,8 @@ try {
       return [segments,visible[90],visible[270],alpha(0,-mid*.9375)>127,same,alpha(0,0)]
     })
   })
-  ok('색 없이 아래 초승달·네 갈래·위 이중선과 안내 그림 일치',
-    JSON.stringify(arcs)===JSON.stringify([[1,true,false,false,true,0],[4,false,false,false,true,0],[1,false,true,true,true,0]]),JSON.stringify(arcs))
+  ok('색 없이 아래 초승달·닫힌 고리·위 이중선과 안내 그림 일치',
+    JSON.stringify(arcs)===JSON.stringify([[1,true,false,false,true,0],[0,true,true,false,true,0],[1,false,true,true,true,0]]),JSON.stringify(arcs))
 
   // ── 동사는 풀릴 때 가르친다: 에너지가 처음 차면 한 번 ──
   const hint = await page.evaluate(() => { const A=window.__acc; A.begin(); A.hideOnboard(); A.resetVerbs(); A.setEnergy(1); A.step(0.1); return A.msgList().map(m=>m.main) })

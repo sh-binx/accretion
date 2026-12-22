@@ -1,6 +1,6 @@
 // 한국어 완전성 — KO 모드에서 화면에 보이는 문자열에 번역 안 된 영어가 0건이어야 한다.
 // 범위: 메뉴 · 시작 카드(데스크톱·터치) · 플레이 HUD · 배너/코덱스 토스트/팝업(발생 전량 수집) ·
-//       진화 선택 카드 · 결과 화면(증발·포식) · 코덱스(39 전부 발견) · 업적 · 데일리.
+//       진화 선택 카드 · 결과 화면(증발·포식) · 코덱스(43 전부 발견) · 업적 · 데일리.
 // 허용: 고유명사·기호(ACCRETION 워드마크, TON 618, M87*, R136a1, LIGO, WASD·Enter 키캡, 단위 M☉·K·M·B, 버전).
 import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
@@ -19,7 +19,7 @@ const INSTALL = () => {
   const obs = new MutationObserver(ms => { for (const m of ms) { const el = m.target.nodeType===1 ? m.target : m.target.parentElement; if (el && el.closest && el.closest('#banner,#codex,#combo,#apex,.pop,#rankline,#over,#choice,#surge,#hud,#right,#massbar,#feedwrap,#milestone')) grab(el) } })
   obs.observe(document.body, { subtree:true, childList:true, characterData:true })
 }
-const VISIBLE = () => {   // 텍스트 노드 단위 — 자식이 섞인 버튼(예: 'CODEX <span>0/39</span>')의 자기 글자도 잡는다
+const VISIBLE = () => {   // 텍스트 노드 단위 — 자식이 섞인 버튼(예: 'CODEX <span>0/43</span>')의 자기 글자도 잡는다
   const out=[], seen=new Set()
   const tw=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let n=tw.nextNode(); n; n=tw.nextNode()) {
@@ -72,7 +72,7 @@ try {
   // 콤보 단계·마일스톤·티어·업적·데일리 — 발생 여부와 무관하게 전부
   note('data tables', await page.evaluate(() => [...COMBO_BOONS.map(c=>trk(c.name)),...MASS_MARKS.flatMap(m=>[L('▲ '+m.n),L(m.d)]),...TIERS.flatMap(t=>[L('▲ '+t.n),L(t.d)]),
     ...DAILY_MODS.flatMap(m=>[trk(m.name),trk(m.desc)]),...Object.keys(ACH_KO).flatMap(k=>ACH_KO[k]),...Object.values(SKINS).map(x=>trk(x.name))]))
-  ok('codex: Korean name + fact for all 39', await page.evaluate(() => CODEX_ORDER.every(k=>CODEX_KO[k]&&CODEX_KO[k][0]&&CODEX_KO[k][1])))
+  ok('codex: Korean name + fact for all 43', await page.evaluate(() => CODEX_ORDER.every(k=>CODEX_KO[k]&&CODEX_KO[k][0]&&CODEX_KO[k][1])))
   ok('awards: Korean name + desc for all 20', await page.evaluate(() => ACH.every(a=>ACH_KO[a.id])))
   // 결과 화면 ×2
   await page.evaluate(() => { const A=window.__acc; A.setScore(1234); A.gameOver() }); await sleep(600)
@@ -81,7 +81,7 @@ try {
   note('results (devoured)', await page.evaluate(VISIBLE))
   // 코덱스 — 전부 발견시킨 뒤
   await page.evaluate(() => { for (const k of window.__acc.codexKeys()) window.__acc.discover(k); window.__acc.openCodex() }); await sleep(300)
-  const cdx = await page.evaluate(VISIBLE); note('codex (39)', cdx)
+  const cdx = await page.evaluate(VISIBLE); note('codex (43)', cdx)
   const cdxGot = await page.evaluate(() => document.querySelectorAll('#codexGrid .cdx.got').length)
   await page.evaluate(() => { document.querySelector('#codexTabs .tab[data-ct="awards"]').click() }); await sleep(200)
   note('awards', await page.evaluate(VISIBLE))
@@ -92,7 +92,7 @@ try {
   note('messages seen during play', await page.evaluate(() => [...window.__koSeen]))
   const seen = await page.evaluate(() => window.__koSeen.size)
   ok('scanner collected in-play messages', seen>40, `${seen} distinct`)
-  ok('codex screen shows all 39 entries (discovered)', cdxGot===39, String(cdxGot))
+  ok('codex screen shows all 43 entries (discovered)', cdxGot===43, String(cdxGot))
   await page.close()
 
   // ── 터치(가로 844×390) ──

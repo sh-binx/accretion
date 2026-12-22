@@ -30,7 +30,7 @@ try {
  assert(result.visible,'실제 흐름이 보여야 한다');
  assert.equal(result.allocations,0,'흡수 중 TubeGeometry를 새로 생성하지 않는다');
  assert(result.finite,'정점은 유한해야 한다');assert(result.stable,'모든 프레임에서 geometry UUID 유지');assert.equal(result.disposals,0,'흡수 중 기하 폐기 없음');assert.equal(result.rebindings,0,'흡수 중 속성 버퍼 교체 없음');
- assert(result.resources?.length===4,'슬롯 4개의 자원 확인');
+ assert(result.resources?.length===8,'부스러기 자리 8개의 자원 확인');
  const cleanup=await page.evaluate(()=>{const A=window.__acc;for(let i=0;i<150;i++)A.step(.02);const end=A.streamResources();A.clearObjs();A.clearFeats();const p=A.pos();A.spawnTagged(A.state.mass*.8,p.x+Math.cbrt(A.state.mass)*3.8,p.z,'planet');A.step(.032);const active=A.streamResources().some(s=>s.visible);A.begin();return {end,active,reset:A.streamResources()}});
  assert(cleanup.end.every(s=>!s.visible),'흡수 종료 시 흐름 숨김');
  assert(cleanup.active,'흡수가 실제 진행 중인 상태에서 재시작');

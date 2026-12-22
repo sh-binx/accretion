@@ -15,7 +15,9 @@ try {
   await page.goto(process.env.BASE_URL||'http://localhost:3040')
   await page.waitForTimeout(800)
   assert.deepEqual(errors,[],`${mode}: boot errors`)
-  await page.locator('#startBtn').click()
+  // 저장소를 읽을 수 없으면 알리고, 저장 없이 할지 묻는다
+  if(mode==='blocked')await page.getByRole('button',{name:/without saving|저장 없이/i}).click()
+  if(await page.locator('#startBtn').isVisible())await page.locator('#startBtn').click()
   await page.keyboard.press('ArrowRight')
   await page.waitForFunction(()=>S.t>0)
   assert.equal(await page.evaluate(()=>{STATS.best=12345;return STATS.best}),12345,`${mode}: session best`)

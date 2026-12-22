@@ -68,7 +68,7 @@ try {
 
   // codex grew to 19 and skins re-tuned
   const cdx = await page.evaluate(() => ({ total: window.__acc.codex().total }))
-  ok('codex now has 39 entries', cdx.total===39, `${cdx.total}`)
+  ok('codex now has 43 entries', cdx.total===43, `${cdx.total}`)
 
   // regression: restarting clears features, growth still works
   const reg = await page.evaluate(async () => {

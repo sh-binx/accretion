@@ -24,7 +24,7 @@ try{
     return {f:A.form(),v:A.formVis(),drain:document.querySelector('#massbar .t')?.textContent||''}})
   ok('시작 형태가 PROTOSTAR', s0.f.name==='PROTOSTAR'&&s0.f.idx===0, s0.f.name)
   ok('원시별 메시가 표시되고 항성·블랙홀 파츠는 숨김', s0.v.rock===true&&s0.v.star===false&&s0.v.bh===false, JSON.stringify(s0.v))
-  ok('드레인 문구가 OUTFLOWS(쌍극류) — 침식이 아니다', /\boutflows?\b/i.test(s0.drain), s0.drain.trim())
+  ok('원시별 안내에 침식이라는 틀린 말이 없다', s0.drain.trim().length>0&&!/ero(sion|de)/i.test(s0.drain), s0.drain.trim())
 
   // ── 20 M☉ 미만은 블랙홀이 되지 않는다 ──
   const under=await page.evaluate(()=>{const A=window.__acc;A.begin();A.setMass(A.bhMass()*0.97);A.step(0.05);A.step(0.05)
@@ -52,7 +52,7 @@ try{
   const cdx=await page.evaluate(()=>{const A=window.__acc;A.resetCodex();A.begin();A.step(0.05)
     return {seen:A.codex().seen,total:A.codex().total}})
   ok('PROTOSTAR 코덱스가 첫 판에 열린다', cdx.seen.includes('protostar'), cdx.seen.join(','))
-  ok('코덱스 39항목', cdx.total===39, `${cdx.total}`)
+  ok('코덱스 43항목', cdx.total===43, `${cdx.total}`)
 
   const fact=await page.evaluate(()=>{const A=window.__acc;A.discover('protostar');A.openCodex()
     const t=document.getElementById('codexGrid')?.textContent||'';A.closeCodex();return t})

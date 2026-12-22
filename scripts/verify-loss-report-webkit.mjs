@@ -73,7 +73,7 @@ try{
   collision:['충돌','COLLISION','두 줄','twin arcs'],
   evap:['증발','EVAPORATED','성운','nebula'],
   tidal:['조석 파괴','TORN APART','조석력','stripped'],
-  rival:['포식당함','DEVOURED','네 갈래','four red arcs'],
+  rival:['포식당함','DEVOURED','붉은 고리','red ring'],
   apex:['포식당함','DEVOURED','최상위 포식자','Apex hunter'],
   core:['포식당함','DEVOURED','12,000','12,000']
  }

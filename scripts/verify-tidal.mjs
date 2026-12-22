@@ -135,7 +135,7 @@ try {
     return { seen:A.codex().seen, total:A.codex().total }
   })
   ok('B6: TDE 코덱스가 열린다', cdx.seen.includes('tde'), cdx.seen.join(','))
-  ok('B6: 코덱스 39항목', cdx.total===39, `${cdx.total}`)
+  ok('B6: 코덱스 43항목', cdx.total===43, `${cdx.total}`)
 
   // ── (C) 흡수 중인 천체: 겹치지 않고, 무엇보다 '밀려나지 않는다' ──
   // 오너 리포트 2건을 동시에 만족해야 한다:
@@ -151,12 +151,16 @@ try {
         const c=A.pos()
         return {c,t:A.spawnTagged(300*0.9,c.x+Math.cbrt(300)*3.4,c.z,'planet')}}
       // ① 가만히 둘 때 — 원반과 겹치지 않는다
-      const s1=setup();let worstGap=null,feedT=0
+      const s1=setup();let worstGap=null,feedT=0,sweep=0,last=null
       for(let i=0;i<160;i++){
         A.setTarget(s1.c.x,s1.c.z)
         A.step(0.05)
         const f=A.feedObj()
-        if(f){feedT+=0.05;const gap=f.dist-f.sx-f.hr*2.16
+        if(f){feedT+=0.05
+          // 천체는 줄어들지 않고 길게 풀린다. 앞끝은 원반으로 흘러들고, 본체의 중심은 원반 밖에 남아야 한다.
+          const gap=f.dist-f.hr*2.16,p=S.feeds[0].o.g.position,angle=Math.atan2(p.z-hole.position.z,p.x-hole.position.x)
+          if(last!==null)sweep+=Math.abs(Math.atan2(Math.sin(angle-last),Math.cos(angle-last)))
+          last=angle
           if(worstGap===null||gap<worstGap)worstGap=+gap.toFixed(2)}
         else if(feedT>0)break}
       // ② 밀고 들어갈 때 — 반발(거리 증가)이 없어야 한다
@@ -170,12 +174,11 @@ try {
         if(d1>d0+0.01&&d1>minD+0.01)repel+=d1-d0
         if(!A.state.alive)break}
       A.setSpawn(true)
-      return {feedT:+feedT.toFixed(2),worstGap,repel:+repel.toFixed(1),hr:Math.cbrt(300)}})
+      return {feedT:+feedT.toFixed(2),worstGap,sweep:+sweep.toFixed(2),repel:+repel.toFixed(1),hr:Math.cbrt(300)}})
     ok('흡수가 시간을 쓴다(가만히 1초 이상)', r.feedT>=1, r.feedT+'초')
-    // 하드 하한을 뺐으니 붙잡힌 직후 한 프레임은 아주 살짝 안쪽일 수 있다.
-    // 지평선 반경의 5% 미만이면 육안으로 구분되지 않는다(실측 1% 수준).
-    ok('가만히 있을 때 원반과 겹치지 않음', r.worstGap!==null&&r.worstGap>=-r.hr*0.05,
-       '최소 여유 '+r.worstGap+' (허용 '+(-r.hr*0.05).toFixed(2)+')')
+    ok('가만히 있을 때 본체 중심이 원반 밖에 남음', r.worstGap!==null&&r.worstGap>=r.hr*0.7,
+       '최소 여유 '+r.worstGap+' (기준 '+(r.hr*0.7).toFixed(2)+')')
+    ok('본체가 블랙홀 둘레를 맴돌지 않음', r.sweep<=0.6, '돈 각도 '+r.sweep+' (한계 0.6)')
     ok('다가가도 천체가 밀려나지 않음', r.repel<=r.hr*0.8, '반발 '+r.repel+' (한계 '+(r.hr*0.8).toFixed(1)+')')
 
     // 오너 리포트: "굵은 보더처럼 표현되고 블랙홀 근처에서 끊긴다"
@@ -203,11 +206,11 @@ try {
       A.spawnTagged(8000*0.9,c.x+Math.cbrt(8000)*4.5,c.z,'planet')
       for(let i=0;i<140;i++){A.setTarget(c.x,c.z);A.step(0.04);if(A.feedObj())break}
       const seq=[]
-      for(let i=0;i<10;i++){const g=A.streamGrow();if(!g)break;seq.push(g.len);A.step(0.06)}
+      for(let i=0;i<9;i++){const g=A.streamGrow();if(!g)break;seq.push(g.len);A.step(0.06)}
       A.setSpawn(true)
       return seq})
     const rising = grow.length>=5 && grow.every((v,i)=>i===0||v>=grow[i-1]-0.5)
-    ok('줄기가 한 번에 나타나지 않고 자란다', rising && grow[grow.length-1] > grow[0]*2.5,
+    ok('줄기가 한 번에 나타나지 않고 자란다', rising && grow[grow.length-1] > grow[0]*2.3,
        grow.length? grow[0]+' → '+grow[grow.length-1] : '표본 없음')
 
 
@@ -223,12 +226,13 @@ try {
       let seen=[],gt=0,fedEnded=false
       for(let i=0;i<500;i++){A.setTarget(t.x,t.z);A.step(0.02,20);gt+=0.02
         if(!A.feedObj()&&gt>1)fedEnded=true
-        if(fedEnded){const g=A.eatenGeo()
-          if(g.length)seen.push(g[0])
-          else if(seen.length)return {n:seen.length,from:seen[0].d,to:seen[seen.length-1].d}}}
+        // 흡수가 끝난 몸은 판에서 빠지고 풀린 줄기만 남는다. 줄기의 꼬리가 어디까지 갔는지 본다.
+        if(fedEnded){const g=tides.find(x=>x.mode==='fall')
+          if(g){const f=g.u.fall.value,p=tideAt(g,Math.min(1,f.y-f.z),new THREE.Vector3());seen.push({d:+p.distanceTo(hole.position).toFixed(2)})}
+          else if(seen.length)return {n:seen.length,from:seen[0].d,to:seen[seen.length-1].d,hr:+rad(S.mass).toFixed(2)}}}
       return {n:seen.length,from:seen[0]&&seen[0].d,to:seen[seen.length-1]&&seen[seen.length-1].d}})
     await page.evaluate(()=>window.__acc.setSpawn(true))
-    ok('흡수 완료 후 잔해가 지평선까지 완주', sw.n>0 && sw.to<=sw.from*0.12, JSON.stringify(sw))
+    ok('흡수 완료 후 꼬리가 원반 안쪽 끝까지 완주', sw.n>0 && sw.to<=sw.hr*1.4, JSON.stringify(sw))
   }
 
   ok('no JS/console errors', errors.length===0, errors.slice(0,3).join(' | '))

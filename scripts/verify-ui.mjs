@@ -17,7 +17,7 @@ for(const MODE of ['b','c']){   // 배너 모드 · 코덱스 모드 — 큐가 
     const A=window.__acc
     A.begin();A.setMass(3000);A.hideOnboard&&A.hideOnboard()
     const c=document.getElementById('codex')
-    c.innerHTML='<div class="ct">◆ CODEX 20/33 · COMET</div><div class="cf">The tail always points away from the star, not backwards along its path — solar wind blows it outward.</div>'
+    c.innerHTML=eyepiece('comet')+'<b>◆ CODEX 20/43 · COMET</b><span>'+FACTS.comet+'</span>'
     A.forceUI(MODE)
     // 레이아웃·트랜지션이 부하에서 늦게 정착해 한 번 거짓 겹침이 났다 — 여유를 둔다
     return new Promise(res=>setTimeout(()=>res(measure()),1300))

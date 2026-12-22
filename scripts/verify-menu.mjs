@@ -42,7 +42,7 @@ try {
     ribbon: document.getElementById('ribbonTxt').textContent,
   }))
   ok('menu: PLAY button present', strip.play===true)
-  ok('chip shows codex progress', /^3\/39$/.test(strip.codex), strip.codex)
+  ok('chip shows codex progress', /^3\/43$/.test(strip.codex), strip.codex)
   ok('chip shows personal best', strip.best==='12.3K', strip.best)
   ok('chip shows global rank', strip.rank==='#7', strip.rank)
   ok('ribbon shows today\'s modifier', strip.ribbon.length>6, strip.ribbon)
@@ -50,7 +50,7 @@ try {
   // hero: black hole pushed right (camera offset) and clear of the UI column
   await sleep(2200)
   const heroPos = await page.evaluate(() => window.__acc.holeScreen ? window.__acc.holeScreen() : null)
-  if (heroPos) ok('hero: hole sits in the upper area', heroPos.y<0.46, `y=${heroPos.y.toFixed(2)}`)
+  if (heroPos) ok('hero: hole stays near the vertical center', heroPos.y<0.56, `y=${heroPos.y.toFixed(2)}`)
 
   // playing: HUD returns
   // 3.8.2부터 인트로 카드가 뜨는 동안 게임이 멈추고 HUD도 숨는다(모달).

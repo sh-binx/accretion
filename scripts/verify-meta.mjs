@@ -57,19 +57,19 @@ try {
     tabs: document.querySelectorAll('#codexTabs .tab').length,
     total: document.querySelectorAll('#codexGrid .cdx').length,
     got: document.querySelectorAll('#codexGrid .cdx.got').length,
-    sub: document.getElementById('codexSub').textContent,
+    sub: document.querySelector('#codexTabs .sel').textContent,
   }))
   ok('codex screen has 2 tabs', grid.tabs===2)
   ok('awards grid lists all 20', grid.total===20, `${grid.total}`)
   ok('awards grid marks earned ones', grid.got>0 && grid.got<20, `${grid.got} earned`)
-  ok('awards subtitle shows progress', /EARNED/.test(grid.sub), grid.sub)
+  ok('awards tab shows progress', /\d+\/20/.test(grid.sub), grid.sub)
 
   // switching back to codex restores the skin picker
   await page.evaluate(() => window.__acc.setCodexTab('codex'))
   await sleep(200)
   const back = await page.evaluate(() => ({ skins: document.querySelectorAll('#skinRow .skin').length, entries: document.querySelectorAll('#codexGrid .cdx').length }))
   ok('codex tab restores skin picker', back.skins===3, `${back.skins} skins`)
-  ok('codex tab shows codex entries', back.entries===39, `${back.entries}`)
+  ok('codex tab shows codex entries', back.entries===43, `${back.entries}`)
   await page.evaluate(() => window.__acc.closeCodex())
 
   // ── weekly leaderboard ──
