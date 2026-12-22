@@ -295,7 +295,7 @@ startSurfaces()
  #banner{position:fixed;z-index:6;pointer-events:none;opacity:0;transition:opacity .3s}
  #banner .b{display:inline-block;font-size:22px;font-weight:800;letter-spacing:3px;color:#ffcf4a;text-shadow:0 0 24px rgba(255,207,74,.6)}
  #banner .s{font-size:12px;color:#c4cfe8;letter-spacing:1px;margin-top:4px}
- #vig{position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 200px 40px rgba(255,60,80,0);transition:box-shadow .12s}
+ #vig{position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 200px 40px rgb(255,60,80);opacity:0;transition:opacity .12s;will-change:opacity}
  .pop{position:fixed;z-index:5;pointer-events:none;font-weight:800;font-size:14px;color:#7bed4a;text-shadow:0 0 8px rgba(0,0,0,.8);transform:translate(-50%,-50%)}
  #apex{position:fixed;top:128px;left:16px;z-index:6;pointer-events:none;font-family:'AccKo',ui-monospace,Menlo,monospace;font-size:12px;font-weight:800;letter-spacing:1.5px;padding:4px 13px;border-radius:8px;opacity:0;transition:opacity .2s;white-space:nowrap}
  #apex.on{opacity:1}
@@ -4268,7 +4268,9 @@ function updateWarning(dt){
  }
  AU.mood(S.intercept||S.signal==='tidal'?1:danger?.7:0,S.formIdx===2?Math.min(1,.45+.11*Math.max(0,S.tierIdx)):.22*S.formIdx)
  const alpha=danger ? .18+(quietMotion.matches?0:Math.sin(S.t*10)*.1):0
- $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,'+alpha+')'
+ // 화면 전체의 넓은 번짐은 한 번만 그리고 짙기만 바꾼다. 그림자를 매 프레임 새로 그리면 휴대폰이 느려진다.
+ const shade=String(Math.round(alpha*1000)/1000),vig=$('vig')
+ if(vig.style.opacity!==shade)vig.style.opacity=shade
 }
 
 /* ===== core update ===== */
@@ -6433,7 +6435,7 @@ function gameOver(cause,byMass,source,attacker){if(!S.alive)return;AU.pursuit(nu
  // 충돌음은 질량이 깎이는 순간에 이미 한 번 난다.
  if(cause==='evaporated')AU.evap()
  else if(cause!=='collision')AU.boom()
- $('vig').style.boxShadow='inset 0 0 200px 40px rgba(255,60,80,0)'
+ $('vig').style.opacity=0
  const title=cause==='collision'?'COLLISION':cause==='tidal'?'TORN APART':cause==='evaporated'?'EVAPORATED':'DEVOURED'
  $('overTitle').textContent=trk(title)
  reportLoss(cause,byMass,source,attacker)
