@@ -33,7 +33,7 @@ try{
    for(let i=0;i<2;i++){
     const report=await page.evaluate(()=>{
      const r=$('diskPlate').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,radius=r.width/12
-     const items=[...document.querySelectorAll('#start button,#start h1,#start .tl,#start .keys,#chips .stat,#startFullscreenStatus,#mute')]
+     const items=[...document.querySelectorAll('#start button,#start h1,#start .tl,#chips .stat,#startFullscreenStatus,#mute')]
       .filter(e=>e.getClientRects().length&&e.offsetWidth&&e.offsetHeight)
      const overlaps=[],misses=[]
      const gaps=items.map((e,i)=>{

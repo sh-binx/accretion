@@ -9,7 +9,7 @@ const BASE = 'http://localhost:3040/?dev=1&lang=ko'
 const results = []
 const ok = (n,c,x='') => { results.push([c,n,x]); console.log(`${c?'✓':'✗'} ${n}${x?'  '+x:''}`) }
 const sleep = ms => new Promise(r=>setTimeout(r,ms))
-const ALLOW = /ACCRETION|Accretion|Safari|TON\s?618|M87\*?|R136a1|LIGO|S2\b|WASD|Enter|\bv\d+\.\d+\.\d+|M☉|[0-9.,]+[KMB]\b|×\d+|\ba\s*=\s*M\b|\bA\*|\bE\b|\bC\b|\bF\b|\bW\b|\bA\b|\bS\b|\bD\b|X-1|\([A-Za-z -]+\)/g
+const ALLOW = /ACCRETION|Accretion|Safari|TON\s?618|M87\*?|R136a1|LIGO|S2\b|WASD|Enter|\bSpace\b|\bv\d+\.\d+\.\d+|M☉|[0-9.,]+[KMB]\b|×\d+|\ba\s*=\s*M\b|\bA\*|\bE\b|\bC\b|\bF\b|\bW\b|\bA\b|\bS\b|\bD\b|X-1|\([A-Za-z -]+\)/g
 const leftovers = s => (s.replace(ALLOW,' ').match(/[A-Za-z]{2,}(?:[ '’-][A-Za-z]{2,})*/g) || [])
 
 // 페이지 안: 보이는 잎 텍스트 + 이후 나타나는 모든 메시지 채널 텍스트를 수집한다
@@ -104,7 +104,7 @@ try {
   await mp.tap('#startBtn')
   await mp.waitForFunction(() => getComputedStyle(document.getElementById('onb')).opacity==='1', null, { timeout:5000 })
   const card = await mp.evaluate(VISIBLE); note('touch start card', card)
-  ok('touch start card is shown and names no keyboard keys', card.some(t=>/드래그/.test(t)) && !card.some(t=>/SPACE|SHIFT|스페이스|시프트|WASD|아무 키/.test(t)), card.join(' | '))
+  ok('touch start card is shown and names no keyboard keys', card.some(t=>/화면을 끌어/.test(t)) && !card.some(t=>/SPACE|Space|SHIFT|Enter|스페이스|시프트|WASD|아무 키/.test(t)), card.join(' | '))
   // 줄바꿈 판정: 텍스트 범위의 줄(서로 다른 top) 개수 — 한 글자씩 세로로 쪼개지던 회귀를 잡는다
   const wrap = await mp.evaluate(() => [...document.querySelectorAll('#onb *')].filter(e=>!e.children.length&&e.textContent.trim().length>1).map(e=>{const rg=document.createRange();rg.selectNodeContents(e);const tops=new Set([...rg.getClientRects()].map(r=>Math.round(r.top)));return {t:e.textContent.trim(),lines:tops.size}}).filter(x=>x.lines>1))
   ok('touch start card: no wrapped labels', wrap.length===0, JSON.stringify(wrap))

@@ -22,7 +22,19 @@ try {
   const card = await page.evaluate(() => ({ rows: document.querySelectorAll('#onb .ob-r').length, txt: document.getElementById('onb').innerText.replace(/\s+/g,' ') }))
   ok('start card: exactly two control rows (steer · dash)', card.rows===2, card.txt)
   ok('start card: no advanced verbs (pull/wave/hold)', !/SHIFT|PULL|WAVE|HOLD|FRAME|ORBIT|\bE\b|\bC\b/.test(card.txt), card.txt)
-  ok('start card: halo legend kept in one row', /edible.*eats you.*shatters you/i.test(card.txt))
+  ok('start card: halo legend kept in one row', /Absorb it.*It eats you.*It shatters you/i.test(card.txt))
+  // 안내는 저절로 닫히지 않고, 단추로 시작한다. 두 번째 판부터는 한 줄만 남긴다.
+  const seen=()=>page.evaluate(()=>({on:document.getElementById('onb').classList.contains('on'),t:S.t,
+   card:document.getElementById('obGo').getClientRects().length>0,line:document.getElementById('obAgain').getClientRects().length>0}))
+  await sleep(9600)
+  const held=await seen()
+  ok('start card waits for the player instead of closing itself', held.on&&held.t===0&&held.card&&!held.line, JSON.stringify(held))
+  await page.click('#obGo'); await sleep(200)
+  const gone=await seen()
+  ok('start button begins the run', !gone.on&&gone.t>0, JSON.stringify(gone))
+  await page.evaluate(()=>window.__acc.begin()); await sleep(200)
+  const brief=await seen()
+  ok('second run shows one line only', brief.on&&brief.line&&!brief.card, JSON.stringify(brief))
   await page.keyboard.press('KeyD'); await sleep(150)
 
   // ── 동사 이름 통일: SHIFT = PULL (버튼 · 배너) ──
@@ -50,7 +62,7 @@ try {
         return alpha(mid*.8125*Math.cos(angle),mid*.8125*Math.sin(angle))>127
       })
       const segments=visible.filter((on,n)=>on&&!visible[(n+359)%360]).length
-      const legend=document.querySelectorAll('#onb .ob-halo span')[i]
+      const legend=document.querySelectorAll('#onb .ob-body')[i]
       const same=legend.style.getPropertyValue('--mark').includes(ctx.canvas.toDataURL())
       return [segments,visible[90],visible[270],alpha(0,-mid*.9375)>127,same,alpha(0,0)]
     })
