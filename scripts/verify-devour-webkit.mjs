@@ -83,6 +83,25 @@ try{
  }),types.filter(t=>t!=='rival'))
  console.log(JSON.stringify(swap))
  for(const [type,gap,lit] of swap)assert(lit>150&&gap<1.2,type+' 바뀌는 순간 튐 '+gap+' '+lit)
+ // 5. 구멍 가까이에서 삼킨 큰 천체도 굽이에서 접히지 않는다. 몸의 반폭 × 굽이가 1을 넘으면 안쪽 면이 뒤집힌다
+ const folds=await page.evaluate(()=>{
+  stage(600,0);const hr=rad(S.mass),p=hole.position,o=spawnObj('planet',S.mass*.4,p.x+hr*3,p.z),t=holdTide(o,true),out=[]
+  const ss=THREE.MathUtils.smoothstep,mix=THREE.MathUtils.lerp,h=.004,at=x=>tideAt(t,x,new THREE.Vector3())
+  for(const far of [6.4,4.7,3,2.2,1.7])for(const size of [.5,1,1.9]){
+   aimTide(t,p.x+hr*far*.8,p.z+hr*far*.6,hr*size);t.u.lean.value=0
+   const z=t.lag*2.3,w=t.u.fall.value.w;let worst=0
+   for(let x=.01;x<.8;x+=.01){
+    const a=at(x-h),b=at(x),c=at(x+h),vx=(c.x-a.x)/2/h,vz=(c.z-a.z)/2/h,ax=(c.x-2*b.x+a.x)/h/h,az=(c.z-2*b.z+a.z)/h/h,pace=Math.hypot(vx,vz)
+    const slim=Math.min(1,Math.max(.2,1/Math.sqrt(mix(1,Math.max(1,pace*z/w),ss(x,-.3,.45)))))*mix(1.06,.34,ss(x,-.25,.7))
+    worst=Math.max(worst,w*slim*Math.abs(vx*az-vz*ax)/pace**3)
+   }
+   const l=at(-1e-4),m=at(0),n=at(1e-4),one=m.clone().sub(l).normalize(),two=n.clone().sub(m).normalize()
+   out.push([far,size,+worst.toFixed(2),+one.angleTo(two).toFixed(3)])
+  }
+  clearTides();return out
+ })
+ console.log('접힘',JSON.stringify(folds))
+ for(const [far,size,fold,kink] of folds)assert(fold<1&&kink<.02,`거리 ${far} 크기 ${size}: 접힘 ${fold} 꺾임 ${kink}`)
  assert.deepEqual(errors,[])
  console.log('흡수 연출: '+types.length+'종 × 크기 2 × 기기 2, 한꺼번에 40개, 놓친 천체의 복원 통과')
 }finally{await browser.close()}

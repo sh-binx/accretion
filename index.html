@@ -1796,7 +1796,8 @@ function artMap(name,tone,{gray=false,wrap=false,srgb=false}={}){
  m.flipY=false;m.anisotropy=surfaceAnisotropy
  return ART[name]=m
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+const FULL_PX=Math.min(devicePixelRatio,2)
+renderer.setPixelRatio(FULL_PX)
 renderer.setSize(view.w,view.h)
 renderer.outputEncoding=THREE.sRGBEncoding
 renderer.toneMapping=THREE.ACESFilmicToneMapping
@@ -2709,17 +2710,21 @@ const FACE=new THREE.PlaneGeometry(2,2);FACE.userData.shared=true
 const SUN={place:{value:new THREE.Vector3()},color:{value:new THREE.Color(1,.88,.7)},clock:{value:0}}
 // 조석 파괴 — 천체의 안쪽은 먼저, 바깥쪽은 늦게 같은 길을 따라 떨어진다. 그 시간차만큼 저절로 길어지고,
 // 안쪽 궤도일수록 빨라 원반이 도는 쪽으로 감긴다. fall = 휜 정도·떨어진 시각·앞뒤 시간차·반지름, track = 처음 거리·방향·끝 거리·감는 각
+// 곧장 안으로 향하다 꺾이면 큰 천체는 그 자리에서 안쪽 면이 접힌다. 처음부터 나선이 나아가는 쪽으로 몸을 눕혀 꺾이는 자리를 없앤다.
+const TURN=.3 // 첫머리에서 이미 돌고 있는 몫
 const TRAIL=`
  uniform vec3 pit;uniform vec4 fall,track;uniform float lean;
+ // 뒤로 남는 쪽. 휘기 전 천체의 긴 축이다.
+ vec3 wake(){vec2 q=normalize(vec2(1.5*(track.x-track.z),-${TURN}*track.w*track.x));float c=cos(track.y),s=sin(track.y);return vec3(c*q.x-s*q.y,0.,s*q.x+c*q.y);}
  // 자리와 나아가는 방향을 한 번에 구한다. r·a·m = 거리·각·기울기, d가 붙은 것은 그 변화율.
  vec3 trail(float t,out vec3 T,out vec3 U,out vec3 W,out float pace){
   float x=clamp(t,0.,1.),gap=track.x-track.z,root=sqrt(1.-x),k=clamp((t-.15)/.7,0.,1.);
-  float r=track.z+gap*(t<0.?1.-1.5*t:(1.-x)*root),dr=-1.5*gap*root;
-  float a=track.y+track.w*(x*x+2.*max(0.,t-1.)),da=2.*track.w*x;
+  float r=track.z+gap*(1.-x)*root,dr=-1.5*gap*root;
+  float a=track.y+track.w*(x*mix(${TURN},1.,x)+(2.-${TURN})*max(0.,t-1.)),da=track.w*(${TURN}+2.*(1.-${TURN})*x);
   float m=lean*k*k*(3.-2.*k),dm=lean*6.*k*(1.-k)/.7,ca=cos(a),sa=sin(a),cm=cos(m),sm=sin(m);
   vec3 out0=vec3(ca,sa*sm,sa*cm),v=dr*out0+r*(da*vec3(-sa,ca*sm,ca*cm)+dm*sa*vec3(0.,cm,-sm));
   pace=max(1e-4,length(v));T=v/pace;U=vec3(0.,cm,-sm);W=normalize(cross(U,T));U=cross(T,W);
-  return r*out0;
+  return r*out0+min(t,0.)*v;
  }
  // 앞끝은 가늘게 뽑히고 뒤쪽 덩어리는 늦게까지 남는다
  float girth(float t,float drawn){return clamp(inversesqrt(mix(1.,drawn,smoothstep(-.3,.45,t))),.2,1.)*mix(1.06,.34,smoothstep(-.25,.7,t))*(1.-smoothstep(.96,1.1,t));}`
@@ -2727,7 +2732,7 @@ const TRAIL=`
 const REEL=TRAIL+`
  uniform vec3 core;vec3 way;float run;
  vec3 reel(vec3 e,out float t){
-  vec3 out0=vec3(cos(track.y),0.,sin(track.y)),round0=vec3(-out0.z,0.,out0.x),T,U,W;float pace;
+  vec3 out0=wake(),round0=vec3(-out0.z,0.,out0.x),T,U,W;float pace;
   t=fall.y-dot(e,out0)/fall.w*fall.z;
   vec3 c=trail(t,T,U,W,pace);way=T;run=pace*fall.z/fall.w;
   return mix(core+e,pit+c+(W*dot(e,round0)+U*e.y)*girth(t,max(1.,run)),fall.x);
@@ -2764,7 +2769,7 @@ const BODY_SEAT=`
 #ifdef TORN
  uniform vec3 core;varying vec4 shred;${TRAIL}
  vec4 seat(vec3 p){
-  vec3 e=(modelMatrix*vec4(p,1.)).xyz-core,out0=vec3(cos(track.y),0.,sin(track.y)),round0=vec3(-out0.z,0.,out0.x);
+  vec3 e=(modelMatrix*vec4(p,1.)).xyz-core,out0=wake(),round0=vec3(-out0.z,0.,out0.x);
   float along=dot(e,out0)/fall.w,t=fall.y-along*fall.z,pace;
   vec3 T,U,W,c=trail(t,T,U,W,pace);
   float drawn=max(1.,pace*fall.z/fall.w),thin=girth(t,drawn);
@@ -3274,7 +3279,7 @@ function aimTide(t,x,z,reach){
  u.pit.value=at;u.lean.value=hollow?DISK_TILT:0
  u.track.value.set(r,Math.atan2(dz,dx),end,(hollow?5.3:2.2)*(quietMotion.matches?.45:1))
  t.reach=reach;reach*=t.span;u.fall.value.w=reach
- t.lag=Math.min(.5,reach/(1.5*Math.max(reach*.6,r-end)))   // 휘기 전의 크기와 이어지는 앞뒤 시간차
+ t.lag=Math.min(.5,reach/Math.max(reach*.9,Math.hypot(1.5*(r-end),TURN*u.track.value.w*r)))   // 휘기 전의 크기와 이어지는 앞뒤 시간차
 }
 // 흡입권 안: 아직 먹히지 않았다. 빠져나가면 다시 둥글어진다.
 function tugTide(t,pull,reach){
@@ -3302,9 +3307,14 @@ function plunge(o,sink,secs){
  if(t.shred)gritFor(t,debrisTint(o.type))
 }
 function tideAt(t,a,out){
- const q=t.u.track.value,x=clamp(a,0,1),r=q.z+(q.x-q.z)*(a<0?1-1.5*a:Math.pow(1-x,1.5)),turn=q.y+q.w*(x*x+2*Math.max(0,a-1))
+ const q=t.u.track.value,x=clamp(a,0,1),gap=q.x-q.z,r=q.z+gap*Math.pow(1-x,1.5),turn=q.y+q.w*(x*(TURN+(1-TURN)*x)+(2-TURN)*Math.max(0,a-1))
  const m=t.u.lean.value*THREE.MathUtils.smoothstep(a,.15,.85)
- return out.set(Math.cos(turn)*r,Math.sin(turn)*r*Math.sin(m),Math.sin(turn)*r*Math.cos(m)).add(t.u.pit.value)
+ out.set(Math.cos(turn)*r,Math.sin(turn)*r*Math.sin(m),Math.sin(turn)*r*Math.cos(m))
+ if(a<0){ // 뒤쪽은 첫 방향 그대로 곧게 이어진다
+  const c=Math.cos(q.y),s=Math.sin(q.y),swing=TURN*q.w*q.x
+  out.x-=a*(1.5*gap*c+swing*s);out.z-=a*(1.5*gap*s-swing*c)
+ }
+ return out.add(t.u.pit.value)
 }
 function dropTide(t,gone){
  const i=tides.indexOf(t);if(i>=0)tides.splice(i,1)
@@ -3423,7 +3433,7 @@ function stepFeed(f,dt){
   noteBoon()
   const hr1=rad(S.mass)*1.5
   const rel2=f.total/Math.max(1e-6,S.mass-f.given+f.total) // 삼킨 것이 나에 비해 얼마나 컸나
-  absorption(o,rel2);eatBurst(hole.position.x+fnx*hr1,hole.position.z+fnz*hr1,isMerge?0xff9a5a:debrisTint(o.type),8+Math.round(rel2*18))
+  absorption(o,rel2);if(splashes(o))eatBurst(hole.position.x+fnx*hr1,hole.position.z+fnz*hr1,isMerge?0xff9a5a:debrisTint(o.type),8+Math.round(rel2*18))
   if(rel2>=0.55){ // 자기만 한 천체를 다 삼킨 순간 = 터진다
    S.shake=Math.min(S.shake+0.7+rel2*0.6,1.8);if(isMerge)AU.merge();else AU.boom()
    $('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),110)
@@ -3616,6 +3626,8 @@ function releaseSpark(s){
  s.visible=false
  PPOOL.push(s)
 }
+// 블랙홀에 감겨 드는 천체는 제 가루가 나선을 탄다. 불꽃까지 튀면 곧은 빛줄기가 겹쳐 보인다. 표면이 있는 별 단계에서는 부딪혀 튄다.
+const splashes=o=>S.formIdx<2||!tears(o)
 function eatBurst(x,z,color,n){for(let i=0;i<n;i++){const s=getP();s.material.color.setHex(color);s.material.opacity=0.95
   const a=rnd(0,6.283),sp=rnd(4,11);particles.push({s,x,z,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,life:rnd(.4,.7),max:.7,sz:rnd(.5,1.2)})}}
 function updateParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i]
@@ -4142,11 +4154,12 @@ function gainPop(worldPos,amount){
  popup(worldPos,'+'+fmtBig(amount)+(S.combo>1?'  ×'+S.combo:''),S.combo>4?'#ffcf4a':'#9fe870')
  gainSlot=popLast;gainEl=popSlot[popLast]?popSlot[popLast].el:null
 }
+const streamTip=new THREE.Vector3(),streamWay=new THREE.Vector3()
 function streamPart(x,z,nx,nz,col){ // 강착 흐름 입자 — 천체에서 뜯겨 나와 블랙홀로 흘러든다(기존 파티클 시스템 재사용)
  if(particles.length>partCap())return   // 프레임 보호(저사양에선 상한이 낮아진다)
  const sp=getP();sp.material.color.setHex(col);sp.material.opacity=0.9
- const tan=-rnd(.15,1)*6          // 접선 성분 → 원반이 도는 쪽으로 감긴다(각운동량)
- particles.push({s:sp,x,z,vx:nx*rnd(5,9)-nz*tan,vz:nz*rnd(5,9)+nx*tan,life:rnd(.3,.5),max:.5,sz:rnd(.35,.7)})
+ const run=rnd(5,9)*Math.max(1,rad(S.mass)*.5),tan=rnd(-.12,.12)*run
+ particles.push({s:sp,x,z,vx:nx*run-nz*tan,vz:nz*run+nx*tan,life:rnd(.3,.5),max:.5,sz:rnd(.35,.7)})
 }
 // 휴대폰에서 그림 문자로 바뀌는 기호는 화면에 쓰기 전에 뺀다
 const bare=t=>String(t).replace(/[\u26a1\u2600\u2620\u2604\u25b6]\ufe0f?/g,'').trim()
@@ -4981,8 +4994,11 @@ function update(dt){
      const tide=tears(o)&&st>.012?holdTide(o):null
      o.g.rotation.y=0;o.g.scale.setScalar(base);if(tide)tugTide(tide,st,base)
      if(st>0.30&&!(fxLow&&st<0.62)&&(o.strT=(o.strT||0)-dt)<=0){o.strT=(fxLow?0.2:0.07)+Math.random()*0.06
-      // 흐름 입자 — 천체에서 떨어져 나와 블랙홀로 흘러든다
-      streamPart(o.g.position.x-(dx/d)*o.r*0.6,o.g.position.z-(dz/d)*o.r*0.6,-(dx/d),-(dz/d),debrisTint(o.type))}}
+      // 흐름 입자 — 가늘게 뽑힌 끝에서 떨어져 나와 나선을 따라 흘러든다
+      if(tide&&tide.shred){
+       const z=tide.u.fall.value.z,tip=tideAt(tide,z*.85,streamTip),way=tideAt(tide,z*.85+.05,streamWay).sub(tip).normalize()
+       streamPart(tip.x,tip.z,way.x,way.z,debrisTint(o.type))
+      }else streamPart(o.g.position.x-(dx/d)*o.r*0.6,o.g.position.z-(dz/d)*o.r*0.6,-(dx/d),-(dz/d),debrisTint(o.type))}}
    } else if(!o.eaten&&o.g.scale.x!==base){o.g.rotation.y=0;o.g.scale.setScalar(base)}} // 영향권 밖 → 원래 형태로
   else if(d<omouth*3)S.sawThreat=true
   if(o.type==='rival'){ // 크기로는 못 알아본다(반경=질량^⅓ → 1.5배 무거워도 1.14배) → 색으로 확실히
@@ -5056,7 +5072,7 @@ function update(dt){
    // 점수는 '실제로 흡수한 질량'에 비례 — 절대 질량 기준이면 후반에 폭주해 순위 등록이 거부된다
    S.score+=Math.round(gain*13*comboMul(S.combo)*(S.modFrenzy?1.3:1)) // FRENZY 1.3×
    S.shake=Math.min(S.shake+Math.min(0.5,o.mass*0.12)+Math.min(0.34,Math.log2(1+S.combo)*0.045),1.25);absorption(o,rel) // 20에서 멈추던 상한 완화
-   eatBurst(o.g.position.x,o.g.position.z,o.type==='star'?0xfff0c0:(o.type==='rival'?0xff9a5a:debrisTint(o.type)),6+Math.min(8,Math.round(o.mass)))
+   if(splashes(o))eatBurst(o.g.position.x,o.g.position.z,o.type==='star'?0xfff0c0:(o.type==='rival'?0xff9a5a:debrisTint(o.type)),6+Math.min(8,Math.round(o.mass)))
    S.boost=Math.min(0.6,(S.boost||0)+0.17) // 포식 가속 — 물질이 들어오면 빨라진다
    noteFeedDir(dx,dz) // 먹은 방향이 자전축을 끌어당긴다(바딘–패터슨)
    gainPop(o.g.position,gain) // 연속 포식은 하나로 합산
@@ -5679,7 +5695,35 @@ let fxT=0,fxN=0,fxLow=false,fxFps=60
 function updateFX(dt){fxT+=dt;fxN++
  if(fxT>=1.2){fxFps=fxN/fxT;fxN=0;fxT=0
   if(!fxLow&&fxFps<42)fxLow=true          // 이력(hysteresis) — 경계에서 깜빡이지 않게
-  else if(fxLow&&fxFps>54)fxLow=false}}
+  else if(fxLow&&fxFps>54)fxLow=false}
+ if(S.alive)eyeFocus(dt)}
+// 화면이 계속 밀리면 천체를 그리는 해상도를 한 단계 낮추고, 여유가 이어지면 되돌린다. 계기와 글자는 늘 원래 해상도다.
+// 낮춰도 나아지지 않으면 그림이 까닭이 아니므로 처음 해상도로 돌아가 한동안 건드리지 않는다.
+const FOCUS=[1,.85,.72],focus={at:0,t:0,n:0,late:0,calm:0,wait:16,rest:0,before:0,raised:1e9}
+function setFocus(i){
+ focus.at=i;focus.t=focus.n=focus.late=focus.calm=0
+ POINT_PX.value=FULL_PX*FOCUS[i];renderer.setPixelRatio(POINT_PX.value)
+}
+function eyeFocus(dt){
+ const f=focus
+ f.t+=dt;f.n++;f.raised+=dt;if(dt>.024)f.late++
+ if(f.t<3)return
+ const late=f.late/f.n,lasted=f.t,before=f.before
+ f.t=f.n=f.late=f.before=0
+ if(f.rest>0){f.rest-=lasted;return}
+ if(late>.12){
+  f.calm=0
+  if(before&&late>before*.8){f.rest=90;setFocus(f.at-1)}
+  else if(f.at<FOCUS.length-1){
+   // 되돌리자마자 다시 밀리면 다음에는 더 오래 지켜본 뒤에 되돌린다.
+   if(f.raised<30)f.wait=Math.min(128,f.wait*2)
+   f.before=late;setFocus(f.at+1)
+  }
+ }else if(f.at&&late<.02){
+  f.calm+=lasted
+  if(f.calm>=f.wait){f.raised=0;setFocus(f.at-1)}
+ }else f.calm=0
+}
 const partCap=()=>fxLow?45:140
 /* ===== 일시정지 — 탭 숨김 · 세로 회전 차단 · 광고. 한 곳에서 판정하고 포털 이벤트를 짝 맞춰 보낸다 =====
  * Poki/CG: 중단마다 gameplayStop, 복귀 때 gameplayStart. 같은 이벤트를 연달아 보내지 않는다. */
@@ -8650,7 +8694,7 @@ setScore:v=>{S.score=v},setTarget:(x,z)=>{target.set(x,0,z);mouseActive=true},
  shockOn:()=>shock.visible,jetsOn:()=>jetsReady,jetsVisible:()=>jets.visible,
  bh:()=>({eh,disk,photon}),
  novaCount:()=>S.novaCount||0,
- fx:()=>({low:fxLow,fps:Math.round(fxFps),cap:partCap()}),
+ fx:()=>({low:fxLow,fps:Math.round(fxFps),cap:partCap(),focus:FOCUS[focus.at]}),
  portal:()=>({kind:PORTAL.kind,sdk:!!PORTAL.sdk,loadingDone:PORTAL.loadingDone}),
  audioGain:()=>AU.master?AU.master.gain.value:null,
  pickPortal:(h,q)=>pickPortal(h,q),

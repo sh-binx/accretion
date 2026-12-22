@@ -209,8 +209,8 @@ try {
       for(let i=0;i<9;i++){const g=A.streamGrow();if(!g)break;seq.push(g.len);A.step(0.06)}
       A.setSpawn(true)
       return seq})
-    const rising = grow.length>=5 && grow.every((v,i)=>i===0||v>=grow[i-1]-0.5)
-    ok('줄기가 한 번에 나타나지 않고 자란다', rising && grow[grow.length-1] > grow[0]*2.3,
+    const rising = grow.length>=5 && grow.every((v,i)=>i===0||v>=grow[i-1]-0.5&&v<grow[i-1]*1.3)
+    ok('줄기가 한 번에 나타나지 않고 자란다', rising && grow[grow.length-1] > grow[0]*1.8,
        grow.length? grow[0]+' → '+grow[grow.length-1] : '표본 없음')
 
 
