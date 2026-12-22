@@ -17,6 +17,7 @@
 - [decisions/2026-09-26-release-build.md](decisions/2026-09-26-release-build.md) — 출시 빌드 v1.0.0: 글로벌 리더보드 OFF(부활 조건) · 포털 요건(일시정지·광고 뮤트·locale·사이트락·DEV 게이트) · SHIFT 동사 = PULL
 
 ## Research
+- [research/open-riddles-20261223.md](research/open-riddles-20261223.md) — 암흑물질·웜홀·우주끈·거울 우주·화이트홀과 가설 열 개의 출처, 규칙으로 옮긴 방식
 - [research/competitive-2026-07-23.md](research/competitive-2026-07-23.md) — 경쟁 조사: "먹고 성장" 장르 포화도 + 차별화 여지(교육·3D 물리) · 과학 정확성 정정
 
 ## 상태

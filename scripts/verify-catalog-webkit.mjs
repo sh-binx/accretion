@@ -56,7 +56,7 @@ try{
    await snap(tab)
   }
   await activate('#startCodex')
-  await inspect('codex',43)
+  await inspect('codex',47)
   assert.equal(await page.locator('#codexGrid .got').count(),8)
   assert(await page.isDisabled('[data-skin=aurora]'))
   const top=()=>page.locator('#codexGrid').evaluate(g=>g.scrollTop)

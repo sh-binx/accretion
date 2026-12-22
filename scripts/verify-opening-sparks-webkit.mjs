@@ -32,7 +32,9 @@ try {
   let first=-1,shown=0
   for(let i=0;i<65;i++){
    frame(t+=17)
-   if(particles.some(p=>p.s.visible)){
+   // 멀리서 소행성끼리 부딪힌 부스러기는 세지 않는다
+   const at=__acc.pos()
+   if(particles.some(p=>p.s.visible&&Math.hypot(p.s.position.x-at.x,p.s.position.z-at.z)<14)){
     if(first<0)first=i
     shown++
    }

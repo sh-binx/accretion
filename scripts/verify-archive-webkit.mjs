@@ -1,4 +1,4 @@
-// 저장 42개에서 빠진 마지막 항목을 실제 당기기 입력으로 얻을 수 있는지 확인한다.
+// 저장 46개에서 빠진 마지막 항목을 실제 당기기 입력으로 얻을 수 있는지 확인한다.
 import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
@@ -33,21 +33,21 @@ try{
  await page.evaluate(()=>{__acc.hideOnboard();__acc.setEnergy(0)})
  const status=()=>page.evaluate(()=>[__acc.pulseCount(),__acc.codex().count,__acc.awards().got.includes('codexall')])
  await page.keyboard.press('Shift')
- assert.deepEqual(await status(),[0,42,false])
+ assert.deepEqual(await status(),[0,46,false])
  await page.evaluate(()=>__acc.setEnergy(1))
  await page.keyboard.press('Shift')
  await page.evaluate(()=>__acc.gameOver())
  console.log('당기기 횟수, 수집, 기록관',await status())
- assert.deepEqual(await status(),[1,43,true])
+ assert.deepEqual(await status(),[1,47,true])
  const saved=()=>page.evaluate(()=>[__acc.codex().count,__acc.awards().got.includes('ignite'),
   localStorage.getItem('acc_ach').split(',').filter(id=>id==='codexall').length,
   localStorage.getItem('acc_codex').split(',').filter(id=>id==='framedrag').length])
  await page.reload()
- assert.deepEqual(await saved(),[43,true,1,1])
+ assert.deepEqual(await saved(),[47,true,1,1])
  await fixture(true)
- assert.deepEqual(await saved(),[43,true,1,1])
+ assert.deepEqual(await saved(),[47,true,1,1])
  await page.reload()
- assert.deepEqual(await saved(),[43,true,1,1])
+ assert.deepEqual(await saved(),[47,true,1,1])
  assert.deepEqual(errors,[])
  console.log('첫 해금·복원·구판 당기기 기록 보정 통과')
 }finally{await browser.close()}

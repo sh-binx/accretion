@@ -225,6 +225,43 @@ def crown(i): # 은하의 중심이 바뀐다. 가장 깊은 울림 위로 화�
     return vast(mix(d, (0, .4, unit(whoosh(.5, 220, 1100, 3000, 1.1, .97, .3, .6))), (.46, 1, boom(2.6, 2.1, .7, 6, 'vast', .4)), (.46, .85, unit(c) * (np.minimum(1, T(5.9) / .5) * np.clip((5.9 - T(5.9)) / 3.4, 0, 1) ** 1.3)[:, None]), *stars), d, .32), dict(k=1.5, lo=32)
 
 
+# ── 풀리지 않은 난제 ──
+@sound('node', 5)
+def node(i): # 보이지 않는 무게를 하나 찾았다. 찾을수록 한 음씩 올라 마지막에 화음이 된다
+    d = 1.5; s = (12, 16, 19, 24, 28)[i]; hum = choir(hz(s), 1.3, 900 + 260 * i, 6)
+    return vast(mix(d, (0, .5, unit(hum) * env(1.3, .05, .34)[:, None]), (.01, .34, unit(glass(hz(s + 12), 1.2, .3)), -.3 + .15 * i), (.05, .2, unit(glass(hz(s + 19), 1., .22)), .3), (0, .4, unit(whoosh(.5, 500, 1500, 700, 1, .3, .26, .5)))), d, .42), dict(k=1.2, lo=80)
+@sound('gate')
+def gate(i): # 문을 지난다. 이쪽 하늘이 접히고 저쪽 하늘이 열린다
+    d = 1.9; a = whoosh(.5, 300, 1900, 5200, 1.2, .97, .3, .6); b = whoosh(1.1, 4800, 1700, 420, .9, .05, .2, .6); v = saw(curve(.46, [(0, 110), (.46, 440)]), .46, 6, .012)
+    v = np.stack([svf(v[:, c], curve(.46, [(0, 420), (.46, 4200)]), 1.2, 'lp') for c in (0, 1)], 1) * (T(.46) / .46)[:, None] ** 1.8; open_ = sum(choir(hz(s), 1.3, top, 6) * g for s, top, g in ((12, 1300, .7), (19, 2100, .7), (26, 2900, .5)))
+    return vast(mix(d, (0, .55, unit(a)), (0, .42, unit(v)), (.46, .8, thump(.7, 190, 46, .05, .16, 2.6)), (.45, .5, unit(b)), (.47, .5, unit(open_) * env(1.3, .04, .32)[:, None])), d, .4), dict(k=1.4, lo=50)
+@sound('slice')
+def slice_(i): # 가는 빛이 천체를 둘로 가른다. 날이 지나간 뒤 두 조각이 벌어진다
+    d = 1.0; cut_ = unit(hp(noise(.05), 2400) * np.exp(-T(.05) / .008)); ringing = modal(.8, [(1174.7, .7, .09), (1762, .5, .06), (587.3, .8, .16), (2349, .25, .04)], .004)
+    return vast(mix(d, (0, .5, cut_), (0, .55, unit(ringing) * .7), (.004, .6, unit(whoosh(.34, 5200, 2100, 500, 1, .08, .2, .5))), (.05, .7, drive(rec('breakup', 1.2), 1.5)), (.03, .8, thump(.4, 180, 56, .04, .1, 2.6))), d, .24), dict(k=1.4, lo=60)
+@sound('twang')
+def twang(i): # 우주보다 긴 줄을 한 번 튕긴다. 낮은 현이 오래 떨며 두 갈래로 벌어진다
+    d = 3.; t = T(d); f = 73.42; x = np.zeros((n(d), 2))
+    for k in range(1, 15):
+        g = np.sin(np.pi * k * .19) / k ** .85; w = f * k * np.sqrt(1 + .00035 * k * k) * (1 + .004 * np.exp(-t / .12))
+        for c in (0, 1): x[:, c] += g * np.sin(phase(w * (1 + (.0011 if c else -.0011))) + k) * np.exp(-t * (.55 + .2 * k))
+    return vast(mix(d, (0, .9, drive(unit(x), 1.6)), (0, .3, unit(hp(noise(.03), 900) * np.exp(-T(.03) / .006))), (0, .6, thump(.5, 150, 60, .05, .12, 2.2)), (.02, .22, unit(choir(hz(17), 2.4, 1500)) * env(2.4, .3, .7)[:, None])), d, .34), dict(k=1.5, lo=48)
+@sound('mirror')
+def mirror(i): # 하늘이 접혀 맞은편이 생긴다. 같은 가락이 오른쪽에서 거꾸로 돌아온다
+    d = 2.2; notes = (24, 28, 31, 36); x = [(.05 + .1 * j, .42, unit(glass(hz(s), 1.3, .3)), -.75) for j, s in enumerate(notes)] + [(.16 + .1 * j, .3, unit(glass(hz(s), 1.3, .3)[:n(.5)][::-1]), .75) for j, s in enumerate(notes[::-1])]
+    return vast(mix(d, *x, (0, .4, unit(whoosh(.8, 700, 2200, 900, 1, .5, .3, .6))), (.1, .45, unit(choir(hz(12), 1.9, 1300) + .7 * choir(hz(19), 1.9, 1700)) * env(1.9, .2, .5)[:, None])), d, .42), dict(k=1.2, lo=80)
+@sound('join')
+def join(i): # 갈라졌던 것이 하나로 돌아온다. 양쪽에서 다가와 가운데서 겹친다
+    d = 2.2; at = .4; g = (T(at) / at)[:, None]; sides = np.stack([unit(saw(curve(at, [(0, 220), (at, 440)]), at, 5, .01))[:, 0], unit(saw(curve(at, [(0, 880), (at, 440)]), at, 5, .01))[:, 1]], 1)
+    sides = np.stack([svf(sides[:, c], curve(at, [(0, 700), (at, 3600)]), 1, 'lp') for c in (0, 1)], 1) * g ** 1.6; chord = sum(choir(hz(s), 1.7, top, 7) * k for s, top, k in ((12, 1300, .8), (16, 1700, .55), (19, 2300, .7), (24, 3000, .6), (31, 3600, .3)))
+    return vast(mix(d, (0, .5, unit(sides)), (at, .9, thump(.8, 180, 44, .06, .2, 2.6)), (at - .01, .7, unit(chord) * env(1.7, .025, .5)[:, None]), (at, .26, unit(glass(hz(36), 1.4, .36)))), d, .38), dict(k=1.4, lo=48)
+@sound('white')
+def white(i): # 안에서 밖으로만 쏟아진다. 닫히지 않고 열리기만 하는 소리
+    d = 2.8; air = np.stack([svf(noise(d, .4), curve(d, [(0, 500), (.5, 2600), (d, 1100)]) * wander(d, 5, .22), 1.1) for _ in (0, 1)], 1) * env(d, .35, .8)[:, None]
+    light = sum(choir(hz(s), 2.5, top, 7) * g for s, top, g in ((12, 1400, .6), (24, 2700, .6), (28, 3300, .45), (31, 3900, .35)))
+    return vast(mix(d, (0, .5, unit(air)), (.05, .6, unit(light) * env(2.5, .5, .6)[:, None]), (.05, .4, unit(crackle(2, 150, 1800, 8000, .7))), (0, .6, thump(.9, 90, 42, .1, .3, 2.2))), d, .42), dict(k=1.3, lo=48)
+
+
 def render(name):
     f, i, _ = S[name]; seed(name); got = f(i)
     if name in LOOP: x = hp(np.concatenate([got, got, got]), 48)[len(got):2 * len(got)]; return drive(unit(x), 1.15) / np.tanh(1.15) * np.tanh(1.15)

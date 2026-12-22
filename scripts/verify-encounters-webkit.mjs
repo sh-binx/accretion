@@ -106,7 +106,7 @@ try{
  assert(twins.edible);assert.deepEqual(twins.both,{twins:1,left:0,energy:1});assert(twins.secs>12&&twins.secs<16,JSON.stringify(twins))
  assert(twins.one&&twins.hunts&&twins.free);assert.equal(twins.twins,0);assert(twins.far>5,'합쳐진 자리에서 바로 잡아먹지 않는다 '+twins.far)
  // 7. 사건 도중 다시 시작하거나 죽어도 남는 것이 없다
- const clean=await page.evaluate(()=>Object.keys(MEETS).map(k=>{
+ const clean=await page.evaluate(()=>Object.keys(MEETS).filter(k=>!RIDDLES[k]).map(k=>{
   stage();__acc.fireEvent(k);for(let i=0;i<20;i++)tick();const shown=meetFx.visible||runFx.visible
   __acc.begin();const again=!meet&&!meetFx.visible&&!runFx.visible&&!objects.some(o=>o.path||o.twin||o.dash||o.signal)
   stage();__acc.fireEvent(k);for(let i=0;i<20;i++)tick();__acc.gameOver();const over=S.alive;__acc.begin()
@@ -119,7 +119,7 @@ try{
   return {star:seen(12,1,30),hole:seen(200,2,80),early:seen(40,2,20)}
  })
  for(const list of Object.values(deal))assert(list.every((k,i)=>i===0||k!==list[i-1]),'거푸 나옴 '+list)
- assert(deal.star.every(k=>['system','signal','runaway'].includes(k)));assert.equal(new Set(deal.hole).size,6);assert(!deal.early.includes('twins'))
+ assert(deal.star.every(k=>['system','signal','runaway','dark','gate','mirror'].includes(k)));assert.equal(new Set(deal.hole).size,11);assert(!deal.early.includes('twins'))
  // 9. 여덟 문장이 차례로 돌고, 단계 기록은 한 판에 한 번씩. 원정에서는 원정의 기록만 나온다
  const lines=await page.evaluate(()=>{
   stage();localStorage.setItem('acc_hails','0');const heard=[]
