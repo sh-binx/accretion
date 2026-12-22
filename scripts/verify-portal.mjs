@@ -98,7 +98,7 @@ try{
    const t2=await p4.evaluate(()=>__acc.state.t)
    ok('계속하기 → 게임 재개', t2>t1, `${t1} → ${t2}`)
    await setHidden(false);await p4.waitForTimeout(100) // 같은 상태 재통지 — 이벤트 중복 금지
-   await p4.evaluate(()=>__acc.gameOver());await p4.waitForTimeout(300)
+   await p4.evaluate(()=>__acc.gameOver());await p4.waitForTimeout(1300) // SDK의 1초 제한만큼 미룬 정지 신호까지 기다린다
    const seq=(await p4.evaluate(()=>__cg.filter(x=>/^gameplay/.test(x)))).join(',')
    ok('gameplayStart/Stop가 짝을 이루고 연속 중복이 없다', seq==='gameplayStart,gameplayStop,gameplayStart,gameplayStop', seq)
    // 광고: 요청 시점엔 소리 유지, 시작되면 뮤트, 끝나면 복원

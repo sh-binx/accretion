@@ -3126,8 +3126,23 @@ const PORTAL={
  loadingStop(){this.loadingDone=true
   if(!this.sdk||this.loadingSent)return
   try{if(this.kind==='cg')this.sdk.game.loadingStop();else this.sdk.gameLoadingFinished();this.loadingSent=true}catch(e){}},
- gameplayStart(){try{if(this.kind==='cg')this.sdk&&this.sdk.game.gameplayStart();else this.sdk&&this.sdk.gameplayStart()}catch(e){}},
- gameplayStop(){try{if(this.kind==='cg')this.sdk&&this.sdk.game.gameplayStop();else this.sdk&&this.sdk.gameplayStop()}catch(e){}},
+ gameplayStart(){this._gameplay(true)},
+ gameplayStop(){this._gameplay(false)},
+ // CrazyGames SDK는 시작과 정지를 각각 1초에 한 번만 전하고 그 사이 호출은 버린다.
+ // 곧바로 이어진 전환은 남은 시간만큼 미뤘다가 마지막 상태 하나만 보낸다.
+ playSent:false,playAt:{},playTimer:0,
+ _gameplay(on){
+  if(!this.sdk)return
+  const signal=on?'gameplayStart':'gameplayStop'
+  if(this.kind==='cg'){
+   clearTimeout(this.playTimer)
+   if(on===this.playSent)return
+   const wait=(this.playAt[signal]??-Infinity)+1100-performance.now()
+   if(wait>0){this.playTimer=setTimeout(()=>this._gameplay(on),wait);return}
+   this.playSent=on;this.playAt[signal]=performance.now()
+  }
+  try{(this.kind==='cg'?this.sdk.game:this.sdk)[signal]()}catch(e){}
+ },
  happytime(){try{if(this.kind==='cg')this.sdk&&this.sdk.game.happytime();else this.sdk&&this.sdk.happyTime()}catch(e){}},
  _mute(on){ // 광고 중 강제 뮤트 — 원래 뮤트 상태를 보존해 복원한다. 광고가 '실제로 시작될 때'만 건다(CG 요건).
   if(on){if(this.adMuting)return;this.adMuting=true;this.adMuted=AU.muted;if(!AU.muted&&AU.master)AU.master.gain.value=0}

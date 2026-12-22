@@ -48,6 +48,8 @@ try{
      await page.click('#resumeBtn')
     }
     await page.evaluate(()=>{dispatchEvent(new Event('blur'));dispatchEvent(new Event('blur'))})
+    // CrazyGames SDK의 1초 제한보다 짧은 전환은 verify-portal-pace-webkit.mjs에서 본다.
+    await page.waitForTimeout(1150)
     await page.click('#resumeBtn')
     const actual=await page.evaluate(()=>calls)
     console.log(kind,timing,actual.join(' → '))

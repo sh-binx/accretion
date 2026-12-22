@@ -10,6 +10,8 @@ try{
  for(const kind of ['cg','poki'])for(const away of [true,false]){
   const page=await browser.newPage({hasTouch:kind==='poki',viewport:{width:844,height:390}})
   page.setDefaultTimeout(7500)
+  // CrazyGames 시작 신호는 1초에 한 번만 나간다. 횟수를 세는 검사이므로 전환마다 그만큼 기다린다.
+  const beat=()=>page.waitForTimeout(1150)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route(/^https?:/,route=>{
@@ -70,12 +72,14 @@ try{
    console.log(kind,'복귀 직후',JSON.stringify(states))
    assert.deepEqual(states,[muted,muted,muted,!muted].map(m=>[true,false,1,false,m]))
   }
+  await beat()
   await page.keyboard.down('ArrowRight')
   assert.equal(await page.evaluate(()=>keys.ArrowRight),1)
   await page.keyboard.up('ArrowRight')
   await page.waitForFunction(()=>gpActive&&S.t>0)
   const after=await page.evaluate(()=>[starts,adCount])
   await page.evaluate(()=>window.__acc.gameOver())
+  await beat()
   await page.locator('#retryBtn').focus()
   await page.keyboard.press('Enter')
   await page.waitForFunction(()=>S.alive)
@@ -89,6 +93,7 @@ try{
    },leave)
    assert.deepEqual(held,[true,false,3],kind+' 안내 중 이탈')
    await page.evaluate(type=>dispatchEvent(new Event(type)),leave==='blur'?'focus':'pageshow')
+   await beat()
    if(kind==='poki'){
     await page.evaluate(()=>addEventListener('touchstart',()=>{
      window.firstDrag=[joyOn,!!onbT,gpActive]
