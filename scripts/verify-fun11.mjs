@@ -52,7 +52,7 @@ try {
     o.shieldBuy = buyUp('shield'); A.begin(); o.shield = A.shield()
     o.keys = ['acc_dust', 'acc_up', 'acc_streak', 'acc_runs'].every(k => localStorage.getItem(k) != null)
     A.gameOver(); return o })
-  ok('판이 끝나면 별먼지를 받는다(하루 첫 판 연속 보너스 포함)', meta.d1 > 20 && /STARDUST|별먼지/.test(meta.txt), `${meta.d1} · ${meta.txt.split('\n')[0]}`)
+  ok('판이 끝나면 별먼지를 받는다(하루 첫 판 연속 보너스 포함)', meta.d1 > 20 && /stardust|별먼지/i.test(meta.txt), `${meta.d1} · ${meta.txt.split('\n')[0]}`)
   ok('같은 날 두 번째 판엔 연속 보너스가 없다', meta.d2 - meta.d1 < 10, `+${meta.d2 - meta.d1}`)
   ok('어제 이어서 오면 연속이 늘고 보너스가 커진다', meta.streak === 4 && meta.d3 - meta.d2 >= 10 + 4 * 3, `streak=${meta.streak} +${meta.d3 - meta.d2}`)
   ok('업그레이드 구매가 다음 판에 반영된다(시작 질량)', meta.buy && meta.lv === 1 && meta.start === 1.5, `start=${meta.start}`)

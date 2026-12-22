@@ -68,8 +68,8 @@ try{
  await page.tap('#startBtn')
  assert.deepEqual(await page.evaluate(()=>{hud();return [S.voyage,S.modFeats,S.modEvent,S.modCompact,$('voyRow').hidden]}),[null,1,'',.16,true])
  await page.evaluate(()=>{__acc.step(.1);__acc.gameOver()})
- // 자유 비행 뒤에는 아직 답하지 못한 다음 기록이 보이고, 일일 도전 뒤에는 자리를 비운다
- assert.deepEqual(await page.evaluate(()=>[$('overLog').textContent.includes(VOYAGES[1].log[0]),$('retryGoal').hidden]),[true,false])
+ // 자유 비행과 일일 도전 뒤에는 원정 이야기와 단추를 꺼내지 않는다
+ assert.deepEqual(await page.evaluate(()=>[$('overLog').hidden,$('overVoyage').hidden,$('retryGoal').hidden]),[true,true,false])
  await page.evaluate(()=>{__acc.startDaily();__acc.hideOnboard();__acc.step(.1);__acc.gameOver()})
  assert.deepEqual(await page.evaluate(()=>[$('overLog').hidden,$('retryGoal').hidden]),[true,false])
  await page.evaluate(()=>{S.daily=null;begin()})

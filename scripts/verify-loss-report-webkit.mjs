@@ -64,7 +64,7 @@ try{
    hud();render()
    return {kind,cues,prey:!!ending?.prey,alive:S.alive,t:S.t,at,mass:S.mass,crashes:S.crashCount,peak:S.peak,
     stat:$('overStat').querySelectorAll('dd')[1].textContent,
-    title:$('overTitle').textContent,message:$('overMsg').textContent,trace:$('traceEnd').textContent,
+    title:$('overTitle').textContent,message:$('overMsg').textContent,text:document.querySelector('#over .sheet').innerText,
     tip:$('overMsg').querySelector('.result-note')?.textContent,goal:$('retryGoal').textContent}
   }
  })
@@ -74,22 +74,25 @@ try{
   evap:['증발','EVAPORATED','성운','nebula'],
   tidal:['조석 파괴','TORN APART','조석력','stripped'],
   rival:['포식당함','DEVOURED','붉은 고리','red ring'],
-  apex:['포식당함','DEVOURED','최상위 포식자','Apex hunter'],
+  apex:['포식당함','DEVOURED','최상위 포식자','apex hunter'],
   core:['포식당함','DEVOURED','12,000','12,000']
  }
  for(const lang of ['ko','en'])for(const [kind,expected] of Object.entries(checks)){
   const row=await page.evaluate(([k,l])=>lose(k,l),[kind,lang])
   const i=lang==='ko'?0:1
-  console.log(lang,kind,row.title,row.cues,row.trace,row.tip)
+  console.log(lang,kind,row.title,row.cues,row.tip)
+  // 결과는 한눈에 읽혀야 한다. 같은 값을 두 번 적거나 설명을 늘어놓지 않는다.
+  assert(row.text.replace(/\s/g,'').length<=(lang==='ko'?150:290),kind+' 글이 너무 많음 '+row.text.replace(/\s/g,'').length)
+  assert(!/마지막 질량|남은 충전|Final |Charge \d/.test(row.text),kind+' 겹치는 값')
   assert(!row.alive && row.title===expected[i] && row.message.includes(expected[i+2]),JSON.stringify(row))
   if(kind==='threshold'){
-   console.log('승급 직전 최고·종료·재도전',row.stat,row.trace,row.goal)
+   console.log('승급 직전 최고·재도전',row.stat,row.goal)
    assert(row.peak<12000&&row.mass>=11999)
-   for(const field of [row.stat,row.trace,row.goal])assert.match(field,/11,999 M☉/)
+   for(const field of [row.stat,row.goal])assert.match(field,/11,999 M☉/)
   }
   if(kind==='collision')assert(row.crashes===1)
   if(kind==='tidal')assert(row.mass<=.4 && !row.crashes)
-  if(kind==='apex')assert(row.at!==null && row.trace.includes(lang==='ko'?'경보 후':'Alert +'))
+  if(kind==='apex')assert(row.at!==null)
   // 감겨 떨어지는 끝은 삼켜지는 소리, 그 자리에서 부서지는 끝은 폭발음이다.
   assert.deepEqual(row.cues,[{evap:'evap',collision:'crash'}[kind]||(row.prey?'devour':'boom')],kind)
   assert(await page.locator('#over').isVisible())

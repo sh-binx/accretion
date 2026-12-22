@@ -64,9 +64,8 @@ try {
   ok('grazing does not kill', chain.alive===true)
 
   // ── onboarding ──
-  const onb = await page.evaluate(() => {
-    const A=window.__acc; A.resetOnboard(); location.reload()
-  }).catch(()=>{})
+  await page.evaluate(() => window.__acc.resetOnboard())
+  await page.reload({ waitUntil:"networkidle" })
   await page.waitForFunction(() => window.__acc && window.__acc.hintIdx, { timeout:15000 }).catch(()=>{})
   const hints = await page.evaluate(() => {
     const A=window.__acc; A.begin(); A.setSpawn(false)

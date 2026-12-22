@@ -94,6 +94,10 @@ try{
   assert(await page.evaluate(()=>__acc.state.alive&&!document.querySelector('dialog[open]')))
   assert(await focus('canvas'))
   await page.evaluate(()=>{__acc.hideOnboard();__acc.gameOver()})
+  // 새로 본 것이 없는 판에는 도감을 권하지 않는다
+  assert.equal(await page.locator('#overCodex').isVisible(),false)
+  await page.evaluate(()=>{__acc.begin();__acc.hideOnboard();CODEX.discover('quasar');__acc.gameOver()})
+  assert.match(await page.locator('#overCodex').textContent(),/ 1$/)
   await activate('#overCodex')
   await key('Escape')
   assert(await focus('#overCodex'))

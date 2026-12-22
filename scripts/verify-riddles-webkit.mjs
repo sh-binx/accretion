@@ -136,13 +136,13 @@ try{
    $('choiceWrap').children[i].click();const now=stat[id]?.()||0
    solveRiddle(key);const again=theory;__acc.choiceReal(false)
    if(id==='epr'){S.energy=0;__acc.openGate(14,0,-60,20);n=0;while(!S.wormCount&&n++<400)tick(()=>[feats[0].g.position.x,feats[0].g.position.z])}
-   const via=S.energy,line=(__acc.gameOver(),$('overRiddle').textContent)
-   out.push({id,early,secs:+(n*.016).toFixed(1),shown,changed:now!==was,again:!!again,via,line,hidden:$('overRiddle').hidden})
+   const via=S.energy,line=(__acc.gameOver(),$('overStat').textContent)
+   out.push({id,early,secs:+(n*.016).toFixed(1),shown,changed:now!==was,again:!!again,via,line})
   }
-  stage();__acc.gameOver();return {out,none:$('overRiddle').hidden}
+  stage();__acc.gameOver();return {out,none:!/난제/.test($('overStat').textContent)}
  })
  assert.equal(cards.out.length,10)
- for(const c of cards.out){assert(!c.early&&!c.again&&c.shown.pair&&c.shown.n===2&&c.shown.ask,JSON.stringify(c));assert(!c.hidden&&/푼 난제 2 · 고른 가설 \S/.test(c.line),c.line);if(['exotic','epr','defect'].includes(c.id))continue;assert(c.changed,JSON.stringify(c))}
+ for(const c of cards.out){assert(!c.early&&!c.again&&c.shown.pair&&c.shown.n===2&&c.shown.ask,JSON.stringify(c));assert(/푼 난제2$/.test(c.line),c.line);if(['exotic','epr','defect'].includes(c.id))continue;assert(c.changed,JSON.stringify(c))}
  assert(cards.out.find(c=>c.id==='epr').via>=.5);assert.equal(cards.none,true)
  // 8. 「식으며 생긴 금」은 대시로 부딪힌 포식자를 깎고, 「음의 에너지」는 문을 지난 뒤 3초를 지켜 준다
  const act=await page.evaluate(()=>{
