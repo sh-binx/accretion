@@ -69,7 +69,7 @@ try{
   assert.equal(await page.locator('[data-skin=solar]').getAttribute('aria-pressed'),'true')
   await activate('[data-ct=awards]')
   assert.equal(await top(),0)
-  await inspect('awards',20)
+  await inspect('awards',36)
   assert.equal(await page.locator('#codexGrid .got').count(),1)
   await key('Escape')
   assert(await focus('#startCodex'))

@@ -50,7 +50,8 @@ try{
    const snapshot=()=>page.evaluate(()=>[dustBal(),Number(readRecord('acc_runs')),STATS.best])
    const paid=await snapshot()
    assert(paid[0]>0&&paid[1]===1&&paid[2]>0)
-   assert.equal(paid[0],await page.evaluate(()=>S.dustSettlement.total))
+   const [settled,tasks]=await page.evaluate(()=>[S.dustSettlement.total,[0,1,2].filter(i=>taskBook().ok>>i&1).length*taskPay(0)])
+   assert.equal(paid[0],settled+tasks)
    const visible=await page.evaluate(()=>['coreContinue','coreRestart'].every(id=>{
     const r=$(id).getBoundingClientRect()
     return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=46
@@ -72,7 +73,7 @@ try{
    assert.match(await page.locator('#overDust').innerText(),/\+\d+/)
    assert.deepEqual(errors,[])
    assert(visible,'결말 선택지가 화면 밖에 있음')
-   assert(!label.includes('+')&&label.includes(String(paid[0])),'기존 보상이 다시 지급된 것처럼 보임')
+   assert(!label.includes('+')&&label.includes(String(settled)),'기존 보상이 다시 지급된 것처럼 보임')
   }catch(e){failures.push([width,e.message.slice(0,130)])}
   finally{await page.close()}
  }

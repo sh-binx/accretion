@@ -20,7 +20,7 @@ try {
 
   // ── achievements ──
   const a0 = await page.evaluate(() => { window.__acc.resetAwards(); return window.__acc.awards() })
-  ok('awards reset to 0/20', a0.count===0 && a0.total===20, `${a0.count}/${a0.total}`)
+  ok('awards reset to 0/36', a0.count===0 && a0.total===36, `${a0.count}/${a0.total}`)
 
   // milestones unlock from actual play state
   const earned = await page.evaluate(() => {
@@ -62,7 +62,7 @@ try {
   ok('codex screen has 2 tabs', grid.tabs===2)
   ok('awards grid lists all 20', grid.total===20, `${grid.total}`)
   ok('awards grid marks earned ones', grid.got>0 && grid.got<20, `${grid.got} earned`)
-  ok('awards tab shows progress', /\d+\/20/.test(grid.sub), grid.sub)
+  ok('awards tab shows progress', /\d+\/36/.test(grid.sub), grid.sub)
 
   // switching back to codex restores the skin picker
   await page.evaluate(() => window.__acc.setCodexTab('codex'))

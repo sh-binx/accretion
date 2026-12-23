@@ -7,7 +7,7 @@ const root=resolve(process.argv[2]||'dist/portal'),report=process.argv.includes(
 const site='http://127.0.0.1:3040',browser=await webkit.launch()
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 const last=day(-1)+'|3',today=day(0)+'|4'
-const up=(head,evap,dust,streak=last)=>({head,evap,_streak:streak,_dust:dust})
+const up=(head,evap,dust,streak=last)=>({head,evap,_streak:streak,_dust:dust,_req:{rank:0,ok:2,prog:[0,45,0]}})   // 45초 생존 임무는 이미 마친 기록
 const seed={acc_scorever:'2',acc_up:JSON.stringify(up(2,1,150)),acc_dust:'150',acc_streak:last,acc_best:'5000',acc_runs:'7',acc_onboard:'1',acc_codex:'rock,planet'}
 const keys=['acc_up','acc_dust','acc_best','acc_runs','acc_streak','acc_codex']
 const broken='{"head":2,"evap":1,"_dust":1'
