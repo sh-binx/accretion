@@ -40,15 +40,18 @@ test('임무: 쌓임·완료·승급·두 번 정산',async()=>{
  r=await end({eatCount:35,t:10,surgeCount:1});assert.deepEqual([r.gain,r.book.prog,r.book.ok],[5,[60,12,3],1]);assert(r.text.includes('천체 60개 흡수'),r.text)
  r=await end({t:46,surgeCount:9});assert.deepEqual([r.gain,r.book.rank,r.book.prog,r.book.ok],[5+5+12,1,[0,0,0],0]);assert(r.text.includes('관측 등급 1'),r.text)
  // 은하 중심 결과에서 한 번, 이어 비행한 뒤 다시: 늘어난 만큼만
- const q=await p.evaluate(()=>{begin();__acc.hideOnboard();S.nebTime=4.6;S.comboMax=3;settleTasks();const a=taskBook().prog.slice();S.nebTime=6.9;settleTasks();const b=taskBook().prog.slice();settleTasks();S.nebTime=11;settleTasks();return [a,b,taskBook()]})
- assert.deepEqual(q[0],[1,4,3]);assert.deepEqual(q[1],[1,6,3]);assert.deepEqual([q[2].prog[1],q[2].ok],[10,2])
+ const q=await p.evaluate(()=>{begin();__acc.hideOnboard();S.tears=1;S.peak=4.6;S.comboMax=3;settleTasks();const a=taskBook().prog.slice();S.peak=6.9;settleTasks();const b=taskBook().prog.slice();settleTasks();S.tears=3;settleTasks();return [a,b,taskBook()]})
+ assert.deepEqual(q[0],[4,1,3]);assert.deepEqual(q[1],[6,1,3]);assert.deepEqual([q[2].prog[1],q[2].ok],[2,2])
  // 승급하면 남은 판은 새 묶음에 섞지 않는다
  const u=await p.evaluate(()=>{begin();__acc.hideOnboard();S.peak=150;S.comboMax=20;const a=settleTasks(),d=dustBal();S.eatCount=400;S.t=200;const b=settleTasks();return [a.up,b,taskBook(),dustBal()-d]})
  assert.deepEqual([u[0],u[1],u[2].rank,u[2].prog,u[3]],[true,null,2,[0,0,0],0]);assert.deepEqual(p.bad,[]);await p.context().close()})
+test('초 단위로 쌓는 임무는 늘어난 만큼만',async()=>{const p=await open({_req:{rank:4,prog:[0,0,0],ok:0}})
+ const q=await p.evaluate(()=>{begin();__acc.hideOnboard();const out=[];for(const t of [4.6,6.9,6.9,11]){S.nebTime=t;settleTasks();out.push(taskBook().prog[2])}return [out,taskBook().ok]})
+ assert.deepEqual(q,[[4,6,6,10],4]);await p.context().close()})
 test('임무 열두 묶음과 반복, 문구',async()=>{const p=await open()
  const r=await p.evaluate(()=>{const out=[];for(let i=0;i<30;i++){const set=taskSet(i);out.push(set.length===3&&new Set(set.map(t=>t[0])).size===3&&set.every(t=>TASKS[t[0]]&&t[1]>0&&/[가-힣]/.test(taskText(t,'ko'))&&!/[가-힣]/.test(taskText(t,'en'))&&CODEX_ORDER.includes(TASKS[t[0]].eye)))}
   return [out.every(Boolean),ORIGINS.every(o=>CODEX_ORDER.includes(o.eye)&&o.word.length===2),ACH.length,ACH.every(a=>ACH_KO[a.id]),SKIN_ORDER.map(id=>trk(SKINS[id].name)).join()]})
- assert.deepEqual(r.slice(0,4),[true,true,36,true]);assert(!/[A-Z]/.test(r[4]),r[4]);await p.context().close()})
+ assert.deepEqual(r.slice(0,4),[true,true,37,true]);assert(!/[A-Z]/.test(r[4]),r[4]);await p.context().close()})
 test('넘기기와 구매',async()=>{const p=await open({_dust:400,_req:{rank:0,prog:[59,0,0],ok:0}})
  await p.click('#startTasks');const btn=()=>p.locator('#taskList button').first()
  await btn().click();assert.equal(await btn().textContent(),'한 번 더 누르기');assert.equal(await p.evaluate(()=>dustBal()),400)

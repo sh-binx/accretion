@@ -3241,7 +3241,7 @@ function disposeBody(g){
  for(const geometry of geometries)geometry.dispose()
  for(const m of materials)retireBodyMaterial(m)
 }
-function releaseObj(o){if(S.turnTarget===o)clearTurn();if(o.tide&&o.tide.held&&!o.g.userData.bodyDisposed)dropTide(o.tide);disposeBody(o.g);const i=objects.indexOf(o);if(i>=0)objects.splice(i,1)}
+function releaseObj(o){if(S.turnTarget===o)clearTurn();if(tear&&tear.o===o){tear=null;tearRing.visible=false}if(o.tide&&o.tide.held&&!o.g.userData.bodyDisposed)dropTide(o.tide);disposeBody(o.g);const i=objects.indexOf(o);if(i>=0)objects.splice(i,1)}
 
 /* ===== 조석에 붙잡힌 천체 =====
  * 판정(질량·점수·판에 남은 천체 수)은 objects가 그대로 맡고, 여기서는 모습만 잇는다.
@@ -3959,6 +3959,9 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   ;[330,440,554,659,880].forEach((f,i)=>this.tone(f,.78,'sine',.053,f*.998,.063*i))
  },
  warn(){if(this.play('strain',.22))return;this.tone(78,.35,'sawtooth',.05,52)},
+ // 조석 고리가 조여 드는 동안 짧은 음이 빨라지며 오르고, 다 조이면 갈라지는 소리 하나로 끝난다.
+ tense(k){this.tone(392*Math.pow(2,k*1.25),.07,'sine',.034+k*.022);this.tone(784*Math.pow(2,k*1.25),.04,'sine',.008)},
+ tear(){this.tone(98,.5,'sine',.12,36);this.tone(1175,.26,'sine',.05,1174);if(!this.play('slice',.34))this.rush(2400,320,.3,.16,.01)},
  nearMiss(){if(this.play('graze',.24))return;this.tone(680,.16,'sine',.05,1020);this.tone(900,.1,'sine',.03,1360,.04)},
  boom(){if(this.play('burst',.42))return;this.tone(58,.7,'sawtooth',.1,22);this.noise(.5,.08)},
  crash(){if(!this.play('crash',.42))this.boom()},
@@ -4613,7 +4616,7 @@ const CODEX_KO={
 const ACH_KO={ignite:['첫 빛','핵융합에 점화해 항성이 되기'],collapse:['붕괴','자신의 초신성에서 살아남기'],
  apex1:['포식자 사냥꾼','최상위 포식자 하나를 삼키기'],apex3:['삼중 사냥','한 판에 최상위 포식자 3개 삼키기'],
  live90:['긴 연소','90초 버티기'],m100:['백인대장','100 M☉ 도달'],m1000:['타이탄','1,000 M☉ 도달'],m10000:['은하 중심','10,000 M☉ 도달'],
- graze20:['아슬아슬','한 판에 20번 죽음을 스치기'],combo30:['포식 광란','콤보 ×30 달성'],worm3:['동굴 탐험가','한 판에 웜홀 3번 지나기'],
+ graze20:['아슬아슬','한 판에 20번 죽음을 스치기'],tear5:['로슈 한계','한 판에 큰 천체 5개 찢기'],combo30:['포식 광란','콤보 ×30 달성'],worm3:['동굴 탐험가','한 판에 웜홀 3번 지나기'],
  surge10:['새총','한 판에 대시 10번'],rem3:['청소부','초신성 잔해 3개 흡수'],nebula:['별의 요람','성운 안에서 재충전'],
  unbroken:['무결','충돌 없이 블랙홀 도달'],codex10:['별지기','코덱스 10개 발견'],codexall:['기록관','코덱스 전부 발견'],
  daily:['오늘의 주자','오늘의 도전 완주'],score1m:['백만장자','한 판에 1,000,000점'],skinall:['수집가','블랙홀 스킨 전부 해금'],
@@ -4809,6 +4812,88 @@ function absorption(o,rel){
 }
 
 function tidalDrain(depth){return .22+.85*depth}
+
+// 조석 고리 — 삼킬 수 없는 천체의 곁에 머물면 고리가 좁혀지고, 다 조이면 바깥이 벗겨져 삼킬 만큼 작아진다.
+// 닿으면 깨지고 멀어지면 풀린다. 다 조인 천체는 곧바로 역전 흡수의 표적이 된다.
+let tear=null
+const tearRing=(()=>{
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+  uniforms:{k:{value:0},near:{value:0},inner:{value:.5},px:{value:.01},turn:{value:0},snap:{value:0}},
+  vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 q;uniform float k,near,inner,px,turn,snap;
+  float line(float r,float at,float w){return smoothstep(w*px,0.,abs(r-at)-w*px*.5);}
+  void main(){
+   float r=length(q),a=mod(atan(q.y,q.x)-turn,6.2831853)/6.2831853;
+   // 바깥의 점선은 머물러야 할 거리, 안쪽의 이중선은 조여 드는 정도다.
+   float dash=smoothstep(.34,.42,abs(fract(a*36.)-.5));
+   float hold=line(r,.965,1.1)*(1.-dash)*.5*near*(1.-snap);
+   float at=mix(.9,inner,k*k*(3.-2.*k)),full=step(a,k);
+   float soft=exp(-pow(abs(r-at)/(px*9.),1.3));
+   float ring=line(r,at,2.1)*mix(.26,1.,full)+line(r,at+px*5.,1.)*full*.5+soft*full*.3;
+   vec3 tone=mix(vec3(1.,.9,.74),vec3(.62,.9,1.),smoothstep(.55,1.,k));
+   float out_=mix(inner,1.,snap),burst=(line(r,out_,3.2)+exp(-abs(r-out_)/(px*14.))*.5)*(1.-snap)*step(.001,snap);
+   float v=hold+ring*step(.002,k)*(1.-step(.001,snap))+burst;
+   gl_FragColor=vec4(mix(tone,vec3(.74,.95,1.),step(.001,snap)),min(1.,v));
+  }`}))
+ m.rotation.x=-Math.PI/2;m.renderOrder=9;m.visible=false;m.frustumCulled=false;scene.add(m);return m
+})()
+function tearBand(o,mouth,hr){
+ const inner=o.type==='rival'?rad(o.mass)*1.55:mouth+o.r*.6
+ return [inner,inner*1.5+hr*1.7]
+}
+const canTear=o=>!o.eaten&&!o.ejected&&!o.twin&&!o.signal&&!o.path&&!o.supply&&!(o.tornAt>S.t)&&!canConsume(o)
+function stepTear(dt,mouth,hr){
+ let best=null,far=1e9
+ for(const o of objects){
+  if(!canTear(o))continue
+  const d=Math.hypot(o.g.position.x-hole.position.x,o.g.position.z-hole.position.z),[a,b]=tearBand(o,mouth,hr)
+  const over=(d-a)/(b-a)-(tear&&tear.o===o?.35:0)
+  if(over<far&&d<b*1.45){far=over;best=[o,d,a,b]}
+ }
+ if(tear&&tear.snap){ // 다 조인 순간의 번짐
+  tear.snap+=dt/.42
+  if(tear.snap>=1)tear=null
+ }else if(!best){if(tear){tear.p-=dt*1.4;if(tear.p<=0||!canTear(tear.o))tear=null}}
+ else{
+  const [o,d,a,b]=best
+  if(!tear||tear.o!==o)tear={o,p:0,tick:0,snap:0,near:0}
+  tear.near+=(1-tear.near)*Math.min(1,dt*7)
+  if(d<b&&d>a*.98&&S.surgeT<=0){
+   const rival=o.type==='rival',need=clamp(1.1+.35*Math.log2(Math.max(1,o.mass/S.mass)),1.1,2.6)+(rival?.35:0)
+   tear.p+=dt/need;tear.tick-=dt
+   if(tear.tick<=0){tear.tick=.17-.11*Math.min(1,tear.p);AU.tense(tear.p)}
+   // 조여 들수록 겉이 뜯겨 이쪽으로 흐른다
+   const nx=(hole.position.x-o.g.position.x)/(d||1),nz=(hole.position.z-o.g.position.z)/(d||1)
+   if((o.tearT=(o.tearT||0)-dt)<=0){o.tearT=(fxLow?.12:.06)*(1.3-tear.p)
+    const spread=(Math.random()-.5)*1.1
+    streamPart(o.g.position.x+(nx-nz*spread)*o.r*.8,o.g.position.z+(nz+nx*spread)*o.r*.8,nx,nz,debrisTint(o.type))}
+   if(!S.tearSeen&&tear.p>.1&&S.t>4){S.tearSeen=true;banner({ko:'조석 고리',en:'TIDAL RING'},{ko:'닿지 않고 곁에 머물면 큰 천체도 찢어집니다',en:'stay close without touching and a bigger body comes apart'},3)}
+   if(tear.p>=1)tearApart(o,nx,nz)
+  }else{tear.p=Math.max(0,tear.p-dt*(d<=a?.5:.75));if(d>b*1.25)tear.near*=Math.exp(-dt*6)}
+ }
+ const m=tearRing,on=tear&&(tear.snap||tear.p>0||tear.near>.02)&&!tear.o.g.userData.bodyDisposed
+ m.visible=!!on
+ if(!on)return
+ const o=tear.o,band=tear.snap?tear.band:tearBand(o,mouth,hr),u=m.material.uniforms
+ m.position.copy(o.g.position);m.position.y+=.05;m.scale.setScalar(band[1])
+ u.k.value=tear.p;u.near.value=Math.min(1,tear.near)*(tear.p>0?1:.6);u.inner.value=Math.min(.86,Math.max(.2,(o.type==='rival'?o.r*1.35:o.r*1.5)/band[1]));u.snap.value=tear.snap
+ u.turn.value=Math.atan2(-(hole.position.z-o.g.position.z),hole.position.x-o.g.position.x)
+ u.px.value=2*cam.position.distanceTo(m.position)*Math.tan(cam.fov*Math.PI/360)/view.h/band[1]
+}
+function tearApart(o,nx,nz){
+ const rival=o.type==='rival',before=o.mass,[a,b]=tearBand(o,rad(S.mass)*FORMS[S.formIdx].mouth,rad(S.mass))
+ o.mass=rival?o.mass*.62:Math.min(o.mass*.5,S.mass*.74)
+ if(rival){o.jetStun=Math.max(o.jetStun||0,1.5);o.supplyUntil=S.t+6}
+ o.r=rad(o.mass);o.g.scale.setScalar(o.r*1.15);o.tornAt=S.t+5
+ // 벗겨진 바깥층의 일부만 바로 들어온다. 나머지는 삼켜야 얻는다.
+ const got=Math.min(S.mass*.1,(before-o.mass)*.1)*accEff()
+ S.mass+=got;S.score+=Math.round(got*13*comboMul(S.combo));S.tears++;gainEnergy((S.chargeMul||1)*.1)
+ tear.p=1;tear.snap=.001;tear.band=[a,b]
+ AU.tear();S.shake=Math.min(S.shake+.45,1.2)
+ eatBurst(o.g.position.x,o.g.position.z,debrisTint(o.type),18)
+ for(let i=0;i<(fxLow?6:14);i++){const t=(Math.random()-.5)*1.5;streamPart(o.g.position.x+(nx-nz*t)*o.r,o.g.position.z+(nz+nx*t)*o.r,nx,nz,debrisTint(o.type))}
+ popup(o.g.position,(LANG==='ko'?'찢김 +':'Torn +')+fmtBig(got)+' M☉','#a9e6ff')
+}
 
 // 두 천체가 지금 속도를 유지할 때 조석 경계에 처음 닿는 시간.
 // 실제로 빗나갈 궤도, 멀어지는 천체, 중력파 사거리 밖의 천체는 제외한다.
@@ -5274,6 +5359,7 @@ function update(dt){
  // 네메시스 생애: INTERMEDIATE+면 항상 하나. 처치 후엔 잠깐 뒤 더 큰 게 등장.
  if(nemPending&&S.t>nemPending)nemPending=0
  if((S.formIdx===2||S.modHunted)&&S.tierIdx>=(S.modHunted?0:1)&&!nemesis&&!nemPending)spawnNemesis() // 블랙홀 도달 후 · 데일리 HUNTED는 즉시
+ stepTear(dt,mouth,hr)
  syncRings()
  S.boost=Math.max(0,(S.boost||0)-dt*0.62) // 포식 가속 감쇠
  if(S.tidalT>0){S.tidalT-=dt
@@ -5633,6 +5719,7 @@ function hud(){
   const sec=Math.max(.1,S.secondsLeft).toFixed(1)
   line=ko?'소멸까지 약 '+sec+'초 · 흡수하세요':'Feed now · ~'+sec+'s left'
  }else if(sig==='tidal')line=ko?'조석력 위험 · 벗어나세요':'Tidal pull · break away'
+ else if(tear&&!tear.snap&&tear.p>.03)line=(ko?'조석 고리 ':'Tidal ring ')+Math.min(99,Math.round(tear.p*100))+(ko?'% · 닿지 말고 곁에 머무세요':'% · stay close, don’t touch')
  else if(flank)line=ko?'다른 포식자 접근 · 측면 주의':'Another predator closing in'
  else if(sig==='feeding')line=ko?'흡수 중 · 유출 멈춤':'Feeding · drain paused'
  else if(sig==='nebula')line=ko?'성운에서 질량 회복 중':'Refuelling in nebula'
@@ -6493,6 +6580,7 @@ const TASKS={
  graze:{sum:1,eye:'tidal',read:()=>S.nmCount||0,text:n=>VOY_STAT.graze.text(n)},
  neb:{sum:1,eye:'nebula',read:()=>S.nebTime||0,text:n=>['성운 안에서 '+n+'초 보내기','Spend '+n+' seconds inside nebulae']},
  rem:{sum:1,eye:'remnant',read:()=>S.remCount||0,text:n=>['초신성 잔해 '+n+'개 흡수','Absorb '+n+' supernova remnants']},
+ tear:{sum:1,eye:'giant',read:()=>S.tears||0,text:n=>['큰 천체 '+n+'개를 조석 고리로 찢기','Pull '+n+' bigger bodies apart with a tidal ring']},
  worm:{sum:1,eye:'wormhole',read:()=>S.wormCount||0,text:n=>VOY_STAT.worm.text(n)},
  merge:{sum:1,eye:'inspiral',read:()=>S.mergeCount||0,text:n=>VOY_STAT.merge.text(n)},
  apex:{sum:1,eye:'rival',read:()=>S.apexKills||0,text:n=>VOY_STAT.apex.text(n)},
@@ -6505,16 +6593,16 @@ const TASKS={
 }
 const TASK_SETS=[
  [['eat',60],['time',45],['dash',5]],
- [['mass',100],['neb',10],['combo',15]],
+ [['mass',100],['tear',2],['combo',15]],
  [['eat',200],['wave',5],['time',75]],
  [['graze',12],['mass',500],['runs',3]],
- [['merge',5],['combo',35],['rem',4]],
+ [['merge',5],['combo',35],['neb',10]],
  [['worm',5],['time',110],['eat',500]],
  [['mass',3000],['apex',1],['graze',25]],
- [['solve',2],['combo',60],['wave',15]],
+ [['solve',2],['combo',60],['rem',4]],
  [['merge',15],['time',150],['dash',40]],
  [['mass',10000],['worm',12],['eat',1500]],
- [['apex',3],['combo',90],['solve',5]],
+ [['apex',3],['combo',90],['tear',30]],
  [['core',1],['mass',20000],['graze',60]]
 ]
 // 열두 묶음을 다 마친 뒤에는 뒤쪽 여섯 묶음이 돌아온다. 할 일이 비는 날이 없다.
@@ -6860,6 +6948,7 @@ const ACH=[
  {id:'m1000',    n:'TITAN',          d:'Reach 1,000 M☉'},
  {id:'m10000',   n:'GALACTIC CORE',  d:'Reach 10,000 M☉'},
  {id:'graze20',  n:'BRUSH WITH DEATH',d:'Graze death 20 times in one run'},
+ {id:'tear5',    n:'ROCHE LIMIT',    d:'Pull 5 bodies apart in one run'},
  {id:'combo30',  n:'FEEDING FRENZY', d:'Reach a ×30 combo'},
  {id:'worm3',    n:'SPELUNKER',      d:'Take 3 wormholes in one run'},
  {id:'surge10',  n:'SLINGSHOT',      d:'Dash 10 times in one run'},
@@ -6911,6 +7000,7 @@ function checkAch(){ // 자주 불려도 안전(이미 얻은 건 즉시 반환)
  if(m>=1000)AWARDS.unlock('m1000')
  if(m>=10000)AWARDS.unlock('m10000')
  if((S.nmCount||0)>=20)AWARDS.unlock('graze20')
+ if(S.tears>=5)AWARDS.unlock('tear5')
  if(S.comboMax>=30)AWARDS.unlock('combo30')
  if((S.wormCount||0)>=3)AWARDS.unlock('worm3')
  if((S.surgeCount||0)>=10)AWARDS.unlock('surge10')
@@ -8142,6 +8232,7 @@ function begin(waitForInput=false){
  Object.assign(S,{solved:0,answered:null,sheared:0,gateRest:0,haloUntil:0,systems:0,hailed:0,hushed:0,runaways:0,twins:0,observed:-1,pullReach:0,dustSettlement:null,bandSeen:-1,evT:null,evN:0,streamCount:0,blastCount:0,extT:0,extCount:0,sawEdible:false,sawThreat:false,disk:[],capCount:0,mass:1.2,vx:0,vz:0,t:0,peak:1.2,alive:true,combo:0,comboMax:0,score:0,shake:0,warnT:0,signal:'',nextTurn:0,tierIdx:0,energy:0,surgeT:0,formIdx:0,invT:0,feeds:[],boons:[]})
  skyOffset.set(0,0)
  clearTurn();S.turnWins=0;S.turnWonUntil=0
+ tear=null;tearRing.visible=false;S.tears=0;S.tearSeen=false
  AU.eatAt=AU.sinkAt=AU.chordAt=AU.drawAt=0
  S.training=!S.daily&&Number(readRecord('acc_runs')||0)<3;S.guideUntil=0
  S.waveUntil=0;S.salvage=0;S.salvageUntil=0
@@ -8246,7 +8337,7 @@ function reportLoss(cause,byMass,source,attacker){
  $('retryGoal').textContent=ko?'다음 목표 '+m(S.peak)+' 돌파':'Next: beat '+m(S.peak)
  $('over').scrollTop=0
 }
-function gameOver(cause,byMass,source,attacker){if(!S.alive)return;if(mate)mate.g.visible=false;AU.pursuit(null,false);AU.mood(0,0);clearTurn();S.alive=false;startEnding(cause,source,attacker);clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
+function gameOver(cause,byMass,source,attacker){if(!S.alive)return;if(mate)mate.g.visible=false;AU.pursuit(null,false);AU.mood(0,0);clearTurn();S.alive=false;tear=null;tearRing.visible=false;startEnding(cause,source,attacker);clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
  const alreadyPaid=!!S.dustSettlement
  const reward=settleRun()
  refreshShield()
