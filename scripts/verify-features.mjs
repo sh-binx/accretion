@@ -43,16 +43,15 @@ try {
   })
   ok('outside it, mass still drains', drain.m1<drain.m0, `${drain.m0} → ${drain.m1.toFixed(1)}`)
 
-  // WORMHOLE — teleports you far away (the escape valve)
+  // WORMHOLE — two linked doors: you keep your speed and come out of the other one
   const worm = await page.evaluate(() => {
     const A=window.__acc; A.begin(); A.setMass(30); A.step(0.1); A.clearObjs(); A.clearFeats()
-    const p0=A.pos(); A.spawnFeat('wormhole',0,0); A.step(0.1)
+    const p0=A.pos(); A.openGate(0,0,140,0); A.step(0.6)
     const p1=A.pos()
-    // 사용한 웜홀은 제거된다(필드가 곧 새 웜홀을 리필하므로 '내 위치 근처에 없음'으로 확인)
-    return { moved:Math.hypot(p1.x-p0.x,p1.z-p0.z), codex:A.codex().seen.includes('wormhole'), nearby:A.feats().filter(f=>f.t==='wormhole'&&f.d<25).length }
+    return { moved:Math.hypot(p1.x-p0.x,p1.z-p0.z), codex:A.codex().seen.includes('wormhole'), doors:A.gates().map(g=>g.pass), trips:A.solved().worm }
   })
-  ok('WORMHOLE teleports the player far', worm.moved>50, `${worm.moved.toFixed(0)} units`)
-  ok('WORMHOLE is consumed on use', worm.nearby===0, `nearby=${worm.nearby}`)
+  ok('WORMHOLE carries the player to the linked door', worm.moved>100, `${worm.moved.toFixed(0)} units`)
+  ok('WORMHOLE does not bounce you straight back', worm.trips===1&&worm.doors.every(n=>n===1), JSON.stringify(worm))
   ok('WORMHOLE records its codex fact', worm.codex===true)
 
   // REMNANT — big one-shot mass + score
@@ -68,7 +67,7 @@ try {
 
   // codex grew to 19 and skins re-tuned
   const cdx = await page.evaluate(() => ({ total: window.__acc.codex().total }))
-  ok('codex now has 39 entries', cdx.total===39, `${cdx.total}`)
+  ok('codex now has 47 entries', cdx.total===47, `${cdx.total}`)
 
   // regression: restarting clears features, growth still works
   const reg = await page.evaluate(async () => {

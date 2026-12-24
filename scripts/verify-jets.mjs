@@ -1,15 +1,15 @@
 // 오너: "머리에 빔이 생기고, 먹지도 않았는데 행성이 빨려든다"
 // 핵심 요구: '보이는 빔'과 '실제 판정'이 정확히 일치할 것.
 import { createRequire } from 'module'
-const require = createRequire('/Users/chodaehee/dev/nova-surge/toss/package.json')
-const { chromium } = require('playwright')
+const { chromium, webkit } = createRequire(import.meta.url)('playwright')
+const useWebKit = process.argv.includes('--webkit')
 const results=[]; const ok=(n,c,x='')=>{results.push([c,n,x]);console.log(`${c?'✓':'✗'} ${n}${x?'  '+x:''}`)}
-const b = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage']})
+const b = useWebKit ? await webkit.launch() : await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage']})
 const p = await b.newPage(); const errs=[]
 p.on('pageerror',e=>errs.push(e.message))
 p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text())})
 try{
-  await p.goto('http://localhost:3040/?dev=1',{waitUntil:'networkidle',timeout:30000})
+  await p.goto('http://127.0.0.1:3040/?dev=1',{waitUntil:'networkidle',timeout:30000})
   await p.waitForFunction(()=>window.__acc&&window.__acc.jetSpec,{timeout:15000})
   ok('boot',true)
 

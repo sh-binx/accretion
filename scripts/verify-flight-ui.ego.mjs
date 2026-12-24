@@ -29,7 +29,7 @@ async function menuTargets(size,state){
  const {controls,overlaps}=await page.evaluate(state=>{
   const selectors=state==='start'
    ? ['#ribbon','#startBtn','#subs button','#startDailyBoard','#start .wm','#start .tl','#start .namerow','#chips span.stat']
-   : ['#retryBtn','#over .linkbtn','#overTitle','#overMsg','#overStat','#resultTier','#rankline']
+   : ['#retryBtn','#over .linkbtn','#overTitle','#overMsg','#overStat','#retryGoal','#overDust','#rankline']
   const rows=[...document.querySelectorAll(selectors.join(','))]
    .filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible')
    .map(e=>({e,r:e.getBoundingClientRect(),id:e.id||e.className}))
@@ -44,7 +44,7 @@ async function menuTargets(size,state){
   ).map(({id:other})=>[id,other]))
   return {controls,overlaps}
  },state)
- for(const id of state==='start'?['ribbon','startBtn','startCodex','startAwards','startLang']:['retryBtn','overCodex']){
+ for(const id of state==='start'?['ribbon','startBtn','startCodex','startAwards','startLang']:['retryBtn','overUp','overMenu']){
   assert(controls.some(c=>c.id===id),size+' '+state+' 누락: '+id)
  }
  console.log(size,state,JSON.stringify({controls,overlaps}))

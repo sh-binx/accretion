@@ -141,7 +141,7 @@ console.log('세로 결과 유지 및 탭 숨김 중 Tab·Enter·Space 차단, �
 
 const english = await resultRun({lang: 'en', width: 960, height: 600, touch: false});
 const settledEnglish=await page.evaluate(()=>[dustBal(),readRecord('acc_runs')]);
-assert(await page.evaluate(()=>S.dustSettlement.total>0&&$('coreDust').textContent.includes('STARDUST')));
+assert(await page.evaluate(()=>S.dustSettlement.total>0&&$('coreDust').textContent.includes('Stardust')));
 
 // 키를 누르고 애니메이션보다 오래 기다려도 물리·위협·타이머·보상이 멈춘다.
 await page.keyboard.down('KeyW');

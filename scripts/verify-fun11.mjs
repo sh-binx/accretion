@@ -43,15 +43,16 @@ try {
   // 3) 별먼지 정산 · 하루 첫 판 연속 보너스는 한 번 · 구매 · 다음 판 반영 · 저장 키
   const meta = await page.evaluate(() => {
     const A = window.__acc; localStorage.clear(); const o = {}
+    const put = change => localStorage.setItem('acc_up', JSON.stringify({ ...JSON.parse(localStorage.getItem('acc_up') || '{}'), ...change }))
     A.begin(); S.peak = 500; S.t = 95; A.gameOver(); o.d1 = dustBal(); o.txt = document.getElementById('overDust').innerText
     A.begin(); S.peak = 2; S.t = 10; A.gameOver(); o.d2 = dustBal()
-    localStorage.setItem('acc_streak', localDay(-1) + '|3'); A.begin(); S.peak = 2; S.t = 10; A.gameOver(); o.streak = streakInfo().n; o.d3 = dustBal()
+    put({ _streak: localDay(-1) + '|3' }); A.begin(); S.peak = 2; S.t = 10; A.gameOver(); o.streak = streakInfo().n; o.d3 = dustBal()
     o.buy = buyUp('head'); o.lv = metaLv('head'); A.begin(); o.start = S.mass
-    o.evap0 = 1; o.evapBuy = (localStorage.setItem('acc_dust', '999'), buyUp('evap')); A.begin(); o.modEvap = S.modEvap
+    o.evap0 = 1; o.evapBuy = (put({ _dust: 999 }), buyUp('evap')); A.begin(); o.modEvap = S.modEvap
     o.shieldBuy = buyUp('shield'); A.begin(); o.shield = A.shield()
     o.keys = ['acc_dust', 'acc_up', 'acc_streak', 'acc_runs'].every(k => localStorage.getItem(k) != null)
     A.gameOver(); return o })
-  ok('판이 끝나면 별먼지를 받는다(하루 첫 판 연속 보너스 포함)', meta.d1 > 20 && /STARDUST|별먼지/.test(meta.txt), `${meta.d1} · ${meta.txt.split('\n')[0]}`)
+  ok('판이 끝나면 별먼지를 받는다(하루 첫 판 연속 보너스 포함)', meta.d1 > 20 && /stardust|별먼지/i.test(meta.txt), `${meta.d1} · ${meta.txt.split('\n')[0]}`)
   ok('같은 날 두 번째 판엔 연속 보너스가 없다', meta.d2 - meta.d1 < 10, `+${meta.d2 - meta.d1}`)
   ok('어제 이어서 오면 연속이 늘고 보너스가 커진다', meta.streak === 4 && meta.d3 - meta.d2 >= 10 + 4 * 3, `streak=${meta.streak} +${meta.d3 - meta.d2}`)
   ok('업그레이드 구매가 다음 판에 반영된다(시작 질량)', meta.buy && meta.lv === 1 && meta.start === 1.5, `start=${meta.start}`)

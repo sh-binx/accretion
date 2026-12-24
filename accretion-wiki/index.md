@@ -17,10 +17,12 @@
 - [decisions/2026-09-26-release-build.md](decisions/2026-09-26-release-build.md) — 출시 빌드 v1.0.0: 글로벌 리더보드 OFF(부활 조건) · 포털 요건(일시정지·광고 뮤트·locale·사이트락·DEV 게이트) · SHIFT 동사 = PULL
 
 ## Research
+- [research/open-riddles-20261223.md](research/open-riddles-20261223.md) — 암흑물질·웜홀·우주끈·거울 우주·화이트홀과 가설 열 개의 출처, 규칙으로 옮긴 방식
 - [research/competitive-2026-07-23.md](research/competitive-2026-07-23.md) — 경쟁 조사: "먹고 성장" 장르 포화도 + 차별화 여지(교육·3D 물리) · 과학 정확성 정정
 
 ## 상태
+- 2026-12-20: [v1.1.1 내부 제출 후보](../SUBMISSION.md)와 [플레이 컷](../press/current/). 이전 심사·출시 상태는 당시 기록이다.
 - 2026-10-09: **CrazyGames 반려(10-06, 성과 미달) → v1.1 재미·잔존 패스** 브랜치 `fun-v1.1`(로컬 검증 완료 · 재제출은 오너 결정)
 - 2026-10-05: **Basic Launch** — 로딩 신호/광고 워치독/저장소 보호 수정본 라이브. Desktop 9/15, 수동 검토 대기. Full Launch·수익화 승인 전.
-- 2026-09-26: **v1.0.0 출시 후보** — 제출 패키지·에셋 준비 완료, 계정 제출만 남음(`SUBMISSION.md`)
+- 2026-09-26: **v1.0.0 출시 후보** (status: superseded) — 제출 패키지·에셋 준비 완료, 계정 제출만 남음(`SUBMISSION.md`)
 - 2026-07-23: 프로젝트 부트스트랩 + 컨셉 v1 (프로토 착수 전, 오너 리뷰 대기)

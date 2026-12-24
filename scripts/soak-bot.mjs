@@ -53,7 +53,9 @@ async function run(p) {
     if (EVENTS && Date.now() - lastEvent > 15000) {
       lastEvent = Date.now(); const k = ['hide', 'resize', 'ctxloss'][Math.floor(Math.random() * 3)]; stats.events.push(k)
       if (k === 'hide') { await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }); await sleep(1500)
-        await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }) }
+        await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+        if (await page.isVisible('#resumeBtn')) await page.click('#resumeBtn')
+      }
       if (k === 'resize') { const v = page.viewportSize(); await page.setViewportSize({ width: v.height, height: v.width }); await sleep(1200); await page.setViewportSize(v) }
       if (k === 'ctxloss') { ctxLoss = await page.evaluate(async () => { const c = document.querySelector('canvas'); const gl = c.getContext('webgl2') || c.getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_lose_context'); if (!ext) return 'noext'
         ext.loseContext(); await new Promise(r => setTimeout(r, 1500)); ext.restoreContext(); await new Promise(r => setTimeout(r, 1500)); return gl.isContextLost() ? 'still-lost' : 'restored' }) }
