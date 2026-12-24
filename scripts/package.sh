@@ -12,6 +12,8 @@ src=open(sys.argv[1],encoding='utf-8').read()
 out=re.sub(r'^<link rel="canonical"[^\n]*\n','',src,flags=re.M)
 out=re.sub(r'^<meta (property="og:[^"]*"|name="twitter:[^"]*")[^\n]*\n','',out,flags=re.M)
 out=re.sub(r'^<(?:link|meta) data-web-app [^\n]*\n','',out,flags=re.M)
+out,cut=re.subn(r'<!-- pages-only -->.*?<!-- /pages-only -->\n','',out,flags=re.S)
+assert cut==1 and 'pages-only' not in out and 'undefined-labs.dev' not in out, 'usage tally must not ship to portals'
 assert 'sh-binx.github.io' not in out.split('<script')[0], 'head still references github.io'
 open(sys.argv[2],'w',encoding='utf-8').write(out)
 print(f'  index.html  {len(src.encode())} → {len(out.encode())} bytes (Pages·홈 화면 설치용 메타 제거)')
