@@ -16,6 +16,8 @@ try{
   await page.goto(base+'?dev=1&lang=ko')
   await page.evaluate(()=>Promise.all([$('diskPlate').decode(),document.fonts.ready]))
   await page.waitForFunction(()=>PORTAL.loadingDone)
+  // 오늘의 도전 이름은 날마다 바뀐다. 가장 긴 이름(DARK FOREST)으로 고정해 날짜와 무관하게 배치를 본다.
+  await page.evaluate(()=>{const long=DAILY_MODS.reduce((m,d,i)=>d.name.length>DAILY_MODS[m].name.length?i:m,0);dayIndex=()=>long;setLang('ko')})
   const draw=await page.evaluate(()=>{
    let n=0
    const draw=renderer.render.bind(renderer)

@@ -135,14 +135,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <meta property="og:url" content="https://sh-binx.github.io/accretion/">
 <meta property="og:title" content="ACCRETION — become the black hole">
 <meta property="og:description" content="A playable 3D black hole arcade where real astrophysics is the rule set. Grow from a protostar to a quasar — Eddington limit, tidal disruption, and gravitational lensing.">
-<meta property="og:image" content="https://sh-binx.github.io/accretion/og.png">
+<meta property="og:image" content="https://sh-binx.github.io/accretion/og.png?v=20261224">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A gravitationally lensed black hole over the ACCRETION wordmark.">
+<meta property="og:image:alt" content="The ACCRETION wordmark beside a black hole swallowing a burning ribbon of light.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ACCRETION — become the black hole">
 <meta name="twitter:description" content="Real astrophysics as the rule set. Protostar to quasar, in the browser.">
-<meta name="twitter:image" content="https://sh-binx.github.io/accretion/og.png">
+<meta name="twitter:image" content="https://sh-binx.github.io/accretion/og.png?v=20261224">
 <script>
 let LANG=(()=>{const q=new URLSearchParams(location.search).get('lang')
  if(q==='en'||q==='ko')return q
@@ -229,6 +229,7 @@ document.documentElement.lang=LANG
  #codex span{font-size:12.5px;color:#c4cfe8}
  .credit{position:fixed;top:10px;left:16px;z-index:21;font-size:11px;color:#5b6b8c;letter-spacing:.5px;pointer-events:none}
  body.playing .credit{display:none} /* 버전 표기는 메뉴에서만 — 플레이 화면·스크린샷에 '프로토타입'이 찍히지 않게 */
+ @media(max-width:899px),(max-height:540px){.credit{display:none}} /* 좁은 창에서는 오늘의 도전 단추에 걸친다 */
  #joy{position:fixed;z-index:6;width:112px;height:112px;margin:-56px 0 0 -56px;pointer-events:none}
  #joy.off{display:none}
  #joy svg{position:absolute;inset:0;fill:none;stroke:currentColor}
@@ -1360,6 +1361,10 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  #startTasks{padding-right:11px}
  #startScreenTools .screen-status{max-width:190px}
 }
+/* 오늘의 도전 이름이 가장 긴 날(DARK FOREST)에도 위쪽 단추와 전체 화면 안내가 닿지 않게 남은 폭만 쓴다. */
+@media(max-width:699px) and (max-aspect-ratio:1/1){#startScreenTools .screen-status{max-width:min(190px,calc(100vw - 240px))}}
+@media(max-width:899px) and (min-aspect-ratio:1/1){#startScreenTools .screen-status{max-width:min(190px,calc(100vw - 424px))}}
+@media(max-width:349px){#start .screen-toggle{padding:0 13px;font-size:0}#start .screen-toggle::before{margin:0}}
 @media(max-width:379px){.courses>button{--eye:28px!important;column-gap:5px!important}.courses>#startVoyage b{display:none}}
 @media(max-width:429px) and (min-width:380px),(max-width:599px) and (min-aspect-ratio:1/1){body .courses>:is(#startVoyage,#startOrigin){--eye:30px!important;column-gap:5px!important}html[lang=en] .courses>#startVoyage b{display:none}}
 @media(max-width:379px){html[lang=en] .courses>button{--eye:22px!important;padding-left:3px;padding-right:5px!important}}
@@ -1560,7 +1565,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  <div class="gauge"><div class="rule"><div class="slot"><div class="fill" id="surgeFill"></div></div></div><div class="lab"><span id="surgeLab"></span><b id="surgePct"></b></div></div>
 </div>
 <div id="feedwrap"><div id="feedlbl">DEVOURING</div><div id="feedbar"><i id="feedfill"></i></div></div>
-<div class="credit" id="credit">v1.1.1</div>
+<div class="credit" id="credit">v1.2.0</div>
 <div id="joy" class="off" aria-hidden="true">
  <svg viewBox="0 0 112 112" width="112" height="112">
   <circle cx="56" cy="56" r="52" stroke="#020d1f80" stroke-width="3"/>
@@ -1806,7 +1811,7 @@ function siteAllowed(host){host=String(host||'').toLowerCase()
 if(!siteAllowed(location.hostname)){
  document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03040a;color:#eaf1ff;font:14px AccKo,ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;padding:24px"><div style="font-size:28px;letter-spacing:10px;margin-bottom:14px">ACCRETION</div><div style="color:#93a0c4">This copy is not authorized to run on this site.</div></div>'
  throw new Error('ACCRETION sitelock: '+location.hostname)}
-const VERSION='1.1.1'   // 출시 버전(메뉴 우하단·콘솔). 옛 'prototype 5.19'의 후속
+const VERSION='1.2.0'   // 출시 버전(메뉴 우하단·콘솔). 옛 'prototype 5.19'의 후속
 const DEV=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&/[?&]dev=1(&|$)/.test(location.search)   // 정확히 dev=1만 — `?device=`·`?dev=0`에도 열리던 치트 훅을 닫는다(2026-09-26 실측)
 // 글로벌 리더보드 — 출시 빌드에선 끈다(2026-09-26 오너 결정). 코드는 부활용으로 남기되 외부 요청은 0건.
 const LB_ENABLED=false

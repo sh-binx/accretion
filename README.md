@@ -10,7 +10,7 @@
 ## 플레이와 배포
 
 - PC는 WASD나 방향키, 터치는 드래그로 움직인다. 은하 중심에 도전하려면 퀘이사까지 성장해야 한다.
-- [GitHub Pages 공개판](https://sh-binx.github.io/accretion/)과 작업 브랜치의 제출 후보는 다를 수 있다. 작업 브랜치 푸시와 운영 배포를 구분한다.
+- [GitHub Pages 공개판](https://sh-binx.github.io/accretion/)은 `main`에서 나간다. 2026년 12월 24일부터 v1.2.0이다. 작업 브랜치의 제출 후보와는 다를 수 있다. 작업 브랜치 푸시와 운영 배포를 구분한다.
 - [플레이 컷](press/current/)과 [제출 안내](SUBMISSION.md)에 후보별 확인 범위와 남은 조건을 기록한다.
 
 ## 로컬 실행과 포털 패키지
