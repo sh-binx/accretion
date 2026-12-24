@@ -92,7 +92,7 @@ try {
   for (const [name, init] of [['Global Privacy Control', `Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true})`], ['Do Not Track', `Object.defineProperty(navigator,'doNotTrack',{get:()=>'1'})`]]) {
     const s = await session({ init }), page = await s.open()
     await page.click('#startBtn'); await sleep(200); await hide(page, true); await sleep(200)
-    ok(`${name}이면 보내지도 적지도 않는다`, s.sent.length===0 && await page.evaluate(() => localStorage.getItem('acc_since'))===null && await page.evaluate(() => document.querySelector('#tally button').hidden)); await s.ctx.close()
+    ok(`${name}이면 보내지도 적지도 않는다`, s.sent.length===0 && await page.evaluate(() => localStorage.getItem('acc_since'))===null && await page.evaluate(() => getComputedStyle(document.querySelector('#tally button')).display==='none')); await s.ctx.close()
   }
   for (const [name, size, touch, locale] of [['PC', {width:1280,height:720}, false, 'ko-KR'], ['가로 폰', {width:667,height:375}, true, 'ko-KR'], ['작은 가로 폰', {width:568,height:320}, true, 'en-US'], ['세로 태블릿', {width:768,height:1024}, true, 'en-US']]) {
     const s = await session({ size, touch, locale }), page = await s.open()
