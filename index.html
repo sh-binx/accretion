@@ -127,22 +127,22 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 </script>
-<title>ACCRETION — become the black hole</title>
+<title>GROW DARK — become the black hole</title>
 <meta name="description" content="A playable 3D black hole arcade where real astrophysics is the rule set. Grow from a protostar to a quasar — Eddington limit, tidal disruption, and gravitational lensing, in one self-contained Three.js file.">
 <link rel="canonical" href="https://sh-binx.github.io/accretion/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="undefined studio">
+<meta property="og:site_name" content="undefined Labs">
 <meta property="og:url" content="https://sh-binx.github.io/accretion/">
-<meta property="og:title" content="ACCRETION — become the black hole">
+<meta property="og:title" content="GROW DARK — become the black hole">
 <meta property="og:description" content="A playable 3D black hole arcade where real astrophysics is the rule set. Grow from a protostar to a quasar — Eddington limit, tidal disruption, and gravitational lensing.">
-<meta property="og:image" content="https://sh-binx.github.io/accretion/og.png?v=20261224">
+<meta property="og:image" content="https://sh-binx.github.io/accretion/og.png?v=20261225">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The ACCRETION wordmark beside a black hole swallowing a burning ribbon of light.">
+<meta property="og:image:alt" content="GROW printed in black on paper, DARK in white inside a black disc ringed with fine engraved lines.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ACCRETION — become the black hole">
+<meta name="twitter:title" content="GROW DARK — become the black hole">
 <meta name="twitter:description" content="Real astrophysics as the rule set. Protostar to quasar, in the browser.">
-<meta name="twitter:image" content="https://sh-binx.github.io/accretion/og.png?v=20261224">
+<meta name="twitter:image" content="https://sh-binx.github.io/accretion/og.png?v=20261225">
 <script>
 let LANG=(()=>{const q=new URLSearchParams(location.search).get('lang')
  if(q==='en'||q==='ko')return q
@@ -1569,7 +1569,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  <div class="gauge"><div class="rule"><div class="slot"><div class="fill" id="surgeFill"></div></div></div><div class="lab"><span id="surgeLab"></span><b id="surgePct"></b></div></div>
 </div>
 <div id="feedwrap"><div id="feedlbl">DEVOURING</div><div id="feedbar"><i id="feedfill"></i></div></div>
-<div class="credit" id="credit">v1.2.1</div>
+<div class="credit" id="credit">v1.3.0</div>
 <div id="joy" class="off" aria-hidden="true">
  <svg viewBox="0 0 112 112" width="112" height="112">
   <circle cx="56" cy="56" r="52" stroke="#020d1f80" stroke-width="3"/>
@@ -1608,17 +1608,17 @@ function bootError(){
  </div>
  <div class="namerow"><span class="nlab">PILOT</span><input id="pname" maxlength="16" spellcheck="false" autocomplete="off" placeholder="ANON"></div>
  <div class="col">
-  <h1 class="wm" aria-label="ACCRETION">
+  <h1 class="wm" aria-label="GROW DARK">
    <svg aria-hidden="true" viewBox="0 0 690 76" fill="none" stroke="url(#starlight)" stroke-width="5.5">
     <defs><linearGradient id="starlight" x2="0" y2="1"><stop stop-color="#fffbeb"/><stop offset=".62" stop-color="#e2eeff"/><stop offset="1" stop-color="#a1c2db"/></linearGradient></defs>
-    <path d="M3 72 36 5h1l33 67M24 51h35
-     M146 16a33 33 0 1 0 0 44M230 16a33 33 0 1 0 0 44
-     M258 71V6h35a18 18 0 0 1 0 36h-27m20 0 28 29
-     M397 6h-54v64h54m-46-33h40M417 6h64m-32 0v65M509 5v66
-     M630 71V6h1l55 64h1V5"/>
-    <circle cx="570" cy="38" r="33"/>
-    <ellipse cx="570" cy="38" rx="46" ry="9" transform="rotate(-28 570 38)" stroke="#ffdda5" stroke-width="1.4"/>
-    <path fill="#fff3cc" stroke="none" d="m570 23 2 12 10 3-10 2-2 13-2-13-10-2 10-3Z"/>
+    <path d="M60 16a33 33 0 1 0 9 22H45
+     M96 71V6h35a18 18 0 0 1 0 36h-27m20 0 28 29
+     M256 5l23 66h1l22-58h1l22 58h1l23-66
+     M399 71V6h22a32.5 32.5 0 0 1 0 65h-14M468 72l33-67h1l33 67M489 51h35
+     M560 71V6h35a18 18 0 0 1 0 36h-27m20 0 28 29M637 5v66M685 5l-40 36m13-11 30 41"/>
+    <circle cx="203" cy="38" r="33"/>
+    <ellipse cx="203" cy="38" rx="46" ry="9" transform="rotate(-28 203 38)" stroke="#ffdda5" stroke-width="1.4"/>
+    <path fill="#fff3cc" stroke="none" d="m203 23 2 12 10 3-10 2-2 13-2-13-10-2 10-3Z"/>
    </svg>
   </h1>
   <div class="tl">Become the black hole</div>
@@ -1813,9 +1813,9 @@ function siteAllowed(host){host=String(host||'').toLowerCase()
  if(/(^|\.)poki-gdn\.com$/.test(host)||/(^|\.)poki\.com$/.test(host)||/(^|\.)poki\.dev$/.test(host))return true
  return false}
 if(!siteAllowed(location.hostname)){
- document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03040a;color:#eaf1ff;font:14px AccKo,ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;padding:24px"><div style="font-size:28px;letter-spacing:10px;margin-bottom:14px">ACCRETION</div><div style="color:#93a0c4">This copy is not authorized to run on this site.</div></div>'
- throw new Error('ACCRETION sitelock: '+location.hostname)}
-const VERSION='1.2.1'   // 출시 버전(메뉴 우하단·콘솔). 옛 'prototype 5.19'의 후속
+ document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03040a;color:#eaf1ff;font:14px AccKo,ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;padding:24px"><div style="font-size:28px;letter-spacing:10px;margin-bottom:14px">GROW DARK</div><div style="color:#93a0c4">This copy is not authorized to run on this site.</div></div>'
+ throw new Error('GROW DARK sitelock: '+location.hostname)}
+const VERSION='1.3.0'   // 출시 버전(메뉴 우하단·콘솔). 옛 'prototype 5.19'의 후속
 const DEV=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&/[?&]dev=1(&|$)/.test(location.search)   // 정확히 dev=1만 — `?device=`·`?dev=0`에도 열리던 치트 훅을 닫는다(2026-09-26 실측)
 // 글로벌 리더보드 — 출시 빌드에선 끈다(2026-09-26 오너 결정). 코드는 부활용으로 남기되 외부 요청은 0건.
 const LB_ENABLED=false

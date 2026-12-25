@@ -2,7 +2,7 @@
 
 > Schema/기록 규칙: **[CLAUDE.md](CLAUDE.md)** (이 위키 루트). 폴더: design / decisions / research.
 
-교육형 3D 블랙홀 아케이드. 코드명 **ACCRETION**(변경 가능). Three.js r128, nova-surge slice 파이프라인 재활용, 포트 3040–3044.
+교육형 3D 블랙홀 아케이드. 이름 **GROW DARK**(2026-12-25까지 ACCRETION). Three.js r128, nova-surge slice 파이프라인 재활용, 포트 3040–3044.
 
 ## Design
 - [design/safari-home-screen-20261117.md](design/safari-home-screen-20261117.md) — iPhone Safari 홈 화면 실행과 포털 패키지 분리

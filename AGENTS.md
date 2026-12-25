@@ -1,4 +1,4 @@
-# accretion — 교육형 3D 블랙홀 아케이드
+# GROW DARK(저장소 이름 accretion) — 교육형 3D 블랙홀 아케이드
 
 Three.js r128 기반 웹게임. "움직이며 먹고 성장"(Holey.io식 손맛) + **실제 천체물리를 게임 규칙으로**(질량 위계·호킹 복사·조석 파괴·중력 렌징). 파이프라인은 nova-surge `slice3.html`(단일 HTML 빌드) 방식을 재활용. 상세 기획: `accretion-wiki/design/concept.md`.
 

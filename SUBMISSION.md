@@ -1,4 +1,6 @@
-# ACCRETION 포털 제출 자료
+# GROW DARK 포털 제출 자료
+
+> 2026년 12월 25일에 이름을 ACCRETION에서 GROW DARK로 바꿨다. 소개문과 커버는 새 이름이다. 아래 플레이 컷과 영상, 해시와 용량은 이름을 바꾸기 전 v1.1.1 기록이므로 제출 전에 지금 판으로 다시 찍고 다시 잰다.
 
 **2026년 12월 21일 · v1.1.1 · 내부 후보**
 
@@ -6,7 +8,7 @@
 
 ## 게임 소개
 
-**ACCRETION** · 싱글플레이 우주 생존 아케이드 · 한국어와 영어 · 키보드와 터치
+**GROW DARK** · 싱글플레이 우주 생존 아케이드 · 한국어와 영어 · 키보드와 터치
 
 > 작은 원시별로 출발해 은하 중심을 삼키세요. 먹이를 쫓을 때는 더 큰 블랙홀의 중력에 빨려 들어가지 않도록 조심하세요.
 
@@ -16,7 +18,7 @@
 
 ## English listing
 
-**ACCRETION** · Single-player arcade survival · Space, black holes, action, science
+**GROW DARK** · Single-player arcade survival · Space, black holes, action, science
 
 > Grow from a protostar into a black hole. Dodge predators, bend matter into orbit and swallow the heart of a galaxy.
 
@@ -80,9 +82,9 @@ Once you become a black hole, hold prey in orbit to feed over time. Choose how t
 |세로|[800×1200](press/current/crazygames/cover-800x1200.png)|[1080×1620 · 17초](press/current/crazygames/preview-portrait.mp4)|
 |정사각|[800×800](press/current/crazygames/cover-800x800.png)|해당 없음|
 
-커버에는 게임 타이틀의 원반과 글자 경로를 사용했다. `node scripts/render-title.mjs --covers dist/accretion-submission.zip press/current/crazygames`는 내장 그림이 현재 생성물과 같은지 먼저 확인하고 세 가지 비율로 원본부터 그린다.
+커버 세 장은 `press/current/cover.jpg`와 같은 그림을 비율마다 원본부터 그렸다. 만드는 코드는 `tools/art/cover/make.py`다.
 
-각 영상은 첫 프레임에 커버를 보여 준 뒤 렌즈 보정 전 ZIP `cdbea216daa9`의 한 판을 끊김 없이 담았다. 녹화기 여백을 제외했다. 가로는 자동 키보드, 세로는 합성 터치 입력이다. 두 영상 모두 25fps H.264이며 음성 트랙이 없다. 화면에서 항성의 붕괴와 진화 선택, 흡수를 확인할 수 있다.
+각 영상은 첫 프레임에 옛 이름의 커버를 보여 준 뒤 렌즈 보정 전 ZIP `cdbea216daa9`의 한 판을 끊김 없이 담았다. 녹화기 여백을 제외했다. 가로는 자동 키보드, 세로는 합성 터치 입력이다. 두 영상 모두 25fps H.264이며 음성 트랙이 없다. 화면에서 항성의 붕괴와 진화 선택, 흡수를 확인할 수 있다.
 
 ## 패키지 확인
 
