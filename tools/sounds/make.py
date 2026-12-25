@@ -1,4 +1,4 @@
-"""ACCRETION 소리를 굽는다: python make.py [--check]
+"""GROW DARK 소리를 굽는다: python make.py [--check]
 
 배경 화음 둘(고요, 위협)과 효과음을 sound.mp3 하나로 묶고 index.html 의 위치 표를 쓴다.
 먹기, 성장, 추격 경보는 음높이가 뜻이므로 단계별로 따로 굽는다. 파일을 못 받으면 게임의 합성음이 대신한다.
