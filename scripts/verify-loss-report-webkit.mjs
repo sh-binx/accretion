@@ -115,6 +115,8 @@ try{
   if(kind==='threshold'){
    const record=await page.evaluate(()=>{
     __acc.hideOnboard();__acc.clearField();__acc.setSpawn(false)
+    // 한 번에 키우면 초신성 글이 먼저 나온다. 변신을 마치고 글을 비운 뒤 지난 최고 질량만 넘긴다.
+    __acc.setMass(S.retryMass-1);__acc.step(.05,25);resetRunMessages()
     __acc.setMass(S.retryMass+1);__acc.step(.05,25)
     pumpMsg(performance.now())
     return [S.beatLast,$('bmain').textContent,$('bsub').textContent]

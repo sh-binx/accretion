@@ -28,7 +28,7 @@ async function prepare({lang, width, height, touch, mass = 40000}) {
     __acc.giveBoon('spin');
     __acc.setCombo(5, 80);
     applyForm(2);
-    Object.assign(S, {formIdx: 2, tierIdx: 2, markIdx: 5, t: 67, score: 1234, energy: 0.31});
+    Object.assign(S, {formIdx: 2, tierIdx: 2, markIdx: 4, t: 67, score: 1234, energy: 0.31});
     nemPending = 100;
     hole.position.copy(galCore.position);
     return {mass: S.mass, best: STATS.best};
@@ -99,6 +99,19 @@ const pluck = s => {
   return {t, mass, score, peak, energy, combo, x, z, alive, tier, boons};
 };
 // Ego는 다른 탭을 활성화해도 검사 탭을 visible로 유지한다. 문서의 visibilitychange 경로를 모의한다.
+// 새 판은 다음 프레임부터 시간이 흐른다. 누른 순간의 상태를 단추의 마지막 처리에서 기록해 견준다.
+async function watchFreshRun(id) {
+  await page.evaluate(id => {
+    window.freshRun = null;
+    $(id).addEventListener('click', () => {
+      window.freshRun = [S.t, S.mass, S.peak, S.score, S.boons.length, PAUSE.manual, S.alive, coreEaten, galCore.visible, PAUSE.result];
+    }, {once: true});
+  }, id);
+}
+async function assertFreshRun() {
+  await page.waitForFunction(() => !!window.freshRun);
+  assert.deepEqual(await page.evaluate(() => window.freshRun), [0, 1.2, 1.2, 0, 0, false, true, false, true, false]);
+}
 async function visibility(hidden) {
   await page.evaluate(value => {
     if (value) Object.defineProperty(document, 'hidden', {value: true, configurable: true});
@@ -191,26 +204,32 @@ await page.waitForTimeout(120);
 assert(await page.evaluate(() => PAUSE.hidden && !PAUSE.result && !gpActive));
 assert.deepEqual(await gameplayState(), hiddenRun);
 await visibility(false);
+// 창을 떠났다 돌아온 판은 직접 이어야 한다.
+await focusIs('resumeBtn');
+await page.waitForTimeout(120);
+assert(await page.evaluate(() => PAUSE.manual && !PAUSE.hidden && !gpActive), '돌아온 판은 멈춘 채 기다린다');
+assert.deepEqual(await gameplayState(), hiddenRun);
+await page.keyboard.press('Enter');
 await page.waitForFunction(t => S.t > t && gpActive, hiddenRun.t);
 await page.evaluate(() => __acc.setMass(.01));
 await page.waitForSelector('#over:not(.off)', {state: 'visible'});
 assert.equal(await page.evaluate(() => $('overTitle').textContent), 'EVAPORATED');
 assert.deepEqual(await page.evaluate(()=>[dustBal(),readRecord('acc_runs')]),settledEnglish,'실제 핵 성공→계속→실패 중복 정산 없음');
+await watchFreshRun('retryBtn');
 await page.click('#retryBtn', {label: '실패 뒤 다시 시작'});
-await page.waitForFunction(() => S.alive && !coreEaten && galCore.visible && !PAUSE.result && S.t === 0);
-assert.deepEqual(await page.evaluate(() => [S.mass, S.peak, S.score, S.boons.length, PAUSE.manual]), [1.2, 1.2, 0, 0, false]);
+await assertFreshRun();
 console.log('EN 960×600 · 결과 정지·탭 정지·초점 순환·계속 상태·실패 재시작 통과');
 
 const korean = await resultRun(koreanViewport);
 const settledKorean=await page.evaluate(()=>[dustBal(),readRecord('acc_runs')]);
+await watchFreshRun('coreRestart');
 const hit = await page.evaluate(() => {
   const r = $('coreRestart').getBoundingClientRect();
   return {x: r.x + r.width / 2, y: r.y + r.height / 2};
 });
 await page.cdp('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [hit]});
 await page.cdp('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-await page.waitForFunction(() => S.alive && !coreEaten && galCore.visible && !PAUSE.result && S.t === 0);
-assert.deepEqual(await page.evaluate(() => [S.mass, S.peak, S.score, S.boons.length, PAUSE.manual]), [1.2, 1.2, 0, 0, false]);
+await assertFreshRun();
 assert.equal(await page.evaluate(() => STATS.best), Math.max(korean.previousBest, korean.score));
 assert.deepEqual(await page.evaluate(()=>[dustBal(),readRecord('acc_runs')]),settledKorean,'핵 성공→새 판 정산 보존');
 console.log('KO 667×375 · 결과 접근·46px 터치·새 판 초기화·최고점 보존 통과');

@@ -186,7 +186,7 @@ try{
     if(!rival)throw Error('제트 표적 없음')
     rival.mass=S.mass*2;rival.jetStun=0
     rival.g.position.copy(hole.position);rival.g.position.x+=hit?20:2000
-    S.energy=1;S.flareSeen=true
+    S.energy=1;S.flareSeen=true;S.told.clear()   // 제트 설명은 한 판에 한 번이라 매번 처음으로 되돌린다
     banner('Jet unlocked','',2,'jetHelp')
     doFlare();hud();pumpMsg(now+400);hud()
     const notice=$('banner'),feed=$('feedwrap').getBoundingClientRect()

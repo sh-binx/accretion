@@ -5,6 +5,9 @@
 <meta data-web-app name="apple-mobile-web-app-capable" content="yes">
 <meta data-web-app name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta data-web-app name="theme-color" content="#03040a">
+<!-- pages-only -->
+<script>if(location.pathname.startsWith('/onestore/'))window.oneSDK=import('https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js')</script>
+<!-- /pages-only -->
 <script id="third-party-notices" type="text/plain">
 Three.js r128
 The MIT License
@@ -4188,7 +4191,6 @@ const MASS_MARKS=[
  {m:1,      n:'THE SUN',        d:'you now weigh as much as our star'},
  {m:21,     n:'CYGNUS X-1',     d:'the first black hole humanity ever identified'},
  {m:200,    n:'R136a1',         d:'heavier than the heaviest star known'},
- {m:1500,   n:'INTERMEDIATE',   d:'the rare missing link — few are confirmed'},
  {m:20000,  n:'CLUSTER CORE',   d:'heavier than a globular cluster\'s heart'},
  {m:150000, n:'DWARF GALAXY',   d:'the scale of a dwarf galaxy\'s central hole'},
  {m:4.3e6,  n:'SAGITTARIUS A*', d:'our own galaxy\'s black hole — 4.3 million Suns'},
@@ -4199,7 +4201,7 @@ function checkMassMarks(){
  while(S.markIdx<MASS_MARKS.length&&S.mass>=MASS_MARKS[S.markIdx].m){
   const k=MASS_MARKS[S.markIdx++]
   // 시작 질량은 이미 태양보다 크다. 시작하자마자 진화음을 내지 않는다.
-  if(k.m>1){banner('▲ '+k.n,k.d);AU.mark()}
+  if(k.m>1){banner('▲ '+k.n,k.d,2,null,'size');AU.mark()}
   S.score+=Math.round(S.mass*0.4)
  }
 }
@@ -4509,8 +4511,13 @@ let codexT=0
 // 우선순위: 3=전이/마일스톤 같은 사건, 2=일반 배너, 1=코덱스 발견. 높은 게 오면 낮은 건 밀린다.
 const MSGQ=[]
 let msgUntil=0, msgPri=0, activeFact=null, holdTipTimer=null
+// 늦게 나온 글은 지금 상황과 맞지 않는다. 판의 시계로 이만큼 기다린 배너는 띄우지 않고 버린다(업적과 도감은 언제 읽어도 맞아 남긴다).
+const MSG_STALE={2:3.5,3:6}
 function pushMsg(m){
  if(onbT)return                                   // 인트로는 모달 — 그동안은 아무것도 띄우지 않는다
+ m.at??=S.t
+ // 몸집을 알리는 글은 하나만 기다린다. 더 커졌으면 지난 단계 이름은 필요 없다.
+ if(m.slot)for(let i=MSGQ.length;i--;)if(MSGQ[i].slot===m.slot)MSGQ.splice(i,1)
  if(MSGQ.some(x=>x.key===m.key))return            // 같은 메시지 중복 대기 방지
  // 같은 프레임에 들어온 제트와 포식 경보도 읽던 도감을 밀어낸다.
  // 우선 알림이 만료 시각을 지우기 전에 한 번만 보관한다.
@@ -4536,6 +4543,7 @@ function hideMsgs(){activeFact=null;$('feedwrap').style.removeProperty('--feed-b
 function pumpMsg(now){
  if(onbT){hideMsgs();return}
  if(PAUSE.on||choiceOpen)return
+ for(let i=MSGQ.length;i--;)if(MSGQ[i].kind==='b'&&S.t-MSGQ[i].at>MSG_STALE[MSGQ[i].pri])MSGQ.splice(i,1)
  // 읽다가 경보가 뜬 도감은 한 번만 대기열로 돌린다. 조향 중에는 중앙 시야부터 확보한다.
  const deferFact=!!S.intercept||(COARSE&&view.h<=360&&S.feeds.length>0)||(view.h<=330&&!joyOn&&$('apex').classList.contains('on'))
  if(deferFact&&activeFact&&now<msgUntil){
@@ -4544,12 +4552,12 @@ function pumpMsg(now){
   pushMsg({...interrupted,resumed:true})
  }
  if(S.intercept&&(msgPri<3||now>=msgUntil)&&(!MSGQ.length||MSGQ[0].pri<3)){
-  if(msgUntil){hideMsgs();msgUntil=msgPri=0}
+  if(msgUntil||activeFact){hideMsgs();msgUntil=msgPri=0}   // 새 글이 방금 만료 시각을 지웠어도 떠 있는 도감은 내린다
   return
  }
  if(now<msgUntil)return
  if(deferFact&&MSGQ[0]?.kind==='c'){
-  if(msgUntil){hideMsgs();msgUntil=msgPri=0}
+  if(msgUntil||activeFact){hideMsgs();msgUntil=msgPri=0}   // 새 글이 방금 만료 시각을 지웠어도 떠 있는 도감은 내린다
   return
  }
  if(!salvageOpen()&&MSGQ[0]?.key==='salvage')MSGQ.shift()
@@ -4782,7 +4790,13 @@ function localizeControls(){
  $('mute').setAttribute('aria-label',L('Mute'))
  renderFullscreen()
 }
-function banner(main,sub,pri,key){pushMsg({kind:'b',pri:pri||2,main:L(main),sub:L(sub),key:key||'b:'+L(main)})}   // 키는 문자열로 — {en,ko} 객체가 '[object Object]'로 뭉쳐 서로를 중복으로 지우던 것 방지
+function banner(main,sub,pri,key,slot){pushMsg({kind:'b',pri:pri||2,main:L(main),sub:L(sub),key:key||'b:'+L(main),slot})}   // 키는 문자열로 — {en,ko} 객체가 '[object Object]'로 뭉쳐 서로를 중복으로 지우던 것 방지
+// 기술의 원리를 설명하는 글은 한 판에 한 번만 띄운다. 쓸 때마다 나오면 다른 글을 밀어낸다.
+function bannerOnce(main,sub,pri){
+ const told=S.told??=new Set()
+ if(told.has(main))return
+ told.add(main);banner(main,sub,pri)
+}
 function codexToast(type){
  if(!CODEX.discover(type))return                  // 발견은 항상 기록한다(표시는 큐가 결정)
  pushMsg({kind:'c',pri:1,type,key:'c:'+type})
@@ -4811,9 +4825,8 @@ const DEPTH_BANDS=[{at:0.34,m:{en:'◇ INNER DISK',ko:'◇ 내부 원반'},
 function noteDepth(){
  const d=galDepth();let b=-1
  for(let i=0;i<DEPTH_BANDS.length;i++)if(d>=DEPTH_BANDS[i].at)b=i
- if(b>(S.bandSeen==null?-1:S.bandSeen)){S.bandSeen=b
-  const B=DEPTH_BANDS[b];banner(T(B.m),T(B.s),3)}
- else if(b<(S.bandSeen==null?-1:S.bandSeen))S.bandSeen=b   // 되돌아가면 다시 알릴 수 있게
+ if(b>(S.bandSeen??-1)){S.bandSeen=b
+  const B=DEPTH_BANDS[b];banner(T(B.m),T(B.s),3)}   // 한 판에 한 번 — 경계를 오갈 때마다 다시 알리지 않는다
 }
 
 // ── 런 열기(run heat) — 시간이 흐르면 어려워진다 ──
@@ -5471,7 +5484,7 @@ function updateTier(){
  // 조석 손실 뒤 같은 문턱을 오가며 진화와 승급 점수를 중복 지급받지 않는다.
  if(ti>S.highTier){
   S.highTier=ti
-  banner('▲ '+TIERS[ti].n,TIERS[ti].d||'');AU.rise();S.shake=Math.min(S.shake+0.6,1.1);S.score+=Math.round(S.mass*0.6);$('zone').style.boxShadow=ZONES[zoneIdx()].fx
+  banner('▲ '+TIERS[ti].n,TIERS[ti].d||'',3,null,'size');AU.rise();S.shake=Math.min(S.shake+0.6,1.1);S.score+=Math.round(S.mass*0.6);$('zone').style.boxShadow=ZONES[zoneIdx()].fx
   codexToast(ti===1?'intermediate':(ti===2?'supermassive':(ti===3?'quasar':'ultramassive')))
   if(ti>=3)applyJets()
   repaintDisk(ti)               // 승격은 세상뿐 아니라 '나'도 바꿔야 한다 — 원반이 한 단계 식는다
@@ -6007,8 +6020,8 @@ const partCap=()=>fxLow?45:140
 /* ===== 일시정지 — 탭 숨김 · 세로 회전 차단 · 광고. 한 곳에서 판정하고 포털 이벤트를 짝 맞춰 보낸다 =====
  * Poki/CG: 중단마다 gameplayStop, 복귀 때 gameplayStart. 같은 이벤트를 연달아 보내지 않는다. */
 let retryAway=false
-const PAUSE={intro:false,choice:false,hidden:document.hidden,orient:false,manual:false,result:false,graphics:false,
- get interrupted(){return this.hidden||this.orient||this.graphics},
+const PAUSE={intro:false,choice:false,hidden:document.hidden,portal:false,orient:false,manual:false,result:false,graphics:false,
+ get interrupted(){return this.hidden||this.portal||this.orient||this.graphics},
  get on(){return this.interrupted||this.intro||this.choice||this.manual||this.result}}
 let gpActive=false
 function syncGameplay(){const want=S.alive&&!PAUSE.on
@@ -6210,7 +6223,7 @@ function doSurge(){
  const st=steer();let dx=st.x,dz=st.z
  if(st.mag<0.05){const vl=Math.hypot(S.vx,S.vz);if(vl>0.2){dx=S.vx/vl;dz=S.vz/vl}else dz=-1} // 입력 없으면 진행방향(정지면 화면 위)
  const l=Math.hypot(dx,dz)||1;S.vx+=dx/l*26;S.vz+=dz/l*26 // 임펄스
- S.shake=Math.min(S.shake+0.6,1.3);AU.surge();banner('⚡ RECOIL KICK','anisotropic gravitational waves kick you')
+ S.shake=Math.min(S.shake+0.6,1.3);AU.surge();bannerOnce('⚡ RECOIL KICK','anisotropic gravitational waves kick you')
  eatBurst(hole.position.x,hole.position.z,0x8fd0ff,16);codexToast('surge')
 }
 
@@ -6294,7 +6307,7 @@ function doFlare(){
   if(hit)banner({ko:'추격 차단',en:'Pursuit broken'},
    {ko:'라이벌이 '+stun+'초 동안 추격과 흡수를 멈춥니다',en:'Rivals stop chasing and feeding for '+stun+'s'},3)
   else if(COARSE&&view.h<=360)banner({en:'Twin jets',ko:'양극 분출'},{en:'Recoil boost',ko:'반동으로 가속'},3)
-  else banner('☄ JET FLARE','both poles blast — the axis is swept and you are kicked clear',3)}
+  else bannerOnce('☄ JET FLARE','both poles blast — the axis is swept and you are kicked clear',3)}
  if(!S.flareSeen){S.flareSeen=true;codexToast('quasar')}
 }
 function doWave(){
@@ -6321,7 +6334,7 @@ function doWave(){
  if(cost<1){
   S.intercept=null;S.repels++
   banner({ko:'중력파 · 추격 차단',en:'Wave · pursuit broken'},{ko:'1.6초 동안 추격 중단',en:'Pursuit stalled for 1.6s'},4)
- }else banner('◎ GRAVITATIONAL WAVE','spacetime rings — orbits scatter');codexToast('gwave')
+ }else bannerOnce('◎ GRAVITATIONAL WAVE','spacetime rings — orbits scatter');codexToast('gwave')
 }
 const SALVAGE_WINDOW=2.2
 function salvageOpen(){return S.salvage>0&&S.t<S.salvageUntil&&S.highTier<3}
@@ -6354,7 +6367,7 @@ function doPulse(){
  }else if(focusAvailable()){
   S.focusUntil=S.t+2
   banner({ko:'집중 강착',en:'Focused accretion'},{ko:'2초간 흡수 효율 상승',en:'Higher gas yield for 2s'},3)
- }else banner('◉ PULL','frame dragging — spinning spacetime drags nearby matter in')
+ }else bannerOnce('◉ PULL','frame dragging — spinning spacetime drags nearby matter in')
 }
 
 /* ===== leaderboard (Supabase · 삽입은 Edge Function 경유·읽기는 RLS 공개) ===== */
@@ -7322,7 +7335,7 @@ function supernova(){
   else{const push=(1-d/R)*46;o.vx+=(dx/d)*push;o.vz+=(dz/d)*push} // 밀어냄
  }
  eatBurst(hole.position.x,hole.position.z,0xfff0c0,40)
- banner('★ SUPERNOVA',L('the core collapses — you are a BLACK HOLE')+(swept?' · +'+swept+trk(' swept'):''))
+ banner('★ SUPERNOVA',L('the core collapses — you are a BLACK HOLE')+(swept?' · +'+swept+trk(' swept'):''),4)
  codexToast('supernova')
 }
 function updateShock(dt){if(shock.visible){shock.position.copy(hole.position);growBlast(shock,dt)}}
@@ -8344,7 +8357,7 @@ function begin(waitForInput=false){
  nemesis=null;nemPending=0;S.apexKills=0 // 네메시스 초기화
  S.waveCount=0;S.nmCount=0;S.wormCount=0;S.surgeCount=0;S.remCount=0;S.crashCount=0;S.nebCount=0;S.pulseCount=0;S.eatCount=0;S.nebTime=0 // 업적용 런 카운터
  S.boost=0;S.grazeSeen=false;S.jetSeen=false
- placeCore();S.markIdx=0;S.spinX=0;S.spinZ=0;S.spinTarget=null
+ placeCore();S.markIdx=0;S.bandSeen=-1;S.told=new Set();S.spinX=0;S.spinZ=0;S.spinTarget=null
  NO_SPAWN=false;FORCE_UI=false;resetRunMessages()   // 새 판은 항상 스폰 켜짐·메시지 비움(검증용 플래그가 다음 판까지 남던 누수 수리)
  gainEl=null;gainSum=0;gainT=0;gainSlot=-1
  S.recoilUntil=0
@@ -9043,8 +9056,8 @@ const homeScreenHint=()=>T({
 })
 let screenError=null,screenAttempt=null
 function renderFullscreen(){
- // CrazyGames는 자체 전체 화면을 제공하고 게임 안의 버튼을 금지한다.
- const api=PORTAL.kind==='cg'?null:fullscreenAPI(),active=api&&document[api[1]]===screenRoot
+ // CrazyGames는 자체 전체 화면을 제공하고 게임 안의 버튼을 금지한다. 원스토어 앱은 처음부터 화면을 꽉 채운다.
+ const api=PORTAL.kind==='cg'||PORTAL.kind==='one'?null:fullscreenAPI(),active=api&&document[api[1]]===screenRoot
  for(const b of screenModes){
   b.hidden=!api
   b.textContent=active?T({en:'Exit fullscreen',ko:'전체 화면 종료'}):T({en:'Fullscreen',ko:'전체 화면'})
@@ -9515,6 +9528,7 @@ function restoreProgress(){
 }
 </script>
 <!-- pages-only -->
+<script>if(window.oneSDK)document.body.append(Object.assign(document.createElement('script'),{src:'onestore.js'}))</script>
 <style>
 #tally{margin:18px 0 0;font:500 12.5px/1.6 var(--sans);color:#b3a7a0}
 #tally :is(button,a){display:inline-block;min-height:44px;margin:0;padding:0 9px;background:none;border:0;color:var(--paper);font:inherit;line-height:44px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
@@ -9527,7 +9541,7 @@ function restoreProgress(){
  * 방문 수, 플레이 시간, 처음 온 날부터 지난 날수만 센다. 이름, 점수, 저장 기록은 보내지 않는다.
  * 날수는 이 기기 안에서 계산하므로 서버는 같은 사람인지 알 수 없다. 포털 제출본에서는 package.sh가 이 블록을 통째로 뺀다. */
 (()=>{
- if(!['undefined-labs.dev','sh-binx.github.io'].includes(location.hostname)||navigator.webdriver&&!window.__tallyTest)return
+ if(window.oneSDK||!['undefined-labs.dev','sh-binx.github.io'].includes(location.hostname)||navigator.webdriver&&!window.__tallyTest)return
  const read=k=>{try{return localStorage.getItem(k)}catch{return null}}
  const write=(k,x)=>{try{localStorage.setItem(k,x);return localStorage.getItem(k)===x}catch{return false}}
  const refused=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'
