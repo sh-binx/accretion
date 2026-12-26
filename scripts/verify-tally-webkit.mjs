@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import fs from 'fs'; import path from 'path'
 const { webkit } = createRequire(import.meta.url)('playwright')
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const HOME = 'https://grow-dark.undefined-labs.dev/', PAGES = 'https://sh-binx.github.io/accretion/'
+const HOME = 'https://undefined-labs.dev/games/grow-dark/index.html', PAGES = 'https://sh-binx.github.io/accretion/'
 const results = [], all = []
 const ok = (n,c,x='') => { results.push(!!c); console.log(`${c?'✓':'✗'} ${n}${x!==''?'  '+x:''}`) }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -24,8 +24,9 @@ async function session({ size={width:1280,height:720}, touch=false, seed={}, ini
       sent.push({ ...JSON.parse(route.request().postData()), cookie: route.request().headers().cookie })
       return route.fulfill({ status:204 })
     }
-    if (!u.href.startsWith(address)) return route.abort()
-    const file = path.join(ROOT, u.pathname.slice(new URL(address).pathname.length) || 'index.html')
+    const base = new URL('.', address).href
+    if (!u.href.startsWith(base)) return route.abort()
+    const file = path.join(ROOT, u.pathname.slice(new URL(base).pathname.length) || 'index.html')
     if (!fs.existsSync(file)) return route.abort()
     return route.fulfill({ path:file })
   })

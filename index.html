@@ -129,20 +129,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </script>
 <title>GROW DARK — become the black hole</title>
 <meta name="description" content="A playable 3D black hole arcade where real astrophysics is the rule set. Grow from a protostar to a quasar — Eddington limit, tidal disruption, and gravitational lensing, in one self-contained Three.js file.">
-<link rel="canonical" href="https://grow-dark.undefined-labs.dev/">
+<link rel="canonical" href="https://undefined-labs.dev/play/grow-dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="undefined Labs">
-<meta property="og:url" content="https://grow-dark.undefined-labs.dev/">
+<meta property="og:url" content="https://undefined-labs.dev/play/grow-dark">
 <meta property="og:title" content="GROW DARK — become the black hole">
 <meta property="og:description" content="A playable 3D black hole arcade where real astrophysics is the rule set. Grow from a protostar to a quasar — Eddington limit, tidal disruption, and gravitational lensing.">
-<meta property="og:image" content="https://grow-dark.undefined-labs.dev/og.png?v=20261225">
+<meta property="og:image" content="https://undefined-labs.dev/games/grow-dark/og.png?v=20261225">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="GROW printed in black on paper, DARK in white inside a black disc ringed with fine engraved lines.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="GROW DARK — become the black hole">
 <meta name="twitter:description" content="Real astrophysics as the rule set. Protostar to quasar, in the browser.">
-<meta name="twitter:image" content="https://grow-dark.undefined-labs.dev/og.png?v=20261225">
+<meta name="twitter:image" content="https://undefined-labs.dev/games/grow-dark/og.png?v=20261225">
 <script>
 let LANG=(()=>{const q=new URLSearchParams(location.search).get('lang')
  if(q==='en'||q==='ko')return q
@@ -1815,7 +1815,7 @@ function bootError(){
 function siteAllowed(host){host=String(host||'').toLowerCase()
  if(host==='localhost'||host==='127.0.0.1'||host==='[::1]')return true
  if(host==='sh-binx.github.io')return true
- if(host==='grow-dark.undefined-labs.dev')return true   // 우리 공개 주소 — 제출 묶음에서는 package.sh가 뺀다
+ if(host==='undefined-labs.dev')return true   // 우리 공개 주소 — 제출 묶음에서는 package.sh가 뺀다
  const parts=host.split('.'),i=parts.indexOf('crazygames')
  if(i!==-1&&i>=parts.length-3&&parts.slice(i+1).every(t=>/^(com|co|[a-z]{2})$/.test(t)))return true   // 뒤는 TLD만(com·fr·com.br·co.kr) — crazygames.evil.com 차단
  if(/(^|\.)poki-gdn\.com$/.test(host)||/(^|\.)poki\.com$/.test(host)||/(^|\.)poki\.dev$/.test(host))return true
@@ -9527,7 +9527,7 @@ function restoreProgress(){
  * 방문 수, 플레이 시간, 처음 온 날부터 지난 날수만 센다. 이름, 점수, 저장 기록은 보내지 않는다.
  * 날수는 이 기기 안에서 계산하므로 서버는 같은 사람인지 알 수 없다. 포털 제출본에서는 package.sh가 이 블록을 통째로 뺀다. */
 (()=>{
- if(!['grow-dark.undefined-labs.dev','sh-binx.github.io'].includes(location.hostname)||navigator.webdriver&&!window.__tallyTest)return
+ if(!['undefined-labs.dev','sh-binx.github.io'].includes(location.hostname)||navigator.webdriver&&!window.__tallyTest)return
  const read=k=>{try{return localStorage.getItem(k)}catch{return null}}
  const write=(k,x)=>{try{localStorage.setItem(k,x);return localStorage.getItem(k)===x}catch{return false}}
  const refused=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'
