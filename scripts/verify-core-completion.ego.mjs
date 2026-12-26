@@ -28,7 +28,7 @@ async function prepare({lang, width, height, touch, mass = 40000}) {
     __acc.giveBoon('spin');
     __acc.setCombo(5, 80);
     applyForm(2);
-    Object.assign(S, {formIdx: 2, tierIdx: 2, markIdx: 5, t: 67, score: 1234, energy: 0.31});
+    Object.assign(S, {formIdx: 2, tierIdx: 2, markIdx: 4, t: 67, score: 1234, energy: 0.31});
     nemPending = 100;
     hole.position.copy(galCore.position);
     return {mass: S.mass, best: STATS.best};
