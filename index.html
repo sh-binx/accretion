@@ -2547,7 +2547,7 @@ function noteBoon(){const nb=comboBoon(S.combo)   // 단계에 막 올라선 순
  if(nb&&nb.at>=EXTREMAL.at){fireExtremal();S.boonAt=nb.at;return}   // 최상단은 배너 대신 완전체 발동
  if(nb&&S.boonAt!==nb.at){S.boonAt=nb.at;flashCombo()}}   // 단계명은 콤보 표시 자체에 이미 있다 — 같은 말을 배너로 한 번 더 띄우던 중복 제거(후반 화면 정리)
 let comboFlashT=0
-function flashCombo(){const c=$('combo');if(!c)return;c.classList.remove('up');void c.offsetWidth;c.classList.add('up');comboFlashT=performance.now()+900;if(AU.tierUp)AU.tierUp()}
+function flashCombo(){const c=$('combo');if(!c)return;c.classList.remove('up');void c.offsetWidth;c.classList.add('up');comboFlashT=performance.now()+900;const at=boonNow()?.at||0;AU.kindle(at>=40?3:at>=20?2:at>=10?1:0)}
 function feedSlots(){const bs=boonNow(),bonus=bs&&bs.slot?bs.slot:0
  if(S.formIdx<2)return 1+bonus
  return Math.min(FEED_SLOTS_MAX,(S.tierIdx>=3?3:(S.tierIdx>=2?2:1))+bonus)}
@@ -3741,7 +3741,7 @@ function clearParticles(){for(const p of particles)releaseSpark(p.s);particles.l
 /* ===== audio ===== */
 const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,drawAt:0,
  // tools/sounds/make.py 가 쓰는 표. sound.mp3 안의 시작과 길이(초).
- SOUND:{"calm":[0.12,40.0],"peril":[40.25,16.0],"burst0":[56.33,2.13303],"burst1":[58.49303,2.13388],"crash":[60.65691,1.25431],"graze0":[61.94122,0.912],"graze1":[62.88322,0.92094],"strain":[63.83416,0.59031],"fling":[64.45447,1.43772],"fade":[65.92219,2.41684],"ascend":[68.36903,3.22281],"veer":[71.62184,1.07722],"pierce":[72.72906,1.07109],"wane":[73.83016,0.48672],"eat0":[74.34687,0.69688],"eat1":[75.07375,0.69928],"eat2":[75.80303,0.69434],"eat3":[76.52738,0.69134],"eat4":[77.24872,0.69447],"eat5":[77.97319,0.69806],"prize":[78.70125,1.27266],"sink":[80.00391,1.15631],"climb":[81.19022,1.65969],"stalk":[82.87991,0.92216],"hunt":[83.83206,0.39194],"touch":[84.254,0.20131],"collapse":[84.48531,3.32756],"merge":[87.84288,2.15663],"wave":[90.0295,1.76272],"pull":[91.82222,1.35209],"devour":[93.20431,2.36384],"settle":[95.59816,1.42016],"star0":[97.04831,2.06319],"star1":[99.1415,2.06588],"star2":[101.23738,2.07925],"stream":[103.34663,3.12906],"crown":[106.50569,6.03044],"node0":[112.56612,1.42813],"node1":[114.02425,1.43538],"node2":[115.48963,1.42863],"node3":[116.94825,1.42738],"node4":[118.40563,1.45031],"gate":[119.88594,1.77703],"slice":[121.69297,0.96984],"twang":[122.69281,2.88869],"mirror":[125.6115,2.08656],"join":[127.72806,2.09997],"white":[129.85803,2.70344]},
+ SOUND:{"calm":[0.12,40.0],"peril":[40.25,13.33334],"drift":[53.71334,20.0],"pulse":[73.84334,13.33334],"reign":[87.30669,20.0],"burst0":[107.38669,2.15187],"burst1":[109.56856,2.13384],"burst2":[111.73241,2.18969],"crash":[113.95209,1.25428],"graze0":[115.23638,0.91203],"graze1":[116.17841,0.91987],"graze2":[117.12828,0.92622],"graze3":[118.0845,0.92609],"strain":[119.04059,0.59019],"fling":[119.66078,1.44025],"fade":[121.13103,2.41684],"ascend":[123.57788,3.22278],"veer":[126.83066,1.07722],"pierce":[127.93788,1.07109],"wane":[129.03897,0.48672],"bite0":[129.55569,0.48747],"bite1":[130.07316,0.48647],"bite2":[130.58962,0.48566],"bite3":[131.10528,0.48416],"bite4":[131.61944,0.48703],"gorge0":[132.13647,1.02378],"gorge1":[133.19025,1.0235],"gorge2":[134.24375,1.02747],"note0":[135.30122,0.82759],"note1":[136.15881,0.82506],"note2":[137.01387,0.82831],"note3":[137.87219,0.8205],"note4":[138.72269,0.81769],"note5":[139.57037,0.81978],"note6":[140.42016,0.80903],"note7":[141.25919,0.82022],"note8":[142.10941,0.81463],"note9":[142.95403,0.81884],"draw0":[143.80288,0.75056],"draw1":[144.58344,0.75147],"draw2":[145.36491,0.75125],"crack0":[146.14616,0.16462],"crack1":[146.34078,0.16231],"crack2":[146.53309,0.16556],"crack3":[146.72866,0.16509],"crack4":[146.92375,0.16466],"crack5":[147.11841,0.16559],"rip":[147.314,1.62978],"beam":[148.97378,1.8565],"kindle0":[150.86028,1.28909],"kindle1":[152.17937,1.53825],"kindle2":[153.74762,1.77459],"kindle3":[155.55222,2.03594],"mark":[157.61816,1.07356],"glimpse0":[158.72172,0.73097],"glimpse1":[159.48269,0.73341],"buy":[160.24609,1.25591],"loom":[161.532,3.30825],"fuse":[164.87025,1.99656],"deny":[166.89681,0.27166],"ready":[167.19847,0.98175],"clasp0":[168.21022,0.95778],"clasp1":[169.198,0.96581],"birth":[170.19381,3.44094],"record":[173.66475,3.63878],"prize":[177.33353,1.27266],"sink":[178.63619,1.15888],"climb":[179.82506,1.65969],"stalk":[181.51475,0.92219],"hunt0":[182.46694,0.39187],"hunt1":[182.88881,0.39256],"touch":[183.31137,0.20131],"collapse":[183.54269,3.32769],"merge":[186.90037,2.15669],"wave":[189.08706,1.76269],"pull":[190.87975,1.35925],"devour":[192.269,2.36388],"settle":[194.66287,1.43687],"star0":[196.12975,2.08256],"star1":[198.24231,2.06588],"star2":[200.33819,2.07925],"stream":[202.44744,3.12906],"crown":[205.6065,6.03044],"node0":[211.66694,1.42813],"node1":[213.12506,1.44272],"node2":[214.59778,1.42863],"node3":[216.05641,1.44116],"node4":[217.52756,1.45031],"gate":[219.00787,1.77709],"slice":[220.81497,0.96988],"twang":[221.81484,2.88869],"mirror":[224.73353,2.08656],"join":[226.85009,2.09994],"white":[228.98003,2.70344]},
  unlock(){
   if(!this.ac)try{
    const ac=this.ac=new (window.AudioContext||window.webkitAudioContext)(),lift=ac.createGain(),guard=ac.createDynamicsCompressor()
@@ -3753,13 +3753,16 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   this.load()
   if(!PAUSE.on)audioHold(false)
  },
- // 구운 소리는 첫 조작 뒤에 받는다. 받기 전이나 실패했을 때는 아래의 합성음이 대신한다.
+ // 첫 화면이 뜨면 파일을 미리 받아 두고 첫 조작에서 푼다. 받지 못했을 때만 아래의 합성음이 대신한다.
+ fetchTape(){
+  return this.bytes||(this.bytes=fetch('sound.mp3?v=20261226').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}))
+ },
  load(){
   if(this.tape||this.loading||!this.ac||!Object.keys(this.SOUND).length)return
-  this.loading=fetch('sound.mp3?v=20261223').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+  this.loading=this.fetchTape()
    .then(b=>new Promise((ok,no)=>{const p=this.ac.decodeAudioData(b,ok,no);p?.catch?.(no)}))
-   .then(buf=>{this.useTape(buf);if(this.amb.length){this.stopAmbient();this.startAmbient()}})
-   .catch(()=>{}).finally(()=>{this.loading=null})
+   .then(buf=>{this.useTape(buf);if(this.amb.length){this.stopAmbient();this.startAmbient()}if(this.due&&performance.now()-this.due<1500)this.birth()})
+   .catch(()=>{}).finally(()=>{this.loading=this.bytes=null})
  },
  // 디코더마다 앞에 붙는 빈 구간이 다르다. 맨 앞의 표식 충격음으로 전체 시각을 맞춘다.
  useTape(buf){
@@ -3770,14 +3773,20 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  },
  takes:{},
  // 같은 소리가 두 번 이어지지 않게 변주를 돌린다. 게임 난수는 쓰지 않는다.
- play(name,level,delay=0,out=this.space()){
+ play(name,level,delay=0,out=this.space(),rate=1){
   const ac=this.ac
   if(!ac||this.muted)return true
   if(!this.tape)return false
   let cut=this.SOUND[name]
-  if(!cut){const i=this.takes[name]=((this.takes[name]??-1)+1)%2;cut=this.SOUND[name+i]}
+  if(!cut){
+   let n=0
+   while(this.SOUND[name+n])n++
+   const last=this.takes[name]??-1,i=this.takes[name]=last<0?this.soundRandom()*n|0:(last+1+(this.soundRandom()*(n-1)|0))%n
+   cut=this.SOUND[name+i]
+   if(!cut)return false
+  }
   const src=ac.createBufferSource(),g=ac.createGain()
-  src.buffer=this.tape;g.gain.value=level;src.connect(g);g.connect(out)
+  src.buffer=this.tape;src.playbackRate.value=rate;g.gain.value=level;src.connect(g);g.connect(out)
   src.start(ac.currentTime+delay,this.lead+cut[0],cut[1])
   return true
  },
@@ -3803,6 +3812,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   bus.connect(this.master);bus.connect(room);room.connect(wet);wet.connect(this.master)
   return bus
  },
+ jitter(k){return 1+(this.soundRandom()*2-1)*k},
  tone(f,d,type,v,slide,delay,out=this.space()){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);g.gain.value=.0001;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||.05,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.03)}catch(e){}},
  // 배경음 켜기와 효과음이 같은 판의 다음 천체 위치를 바꾸지 않게 한다.
  soundSeed:417,
@@ -3813,26 +3823,43 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  noise(d,v,delay){const ac=this.ac;if(!ac||this.muted)return;try{const t=ac.currentTime+(delay||0),n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=(this.soundRandom()*2-1)*(1-i/n);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=0;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(g);g.connect(this.space());s.start(t)}catch(e){}},
  startAmbient(){const ac=this.ac;if(!ac||this.amb.length)return;if(this.tape)return this.startBed();try{const filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=380;filt.connect(this.master);const g=ac.createGain();g.gain.value=0.045;g.connect(filt);for(const f of [55,73.4,110]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=this.soundRandom()*14-7;o.connect(g);o.start();this.amb.push(o)}const lfo=ac.createOscillator();lfo.frequency.value=0.07;const lg=ac.createGain();lg.gain.value=160;lfo.connect(lg);lg.connect(filt.frequency);lfo.start();this.amb.push(lfo)}catch(e){}},
  stopAmbient(){for(const o of this.amb){try{o.stop()}catch(e){}}this.amb=[];this.bed=null},
- // 고요한 화음은 몸집이 클수록 밝게 열리고, 쫓기거나 꺼져 갈 때만 위협 층이 위에 얹힌다.
+ // 고요한 화음 위에 몸집이 커질수록 층이 얹힌다. 별은 유리 현, 블랙홀은 도는 맥, 은하의 지배자는 관악과 합창.
+ // 쫓기거나 꺼져 갈 때만 위협 층이 올라오고, 연쇄가 길수록 맥이 밝아진다.
  startBed(){
-  const ac=this.ac,t=ac.currentTime,air=ac.createBiquadFilter(),near=ac.createGain()
-  air.type='lowpass';air.frequency.value=1500;air.Q.value=.4;near.gain.value=0
-  air.connect(this.master);near.connect(this.master)
-  for(const [name,out,level] of [['calm',air,.18],['peril',near,1]]){
+  const ac=this.ac,t=ac.currentTime,air=ac.createBiquadFilter(),turn=ac.createBiquadFilter(),duck=ac.createGain(),layers={}
+  air.type=turn.type='lowpass';air.frequency.value=1500;air.Q.value=turn.Q.value=.4;turn.frequency.value=700
+  air.connect(duck);turn.connect(duck);duck.connect(this.master)
+  for(const [name,out] of [['calm',air],['drift',air],['pulse',turn],['reign',air],['peril',duck]]){
    const src=ac.createBufferSource(),g=ac.createGain(),[at,d]=this.SOUND[name]
    src.buffer=this.tape;src.loop=true;src.loopStart=this.lead+at;src.loopEnd=src.loopStart+d
-   g.gain.value=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+1.6)
+   g.gain.value=0;g.gain.setValueAtTime(0,t)
+   if(name==='calm')g.gain.linearRampToValueAtTime(this.BED.calm,t+1.6)
    src.connect(g);g.connect(out);src.start(t,src.loopStart)
-   this.amb.push(src)
+   this.amb.push(src);layers[name]=g.gain
   }
-  this.bed={ac,air,near,peril:0,open:0}
+  this.bed={ac,air,turn,duck,layers,peril:0,open:0,stage:0,heat:0}
  },
- mood(peril,open){
+ BED:{calm:.18,drift:.085,pulse:.4,reign:.16,peril:.2},
+ mood(peril,open,stage=0,heat=0){
   const b=this.bed
   if(!b||b.ac!==this.ac)return
-  const t=b.ac.currentTime
-  if(peril!==b.peril){b.near.gain.setTargetAtTime(peril*.2,t,peril>b.peril?.3:1.3);b.peril=peril}
+  const t=b.ac.currentTime,B=this.BED,L=b.layers
+  if(peril!==b.peril){L.peril.setTargetAtTime(peril*B.peril,t,peril>b.peril?.3:1.3);b.peril=peril}
   if(Math.abs(open-b.open)>.02){b.air.frequency.setTargetAtTime(1500*Math.pow(6,open),t,1.2);b.open=open}
+  if(stage!==b.stage){
+   L.drift.setTargetAtTime(B.drift*[0,1,.8,.8,.7,.6][stage],t,2)
+   L.pulse.setTargetAtTime(B.pulse*[0,0,.6,.8,.95,1][stage],t,2)
+   L.reign.setTargetAtTime(B.reign*[0,0,0,0,.7,1][stage],t,3)
+   b.stage=stage
+  }
+  if(Math.abs(heat-b.heat)>.04){b.turn.frequency.setTargetAtTime(700*Math.pow(9,heat),t,heat>b.heat?.5:1.6);b.heat=heat}
+ },
+ // 가장 큰 사건이 울리는 동안 배경이 자리를 내준다.
+ hush(depth,hold){
+  const b=this.bed
+  if(!b||b.ac!==this.ac)return
+  const g=b.duck.gain,t=b.ac.currentTime
+  g.cancelScheduledValues(t);g.setTargetAtTime(depth,t,.03);g.setTargetAtTime(1,t+hold,.5)
  },
  // 한 번 만든 잡음에서 필터 중심만 움직인다. 물리·스폰 난수열에 손대지 않는다.
  rush(from,to,d,level,attack,out=this.space()){
@@ -3904,12 +3931,15 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  },
  drawIn(rel){
   if(!this.ac||this.muted||this.ac.currentTime<this.drawAt)return
-  const bus=this.feedBus()
+  const bus=this.feedBus(),big=Math.min(1.6,rel)
   this.drawAt=this.ac.currentTime+.15
-  const span=.28+.14*Math.min(1.6,rel)
+  if(this.play('draw',.15+.05*big,0,bus,(1.16-.2*big)*this.jitter(.05)))return
+  const span=.28+.14*big
   this.rush(270,2100,span,.17,span*.63,bus)
   this.tone(170,span,'triangle',.032,380,0,bus)
  },
+ // 연쇄의 음. 여섯까지는 한 음씩 오르고, 그 뒤로는 높은 자리에서 가락을 이룬다. 단계가 오를수록 자리가 높아진다.
+ TUNE:[0,2,1,3,2,4,3,1,2,3,4,2,3,1,0,2],
  eat(c,rel=.3,caught=false){
   const ac=this.ac
   if(!ac||this.muted)return
@@ -3919,11 +3949,18 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
    this.tone(1320,.63,'sine',.04,1316,.14,bus)
   }
   if(ac.currentTime<this.eatAt)return
+  const since=ac.currentTime-this.eatAt
   this.eatAt=ac.currentTime+.05
+  const weight=Math.min(1,rel)
+  if(this.tape){
+   const k=c<=6?Math.max(0,c-1):Math.min(5,3+(c>=20)+(c>=40))+this.TUNE[c%16],quick=since<.12?.62:1 // 몰아 먹을 때는 하나하나를 낮춘다
+   if(rel>.42)this.play('gorge',(.15+.1*weight)*quick,0,bus,(1.12-.16*weight)*this.jitter(.04))
+   else this.play('bite',(.15+.16*weight)*quick,0,bus,(1.2-.5*weight)*this.jitter(.06))
+   this.play('note'+k,(.085+.03*weight)*quick,.012,bus)
+   return
+  }
   // 중심을 치는 짧은 하강음 위로 연쇄 단계에 맞춘 배음을 남긴다.
   const f=[220,277.18,329.63,440,493.88,659.26][Math.min(5,Math.max(0,c-1))]
-  const weight=Math.min(1,rel)
-  if(this.play('eat'+Math.min(5,Math.max(0,c-1)),.18+.09*weight,0,bus))return
   this.tone(174,.19+.11*weight,'sine',.106+.036*weight,54,0,bus)
   this.rush(2200,480,.155,.14,.009,bus)
   this.tone(f*.97,.34,'triangle',.075,f*1.025,.016,bus)
@@ -3944,9 +3981,10 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  },
  jet(hit){
   // 분출과 원반 파괴를 시간으로 분리한다. 여러 라이벌을 맞혀도 한 번만 울린다.
+  if(this.play('beam',.4)){this.hush(.45,.5);if(hit)this.play('pierce',.27,.12);return}
   this.rush(2850,290,.31,.205,.022)
   this.tone(182,.28,'sine',.125,58)
-  if(!hit||this.play('pierce',.27,.1))return
+  if(!hit)return
   this.tone(587,.25,'triangle',.072,586,.115)
   this.tone(880,.31,'sine',.062,882,.193)
  },
@@ -3959,7 +3997,7 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
  swallow(){
   if(!this.ac||this.muted||this.ac.currentTime<this.sinkAt)return
   this.sinkAt=this.ac.currentTime+.12
-  if(this.play('sink',.3))return
+  if(this.play('sink',.3,0,undefined,this.jitter(.08)))return
   this.tone(106,.51,'sine',.098,40,.048)
   this.tone(494,.38,'triangle',.054,165,.023)
   this.rush(1200,190,.36,.13,.044)
@@ -3974,17 +4012,17 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   ;[330,440,554,659,880].forEach((f,i)=>this.tone(f,.78,'sine',.053,f*.998,.063*i))
  },
  warn(){if(this.play('strain',.22))return;this.tone(78,.35,'sawtooth',.05,52)},
- // 조석 고리가 조여 드는 동안 짧은 음이 빨라지며 오르고, 다 조이면 갈라지는 소리 하나로 끝난다.
- tense(k){this.tone(392*Math.pow(2,k*1.25),.07,'sine',.034+k*.022);this.tone(784*Math.pow(2,k*1.25),.04,'sine',.008)},
- tear(){this.tone(98,.5,'sine',.12,36);this.tone(1175,.26,'sine',.05,1174);if(!this.play('slice',.34))this.rush(2400,320,.3,.16,.01)},
- nearMiss(){if(this.play('graze',.24))return;this.tone(680,.16,'sine',.05,1020);this.tone(900,.1,'sine',.03,1360,.04)},
- boom(){if(this.play('burst',.42))return;this.tone(58,.7,'sawtooth',.1,22);this.noise(.5,.08)},
+ // 조석 고리가 조여 드는 동안 겉이 갈라지는 소리가 점점 잦고 날카로워지고, 다 조이면 몸이 통째로 뜯긴다.
+ tense(k){if(this.play('crack',.12+.2*k,0,undefined,(.8+.75*k)*this.jitter(.08)))return;this.tone(392*Math.pow(2,k*1.25),.07,'sine',.034+k*.022);this.tone(784*Math.pow(2,k*1.25),.04,'sine',.008)},
+ tear(){if(this.play('rip',.46)){this.hush(.6,.35);return}this.tone(98,.5,'sine',.12,36);this.tone(1175,.26,'sine',.05,1174);if(!this.play('slice',.34))this.rush(2400,320,.3,.16,.01)},
+ nearMiss(){if(this.play('graze',.24,0,undefined,this.jitter(.05)))return;this.tone(680,.16,'sine',.05,1020);this.tone(900,.1,'sine',.03,1360,.04)},
+ boom(){if(this.play('burst',.42,0,undefined,this.jitter(.05))){this.hush(.62,.3);return};this.tone(58,.7,'sawtooth',.1,22);this.noise(.5,.08)},
  crash(){if(!this.play('crash',.42))this.boom()},
- nova(){if(!this.play('collapse',.5)){this.boom();this.tierUp()}}, // 별이 무너져 블랙홀이 된다
- merge(){if(!this.play('merge',.4))this.boom()}, // 블랙홀 둘이 하나가 된다
- wave(){if(!this.play('wave',.4)){this.boom();this.surge()}},
+ nova(){if(this.play('collapse',.5))this.hush(.2,1.5);else{this.boom();this.tierUp()}}, // 별이 무너져 블랙홀이 된다
+ merge(){if(this.play('merge',.4))this.hush(.4,.8);else this.boom()}, // 블랙홀 둘이 하나가 된다
+ wave(){if(this.play('wave',.4))this.hush(.5,.5);else{this.boom();this.surge()}},
  pull(){if(!this.play('pull',.36)){this.surge();this.boom()}},
- devour(){if(!this.play('devour',.46))this.boom()}, // 더 큰 것에 감겨 떨어진다
+ devour(){if(this.play('devour',.46))this.hush(.2,1.2);else this.boom()}, // 더 큰 것에 감겨 떨어진다
  settle(){if(!this.play('settle',.3))this.tierUp()}, // 고른 진화가 자리 잡는다
  star(n){if(!this.play('star'+(n-1),.32))this.tierUp()}, // 원정의 별을 얻었다
  riddle(name,level,gap=0){ // 난제의 소리. 한꺼번에 여럿이 갈라질 때는 간격을 둔다
@@ -3994,10 +4032,33 @@ const AU={ac:null,master:null,amb:[],muted:false,eatAt:0,sinkAt:0,chordAt:0,draw
   if(!this.play(name,level))this.tone(name.startsWith('node')?440+110*+name[4]:330,.3,'sine',.05,220)
  },
  stream(){this.play('stream',.26)}, // 별의 띠가 지나간다
- crown(){if(!this.play('crown',.5))this.rise()}, // 은하 중심을 삼킨다
+ kindle(step){if(!this.play('kindle'+Math.max(0,Math.min(3,step)),.3))this.tierUp()}, // 연쇄가 한 단계 오른다
+ mark(){ // 기록·업적. 여럿이 겹치면 한 번만 울린다
+  if(!this.ac||this.muted||this.ac.currentTime<(this.markAt||0))return
+  this.markAt=this.ac.currentTime+.5
+  if(!this.play('mark',.12))this.tierUp()
+ },
+ buy(){if(!this.play('buy',.3))this.tierUp()}, // 별가루로 얻었다
+ loom(){if(this.play('loom',.42))this.hush(.55,1.6);else this.warn()}, // 최상위 포식자가 나타났다
+ fuse(){if(!this.play('fuse',.36))this.warn()}, // 두 초 뒤 이웃 별이 터진다
+ deny(){ // 기운이 모자라다
+  if(!this.ac||this.muted||this.ac.currentTime<(this.denyAt||0))return
+  this.denyAt=this.ac.currentTime+.35
+  this.play('deny',.3)
+ },
+ ready(){ // 기운이 다 찼다
+  if(!this.ac||this.muted||this.ac.currentTime<(this.readyAt||0))return
+  this.readyAt=this.ac.currentTime+1.5
+  this.play('ready',.13)
+ },
+ clasp(){if(!this.play('clasp',.26,0,undefined,this.jitter(.05)))this.swallow()}, // 천체를 궤도에 붙들었다
+ birth(){this.due=this.play('birth',.36)?0:performance.now()}, // 한 판이 시작된다
+ record(wait){this.play('record',.34,wait)}, // 최고 기록
+ glimpse(){this.play('glimpse',.16)}, // 도감에 하나가 적혔다
+ crown(){if(this.play('crown',.5))this.hush(.25,2.6);else this.rise()}, // 은하 중심을 삼킨다
  rise(){if(!this.play('ascend',.4))this.tierUp()}, // 몸집이나 단계가 바뀌는 큰 상승
  evap(){if(this.play('fade',.38))return;this.tone(420,.9,'sine',.06,38);this.noise(.7,.045)},
- ui(){if(this.play('touch',.2))return;this.tone(560,.08,'sine',.035,760)},
+ ui(){if(this.play('touch',.24,0,undefined,this.jitter(.04))||this.loading)return;this.tone(560,.08,'sine',.035,760)},
  surge(){if(this.play('fling',.32))return;this.tone(150,.5,'sawtooth',.06,880);this.tone(280,.4,'sine',.045,1500,.02);this.noise(.32,.06)}, // 상승 휘익 = 슬링샷 가속
  toggleMute(){this.muted=!this.muted;if(this.master)this.master.gain.value=this.muted?0:0.85;if(this.muted)this.stopAmbient();else if(typeof S!=='undefined'&&S.alive)this.startAmbient();return this.muted}}
 
@@ -4131,7 +4192,7 @@ function checkMassMarks(){
  while(S.markIdx<MASS_MARKS.length&&S.mass>=MASS_MARKS[S.markIdx].m){
   const k=MASS_MARKS[S.markIdx++]
   // 시작 질량은 이미 태양보다 크다. 시작하자마자 진화음을 내지 않는다.
-  if(k.m>1){banner('▲ '+k.n,k.d);AU.tierUp()}
+  if(k.m>1){banner('▲ '+k.n,k.d);AU.mark()}
   S.score+=Math.round(S.mass*0.4)
  }
 }
@@ -4502,7 +4563,7 @@ function pumpMsg(now){
   $('codex').classList.add('on')
   dockMessage($('codex'))
   msgUntil=now+3200; codexT=msgUntil
-  if(!m.resumed)AU.ui()
+  if(!m.resumed)AU.glimpse()
  }
 }
 // ── 배너·힌트 한국어 사전 ──
@@ -4885,7 +4946,7 @@ function stepTear(dt,mouth,hr){
   if(d<b&&d>a*.98&&S.surgeT<=0){
    const rival=o.type==='rival',need=clamp(1.1+.35*Math.log2(Math.max(1,o.mass/S.mass)),1.1,2.6)+(rival?.35:0)
    tear.p+=dt/need;tear.tick-=dt
-   if(tear.tick<=0){tear.tick=.17-.11*Math.min(1,tear.p);AU.tense(tear.p)}
+   if(tear.tick<=0){tear.tick=.34-.18*Math.min(1,tear.p);AU.tense(tear.p)}
    // 조여 들수록 겉이 뜯겨 이쪽으로 흐른다
    const nx=(hole.position.x-o.g.position.x)/(d||1),nz=(hole.position.z-o.g.position.z)/(d||1)
    if((o.tearT=(o.tearT||0)-dt)<=0){o.tearT=(fxLow?.12:.06)*(1.3-tear.p)
@@ -4936,6 +4997,7 @@ function approachTime(o,reach=1.55){
 // 연속 충전의 작은 증가량은 보존하고 발동 경계에서만 표시와 판정을 함께 맞춘다.
 function gainEnergy(amount){
  const next=S.energy+amount
+ if(next>=1-1e-12&&S.energy<1&&S.alive)AU.ready()
  S.energy=next>=1-1e-12 ? 1 : Math.abs(next-.5)<1e-12 ? .5 : next
 }
 function waveCost(){return S.intercept ? .5 : 1}
@@ -5067,7 +5129,7 @@ function updateWarning(dt){
   if(S.signal==='tidal'){S.warnT=.5;AU.warn()}
   else {S.warnT=.36+.1*left;AU.fadeAlert()}
  }
- AU.mood(S.intercept||S.signal==='tidal'?1:danger?.7:0,S.formIdx===2?Math.min(1,.45+.11*Math.max(0,S.tierIdx)):.22*S.formIdx)
+ AU.mood(S.intercept||S.signal==='tidal'?1:danger?.7:0,S.formIdx===2?Math.min(1,.45+.11*Math.max(0,S.tierIdx)):.22*S.formIdx,S.formIdx<2?S.formIdx:Math.min(5,2+Math.max(0,S.tierIdx)),Math.min(1,S.combo/40))
  const alpha=danger ? .18+(quietMotion.matches?0:Math.sin(S.t*10)*.1):0
  // 화면 전체의 넓은 번짐은 한 번만 그리고 짙기만 바꾼다. 그림자를 매 프레임 새로 그리면 휴대폰이 느려진다.
  const shade=String(Math.round(alpha*1000)/1000),vig=$('vig')
@@ -6135,7 +6197,8 @@ if(COARSE)document.body.classList.add('touch') // 터치 기기 = 엄지 탭 영
 // 서지 = 중력 슬링샷 대시(에너지 만충 시 발동, 먹어서 충전). 사냥·회피 양용.
 function doSurge(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지
- if(!S.alive||S.surgeT>0||S.energy<dashCost())return
+ if(!S.alive||S.surgeT>0)return
+ if(S.energy<dashCost()){AU.deny();return}
  chargeSpent++;S.energy=Math.max(0,S.energy-dashCost());S.surgeT=0.9;S.surgeCount=(S.surgeCount||0)+1;learnVerb('dash')
  const st=steer();let dx=st.x,dz=st.z
  if(st.mag<0.05){const vl=Math.hypot(S.vx,S.vz);if(vl>0.2){dx=S.vx/vl;dz=S.vz/vl}else dz=-1} // 입력 없으면 진행방향(정지면 화면 위)
@@ -6230,7 +6293,8 @@ function doFlare(){
 function doWave(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지 // 세 번째 능력 — 중력파. 실제로 병합은 시공간 파동으로 막대한 에너지를 방출하고,
  // 그 파동은 주변 물질의 궤도를 흐트러뜨린다. 위협을 밀어내고 라이벌의 강착을 끊는 용도.
- if(!S.alive||S.surgeT>0||S.energy<waveCost())return
+ if(!S.alive||S.surgeT>0)return
+ if(S.energy<waveCost()){AU.deny();return}
  const cost=waveCost()
  chargeSpent++;S.energy=cost<1?Math.max(0,S.energy-cost):0;S.waveCount=(S.waveCount||0)+1;S.waveUntil=S.t+.5;learnVerb('wave');S.invT=Math.max(S.invT,0.5)
  const hr=rad(S.mass),R=hr*9.5
@@ -6258,7 +6322,8 @@ function doPulse(){
  if(choiceOpen||PAUSE.on||coreFinishing())return                                  // 진화 선택 중 발동 금지 // 두 번째 능력 — 대시(사냥)와 다른 선택지: 수확·탈출
  // 흡수 중이라면 흐름도 함께 당긴다 — 프레임 드래깅은 원반 안쪽 물질을 실제로 끌어당긴다.
  // 흡수를 '보는 것'에서 '개입하는 것'으로 바꾸는 장치(오너: 후반이 무료하다).
- if(!S.alive||S.surgeT>0||S.energy<1)return
+ if(!S.alive||S.surgeT>0)return
+ if(S.energy<1){AU.deny();return}
  chargeSpent++;S.energy=0;S.invT=Math.max(S.invT,0.4);S.pulseCount=(S.pulseCount||0)+1;learnVerb('pull');codexToast('framedrag')
  if(S.feeds.length){for(const f of S.feeds)f.t+=f.dur*0.38   // 진행 중인 모든 흐름을 38% 앞당긴다
   popup(hole.position,trk('STREAMS PULLED'),'#8fd0ff')}
@@ -6691,7 +6756,7 @@ function passTask(i){
  book.ok|=1<<i;book.prog[i]=taskSet(book.rank)[i][1]
  if(book.ok===7){dust+=rankPay(book.rank);rankUp(book);up=true}
  if(!storeEconomy({...levels,_req:book},dust,true))return false
- checkRecords(true);AU.tierUp();return {up}
+ checkRecords(true);AU.buy();return {up}
 }
 const economyReady=()=>portalData||sessionOnly||!!deviceEconomy()
 
@@ -6732,7 +6797,7 @@ function buyItem(id,item){
  const levels=metaGet(),balance=levelBalance(levels)
  if(item.by!=='dust'||item.need>balance||ownedItems(levels).includes(id)||!economyReady())return false
  if(!storeEconomy({...levels,_own:[...ownedItems(levels),id]},balance-item.need,true))return false
- checkRecords(true);AU.tierUp();return true
+ checkRecords(true);AU.buy();return true
 }
 function pickOrigin(id){const levels=metaGet();return economyReady()&&storeEconomy({...levels,_from:id},levelBalance(levels),true)}
 const dashCost=()=>S.from&&S.from.dash||1
@@ -7010,7 +7075,7 @@ const AWARDS={
   if(this.got.has(id))return false
   this.got.add(id);writeRecord('acc_ach',[...this.got].join(','))
   if(silent)return true
-  const a=ACH.find(x=>x.id===id),ak=ACH_KO[id]||[a.n,a.d];banner({en:'★ '+a.n,ko:'★ '+ak[0]},{en:a.d,ko:ak[1]},1);AU.tierUp();return true}   // 업적은 최저 우선순위 — 사건 배너 뒤에 줄 선다(중앙 동시 표시 1개)
+  const a=ACH.find(x=>x.id===id),ak=ACH_KO[id]||[a.n,a.d];banner({en:'★ '+a.n,ko:'★ '+ak[0]},{en:a.d,ko:ak[1]},1);AU.mark();return true}   // 업적은 최저 우선순위 — 사건 배너 뒤에 줄 선다(중앙 동시 표시 1개)
 }
 function checkAch(){ // 자주 불려도 안전(이미 얻은 건 즉시 반환)
  const m=S.mass
@@ -7293,7 +7358,7 @@ function captureBody(o){
  gainEnergy((S.chargeMul||1)*(0.10))
  // 한 번에 여러 개를 잡아도 화면 양옆으로 포획 문구가 넘치지 않게 한 줄로 갱신한다.
  popup(o.g.position,trk('CAPTURED'),'#8fd0ff','capture');codexToast('disk')
- AU.swallow();S.capCount=(S.capCount||0)+1
+ AU.clasp();S.capCount=(S.capCount||0)+1
  return true
 }
 const orbitScale=new THREE.Vector3()
@@ -7415,7 +7480,7 @@ function shockBreakout(){
  const ex=hole.position.x+Math.cos(a0)*dist, ez=hole.position.z+Math.sin(a0)*dist
  pendingBlast={x:ex,z:ez,radius:view*0.28,at:S.t+2}
  blastWarning.position.set(ex,0.2,ez);blastWarning.scale.setScalar(pendingBlast.radius);blastWarning.visible=true
- AU.warn()
+ AU.fuse()
 }
 function detonateShock(q){
  const ex=q.x,ez=q.z
@@ -7919,7 +7984,7 @@ function meetTwins(){
  a.twin=b;b.twin=a
  meet={kind:'twins',a,b,x,z,gap:hr*5.4,turn:rnd(0,6.283),k:0,span:15,glow:0}
  banner({ko:'쌍둥이 블랙홀',en:'TWIN BLACK HOLES'},{ko:'합쳐지기 전에 하나씩 삼키세요',en:'take them one at a time before they merge'},3)
- AU.warn();codexToast('inspiral')
+ AU.loom();codexToast('inspiral')
 }
 const MEETS={system:meetSystem,signal:meetSignal,runaway:meetRunaway,twins:meetTwins,dark:meetDark,gate:meetGate,string:meetString,mirror:meetMirror,white:meetWhite}
 const RIDDLES={dark:'darkmatter',gate:'wormhole',string:'cosmicstring',mirror:'mirror',white:'whitehole'}
@@ -8101,7 +8166,7 @@ function updateEvents(dt){
 let nemesis=null,nemPending=0
 function spawnNemesis(){
  spawnObj('rival',S.mass*1.5);const o=objects[objects.length-1];o.nemesis=true;o.vx=0;o.vz=0;nemesis=o
- banner('☠ APEX PREDATOR','a greater black hole hunts you — outgrow it, then consume it');AU.warn()
+ banner('☠ APEX PREDATOR','a greater black hole hunts you — outgrow it, then consume it');AU.loom()
 }
 function nemesisConsumed(o){
  const gain=o.mass*0.5*mergeEffOf(S.mass)*boonMul('merge'),bonus=Math.round(gain*22)
@@ -8298,7 +8363,7 @@ function begin(waitForInput=false){
  const startRadius=rad(S.mass)
  hole.scale.setScalar(startRadius)
  for(const o of objects)drawOrbitMark(o,canConsume(o),o.type==='rival',startRadius)
- AU.startAmbient();syncPause() // 포털 gameplayStart — 중복 없이(이미 진행 중이면 보내지 않는다)
+ AU.startAmbient();AU.birth();syncPause() // 포털 gameplayStart — 중복 없이(이미 진행 중이면 보내지 않는다)
  document.body.classList.add('playing') // HUD 노출(메뉴에선 숨김)
  $('start').classList.add('off');$('over').classList.add('off');refreshShield();focusFlight();showOnboard()}
 /* ===== 한 번의 생존(2026-10-09) — 초보 봇 26판 중 24판이 2~29초(중앙 11초)에 '먹혀' 끝났다.
@@ -8363,7 +8428,7 @@ function reportLoss(cause,byMass,source,attacker){
  $('retryGoal').textContent=ko?'다음 목표 '+m(S.peak)+' 돌파':'Next: beat '+m(S.peak)
  $('over').scrollTop=0
 }
-function gameOver(cause,byMass,source,attacker){if(!S.alive)return;if(mate)mate.g.visible=false;AU.pursuit(null,false);AU.mood(0,0);clearTurn();S.alive=false;tear=null;tearRing.visible=false;startEnding(cause,source,attacker);clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;AU.stopAmbient();syncGameplay()
+function gameOver(cause,byMass,source,attacker){if(!S.alive)return;if(mate)mate.g.visible=false;AU.pursuit(null,false);AU.mood(0,0);clearTurn();S.alive=false;tear=null;tearRing.visible=false;startEnding(cause,source,attacker);clearSteering();resetCoreResult();showPause(false);hideOnboard();closeChoice();pendingBlast=null;blastWarning.visible=false;if(!AU.bed)AU.stopAmbient();syncGameplay()
  const alreadyPaid=!!S.dustSettlement
  const reward=settleRun()
  refreshShield()
@@ -8382,6 +8447,7 @@ function gameOver(cause,byMass,source,attacker){if(!S.alive)return;if(mate)mate.
  if(cause==='evaporated')AU.evap()
  else if(ending.prey)AU.devour()
  else if(cause!=='collision')AU.boom()
+ if(record)AU.record(1.1)
  $('vig').style.opacity=0
  const title=cause==='collision'?'COLLISION':cause==='tidal'?'TORN APART':cause==='evaporated'?'EVAPORATED':'DEVOURED'
  $('overTitle').textContent=trk(title)
@@ -8543,7 +8609,7 @@ function buyUp(id){
   $('upStreak').textContent=LANG==='ko'?'저장 실패 · 별먼지는 차감되지 않았습니다.':'Save failed. No stardust spent.'
   return false
  }
- AU.tierUp&&AU.tierUp();return true}
+ AU.buy();return true}
 // 판 시작 때 업그레이드를 반영한다(데일리 모디파이어 뒤 — 둘은 곱해진다)
 function applyMetaRun(){
  S.from=curOrigin()
@@ -9004,6 +9070,13 @@ $('startLang').onclick=e=>{e.stopPropagation();setLang(LANG==='ko'?'en':'ko',tru
 function renderSound(){ $('mute').setAttribute('aria-pressed',String(AU.muted)) }
 function toggleSound(){AU.toggleMute();renderSound()}
 renderSound()
+void AU.fetchTape().catch(()=>{AU.bytes=null})
+// 모든 단추는 눌린 소리를 낸다. 멈춰 있는 동안 누른 것은 쌓아 두지 않는다.
+document.addEventListener('click',e=>{
+ if(e.target.closest?.('button')?.id==='mute'||!e.target.closest?.('button,[role=button]'))return
+ if(!AU.ac)AU.unlock()
+ if(AU.ac?.state==='running')AU.ui()
+},true)
 $('mute').onclick=e=>{AU.unlock();toggleSound();returnPointerFocus(e)}
 // 조이스틱을 잡고 있을 때 Android가 생략하는 두 번째 손가락의 클릭만 처리한다.
 for(const button of [$('pauseBtn'),$('mute')]){
