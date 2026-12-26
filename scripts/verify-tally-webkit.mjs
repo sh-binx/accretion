@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url'
 import fs from 'fs'; import path from 'path'
 const { webkit } = createRequire(import.meta.url)('playwright')
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const HOME = 'https://grow-dark.undefined-labs.dev/', PAGES = 'https://sh-binx.github.io/accretion/'
 const results = [], all = []
 const ok = (n,c,x='') => { results.push(!!c); console.log(`${c?'✓':'✗'} ${n}${x!==''?'  '+x:''}`) }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const browser = await webkit.launch()
 const errors = []
-async function session({ size={width:1280,height:720}, touch=false, seed={}, init='', referer, locale='ko-KR' }={}) {
+async function session({ size={width:1280,height:720}, touch=false, seed={}, init='', referer, locale='ko-KR', address=HOME }={}) {
   const ctx = await browser.newContext({ viewport:size, hasTouch:touch, isMobile:touch, locale })
   const sent = []
   await ctx.addInitScript(({ seed }) => { window.__tallyTest = true
@@ -23,14 +24,15 @@ async function session({ size={width:1280,height:720}, touch=false, seed={}, ini
       sent.push({ ...JSON.parse(route.request().postData()), cookie: route.request().headers().cookie })
       return route.fulfill({ status:204 })
     }
-    const file = path.join(ROOT, u.pathname.replace('/accretion/', '') || 'index.html')
-    if (u.origin !== 'https://sh-binx.github.io' || !fs.existsSync(file)) return route.abort()
+    if (!u.href.startsWith(address)) return route.abort()
+    const file = path.join(ROOT, u.pathname.slice(new URL(address).pathname.length) || 'index.html')
+    if (!fs.existsSync(file)) return route.abort()
     return route.fulfill({ path:file })
   })
   const open = async () => {
     const page = await ctx.newPage()
     page.on('pageerror', e => errors.push(e.message))
-    await page.goto('https://sh-binx.github.io/accretion/', { referer })
+    await page.goto(address, { referer })
     await page.waitForFunction(() => PORTAL.loadingDone && !document.getElementById('start').hasAttribute('inert'))
     await sleep(150)
     return page
@@ -44,8 +46,13 @@ const hide = (page, on) => page.evaluate(on => {
 const shiftDays = n => `{const now=Date.now.bind(Date);Date.now=()=>now()+${n}*864e5}`
 
 try {
+  { // 예전 주소로 들어와도 게임이 열리고 똑같이 센다
+    const s = await session({ address:PAGES }); await s.open()
+    ok('예전 주소에서도 열리고 한 번 보낸다', s.sent.length===1 && s.sent[0].seq===1)
+    await s.ctx.close()
+  }
   { // 처음 온 사람의 한 방문
-    const s = await session({ referer:'https://undefined-labs.dev/play/accretion' }), page = await s.open()
+    const s = await session({ referer:'https://undefined-labs.dev/play/grow-dark' }), page = await s.open()
     const [a] = s.sent
     ok('첫 화면이 뜨면 한 번 보낸다', s.sent.length===1 && a.seq===1 && a.n===0 && a.p===0, JSON.stringify(a))
     ok('처음 온 날은 0일째이고 오늘 첫 방문이다', a.d===0 && a.f===1)

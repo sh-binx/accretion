@@ -13,6 +13,8 @@ out=re.sub(r'^<link rel="canonical"[^\n]*\n','',src,flags=re.M)
 out=re.sub(r'^<meta (property="og:[^"]*"|name="twitter:[^"]*")[^\n]*\n','',out,flags=re.M)
 out=re.sub(r'^<(?:link|meta) data-web-app [^\n]*\n','',out,flags=re.M)
 out,cut=re.subn(r'<!-- pages-only -->.*?<!-- /pages-only -->\n','',out,flags=re.S)
+out,host=re.subn(r"^ if\(host==='grow-dark\.undefined-labs\.dev'\)[^\n]*\n",'',out,flags=re.M)
+assert host==1, 'public host line not found'
 assert cut==1 and 'pages-only' not in out and 'undefined-labs.dev' not in out, 'usage tally must not ship to portals'
 assert 'sh-binx.github.io' not in out.split('<script')[0], 'head still references github.io'
 open(sys.argv[2],'w',encoding='utf-8').write(out)
