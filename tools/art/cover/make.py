@@ -2,7 +2,7 @@
 원 둘레의 가는 선은 계산한 강착 원반의 밝기를 굵기로 옮긴 것이다.
 
   uv run --with numpy --with scipy --with pillow python tools/art/cover/make.py <이름> <저장할 PNG>
-  이름: wide(2560x1440) land(1920x1080) port(800x1200) square(800x800)
+  이름: wide(2560x1440) land(1920x1080) port(800x1200) square(800x800) film(1080x1620, 세로 영상 첫 장면)
 """
 import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).parent))
 from hole import *; import letters; from PIL import Image
@@ -15,6 +15,7 @@ def stack(w, s, top, cy, r, pitch):
     return w, s, ((w - wd('GROW', s)) / 2, top), ((w - wd('DARK', s)) / 2, cy - 180 * s), (w / 2, cy), r, pitch
 SET = {'wide': (2560, 1440, wide), 'land': (1920, 1080, wide),
        'port': (800, 1200, lambda: stack(800, 632 / wd('GROW', 1), 128, 776, 350, 6.4)),
+       'film': (1080, 1620, lambda: stack(800, 632 / wd('GROW', 1), 128, 776, 350, 6.4)),
        'square': (800, 800, lambda: stack(800, 470 / wd('GROW', 1), 52, 520, 246, 5.2))}
 W, H, plan = SET[sys.argv[1]]; base, s, grow, dark, (CX, CY), R, pitch = plan()
 SS = 2; w, h = W * SS, H * SS; k = w / base
