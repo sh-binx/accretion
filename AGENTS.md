@@ -1,6 +1,6 @@
 # GROW DARK(저장소 이름 accretion) — 교육형 3D 블랙홀 아케이드
 
-Three.js r128 기반 웹게임. "움직이며 먹고 성장"(Holey.io식 손맛) + **실제 천체물리를 게임 규칙으로**(질량 위계·호킹 복사·조석 파괴·중력 렌징). 파이프라인은 nova-surge `slice3.html`(단일 HTML 빌드) 방식을 재활용. 상세 기획: `accretion-wiki/design/concept.md`.
+Three.js r128 기반 웹게임. "움직이며 먹고 성장"(Holey.io식 손맛) + **실제 천체물리를 게임 규칙으로**(질량 위계·호킹 복사·조석 파괴·중력 렌징). 파이프라인은 nova-surge의 단일 HTML 빌드 방식을 재활용. 상세 기획: `accretion-wiki/design/concept.md`.
 
 # Project knowledge wiki (accretion-wiki)
 
@@ -19,7 +19,7 @@ Three.js r128 기반 웹게임. "움직이며 먹고 성장"(Holey.io식 손맛)
 
 1. **헤드리스 검증은 필수 GL 플래그**: `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`. SwiftShader는 실속도보다 느리니 델타캡 유의(측정용 `__fast` 가속기 패턴 재활용).
 2. **DEV 훅은 `?dev=1` 게이트**: 상태 노출(`window.__slice`류)·강제 스폰·측정 레버는 프로덕션에서 전부 `undefined`여야 함(치팅 방지). 제출 전 실측 확인.
-3. **밸런스·시스템 변경 = 봇 스모크 + 스크린샷 실측**. "고쳤다"는 말만 X — before/after 시각 증거(Playwright 캡처)로 보고.
+3. **밸런스·시스템 변경 = 봇 스모크 + 스크린샷 실측**. "고쳤다"는 말만 X — before/after 시각 증거(ego-browser 캡처)로 보고.
 4. **오너의 같은 지적이 2회 넘으면 국소 패치 중단** — 기저 설계를 첫 원리에서 재검토.
 5. **시장 조사는 검색 요약 말고 1차 출처로 검증** (2026-07-23 교훈 — 검색 요약이 라이브 상태를 오판).
 6. **멀티세션 협업**: 작업 전 `git status`로 미커밋 변경 확인, **git add는 스코프 지정만(전면 -A 금지)**.

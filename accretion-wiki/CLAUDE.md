@@ -28,4 +28,4 @@ Karpathy LLM-wiki 패턴. "위키 = 코드베이스, LLM = 프로그래머". 프
 
 ## 절차
 
-기록 시: 해당 폴더에 페이지 생성/갱신 → `index.md`(신규 링크) + `log.md`(활동 한 줄) 반영. 원본(undefined-studio-wiki)의 표준이 진화하면 project-bootstrap 스킬과 동기.
+기록 시: 해당 폴더에 페이지 생성/갱신 → `index.md`(신규 링크) + `log.md`(활동 한 줄) 반영. 원본(undefined-labs-wiki)의 표준이 진화하면 project-bootstrap 스킬과 동기.
