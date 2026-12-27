@@ -45,10 +45,15 @@ try{
   const gl=renderer.getContext(),read=()=>{render();const c=orbitDisc.value,r=Math.floor(c.z*.8),x=Math.round(c.x-r),y=Math.round(c.y-r),n=r*2,px=new Uint8Array(n*n*4);gl.readPixels(x,y,n,n,gl.RGBA,gl.UNSIGNED_BYTE,px);return {px,n,r}}
   const on=read(),ring=tearRing.visible&&tear&&tear.p>.1;const shown=tearRing.material.visible;tearRing.material.visible=false;const off=read();tearRing.material.visible=shown
   let worst=0;for(let j=0;j<on.n;j++)for(let i=0;i<on.n;i++)if(Math.hypot(i-on.r,j-on.r)<on.r)for(let k=0;k<3;k++){const at=(j*on.n+i)*4+k;worst=Math.max(worst,Math.abs(on.px[at]-off.px[at]))}
-  return {ring,worst,size:on.n}
+  // 조인 몫의 두 끝에서 바로 앞과 바로 뒤의 밝기 차이. 블랙홀에 가린 몫은 잠시 풀고 잰다
+  const u=tearRing.material.uniforms,keep=orbitDisc.value.z,k=u.k.value,at=.9+(u.inner.value-.9)*k*k*(3-2*k),v=new THREE.Vector3(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight
+  const spot=()=>[-.012,.012,k*6.2831853-.012,k*6.2831853+.012].map(e=>{v.set(Math.cos(u.turn.value+e)*at,Math.sin(u.turn.value+e)*at,0);tearRing.localToWorld(v).project(cam);const px=new Uint8Array(4*25);gl.readPixels(Math.round((v.x+1)/2*W)-2,Math.round((v.y+1)/2*H)-2,5,5,gl.RGBA,gl.UNSIGNED_BYTE,px);let m=0;for(let i=0;i<25;i++)m+=px[i*4]+px[i*4+1]+px[i*4+2];return m/75})
+  let lit,dark;orbitDisc.value.z=0;for(const show of [true,false]){tearRing.material.visible=show;orbitDisc.value.z=0;renderer.render(scene,cam);const s=spot();if(show)lit=s;else dark=s}tearRing.material.visible=shown;orbitDisc.value.z=keep
+  return {ring,worst,size:on.n,k,edge:Math.max(...[0,2].map(i=>Math.abs((lit[i+1]-dark[i+1])-(lit[i]-dark[i]))))}
  })
  assert(leak.ring&&leak.size>12,JSON.stringify(leak))
  if(leak.worst>6)bad.push('블랙홀 안에 고리가 비침 '+leak.worst)
+ if(leak.edge>14)bad.push('고리 끝이 잘려 보임 '+leak.edge.toFixed(1))
  assert.deepEqual(bad,[]);assert.deepEqual(errors,[])
- console.log('연쇄 표시 '+SIZES.length*2+'화면, 블랙홀 안 비침 '+leak.worst+' 통과')
+ console.log('연쇄 표시 '+SIZES.length*2+'화면, 블랙홀 안 비침 '+leak.worst+', 고리 끝 단차 '+leak.edge.toFixed(1)+' 통과')
 }finally{await browser.close()}

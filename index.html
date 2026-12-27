@@ -4933,7 +4933,9 @@ const tearRing=(()=>{
    // 바깥의 점선은 머물러야 할 거리, 안쪽의 이중선은 조여 드는 정도다.
    float dash=smoothstep(.34,.42,abs(fract(a*36.)-.5));
    float hold=line(r,.965,1.1)*(1.-dash)*.5*near*(1.-snap);
-   float at=mix(.9,inner,k*k*(3.-2.*k)),full=step(a,k);
+   float at=mix(.9,inner,k*k*(3.-2.*k)),tip=min(.035,k*.45)+1e-4;
+   // 조인 몫은 두 끝이 서서히 사라진다. 뚝 잘린 면은 블랙홀 곁에서 떨어진 조각처럼 보였다. 다 조이면 틈 없이 닫힌다.
+   float full=mix(smoothstep(0.,tip,a)*(1.-smoothstep(k-tip,k,a)),1.,smoothstep(.96,1.,k));
    float soft=exp(-pow(abs(r-at)/(px*9.),1.3));
    float ring=line(r,at,2.1)*mix(.26,1.,full)+line(r,at+px*5.,1.)*full*.5+soft*full*.3;
    vec3 tone=mix(vec3(1.,.9,.74),vec3(.62,.9,1.),smoothstep(.55,1.,k));

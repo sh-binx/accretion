@@ -60,7 +60,7 @@ Travel an expedition of eight stops, clear objectives that change every run, and
 |[탈출](press/current/05-escape.jpg)|더 큰 블랙홀에게 쫓기는 장면|
 |[제트](press/current/06-jet.jpg)|퀘이사의 제트|
 
-12월 26일 v1.3.1의 영어 PC 화면을 WebKit에서 자동 조작으로 찍었다. 다시 찍을 때는 `scripts/capture-stills.mjs`를 쓴다. 장면마다 시작 질량과 단계를 정해 두었으므로 한 판을 이어 찍은 기록이나 사람의 플레이로 소개하지 않는다.
+12월 27일 v1.3.1의 영어 PC 화면을 WebKit에서 자동 조작으로 찍었다. 다시 찍을 때는 `scripts/capture-stills.mjs`를 쓴다. 장면마다 시작 질량과 단계를 정해 두었으므로 한 판을 이어 찍은 기록이나 사람의 플레이로 소개하지 않는다.
 
 [성장 단계 그림](press/current/arc/)은 소개 화면과 글에 쓰는 자료다. [9월 자료](press/archive-20260926/)는 구판 보관용이므로 섞지 않는다.
 
@@ -76,6 +76,7 @@ Travel an expedition of eight stops, clear objectives that change every run, and
 
 - 커버 세 장은 `press/current/cover.jpg`와 같은 그림을 비율마다 원본부터 그렸다. 만드는 코드는 `tools/art/cover/make.py`다.
 - 영상은 첫 프레임이 커버이고 이어서 별, 붕괴, 포식, 추격, 퀘이사 다섯 장면이다. 30fps, 정상 속도이며 음성 트랙과 커서, 덧붙인 글자가 없다.
+- 다시 만들 때는 `node scripts/capture-stills.mjs <폴더> --lang en --shape wide --film`(세로는 `tall`)로 프레임을 찍고 `tools/art/preview.sh`로 잇는다. 세로 첫 장은 `make.py`의 `film`으로 제 크기에 다시 그린다.
 
 ## 원스토어용 그림
 
@@ -86,10 +87,10 @@ Travel an expedition of eight stops, clear objectives that change every run, and
 |그래픽 이미지 1024×578|[feature-1024x578.jpg](press/current/onestore/feature-1024x578.jpg)|
 |대표 아이콘 512×512|[icon-512.png](press/current/onestore/icon-512.png)|
 |스크린샷 1280×720, 여섯 장|[한국어](press/current/onestore/ko/), [영어](press/current/onestore/en/). 02, 04, 05, 03, 06, 01 순서를 권한다|
-|동영상 1280×720, 15.5초|[preview-ko-1280x720.mp4](press/current/onestore/preview-ko-1280x720.mp4). 음성 트랙 없음. 섬네일은 그래픽 이미지를 쓴다|
+|동영상 1280×720, 16.3초|[preview-ko-1280x720.mp4](press/current/onestore/preview-ko-1280x720.mp4). 음성 트랙 없음. 섬네일은 그래픽 이미지를 쓴다|
 
 - 그래픽 이미지와 아이콘은 `tools/art/cover/make.py`의 `feature`, `icon`으로 그린다. 스크린샷과 영상 재료는 `scripts/capture-stills.mjs`로 찍는다(영상은 `--film`).
-- 새로 찍은 그림은 반드시 원본 크기로 연다. 12월 27일에 이 그림을 찍다가 휴대폰 가로 화면에서 연쇄 글과 안내 글이 겹치는 것을 찾았다.
+- 새로 찍은 그림은 반드시 원본 크기로 연다. 12월 27일에 이 그림을 찍다가 휴대폰 가로 화면에서 연쇄 글과 안내 글이 겹치는 것, 조석 고리의 잘린 끝이 블랙홀 곁에서 네모 조각처럼 보이는 것을 찾아 고쳤다. 장면은 찍을 때마다 달라지므로 글끼리 겹친 컷은 다시 찍는다.
 
 ## 소리
 
@@ -105,8 +106,8 @@ shasum -a 256 dist/accretion-submission.zip
 unzip -l dist/accretion-submission.zip
 ```
 
-- 이번 검증 ZIP은 6,263,242바이트, SHA-256은 `e686af1261bed30cf0e201630d402572b73b5d9323e5f3710277df1d13bb8fcb`이다. 다시 묶으면 항목 시각 때문에 해시가 달라질 수 있다.
-- 루트에 `index.html` 3,517,866바이트, `sound.mp3` 3,709,460바이트, `three.min.js` 603,445바이트가 있다. HTML에는 제목 그림, 글꼴과 고지가 들어간다. Pages와 홈 화면 설치용 메타, 이용 집계는 제외한다.
+- 이번 검증 ZIP은 6,263,318바이트, SHA-256은 `a838fa42f038410a28f68e79069d7b8997ccff6c1c51d6673daa3ed5e4f23bb7`이다. 다시 묶으면 항목 시각 때문에 해시가 달라질 수 있다.
+- 루트에 `index.html` 3,518,131바이트, `sound.mp3` 3,709,460바이트, `three.min.js` 603,445바이트가 있다. HTML에는 제목 그림, 글꼴과 고지가 들어간다. Pages와 홈 화면 설치용 메타, 이용 집계는 제외한다.
 - 로컬 호스트에서만 정확한 `dev=1` 인자로 검사 도구가 켜진다. 포털 업로드에는 별도 검사 주소를 넣지 않는다.
 - 패키지 검사 17건을 통과했다. 외부 요청 0건은 로컬 부팅 검사 결과다. 실제 포털은 플랫폼 SDK를 요청한다.
 - 시뮬레이션을 다시 해야 할 때는 해당 변경과 연결되는 항목만 선택한다. 아래 인자는 ZIP을 새 디렉터리에 압축 해제한 경로다.
@@ -118,7 +119,7 @@ unzip -l dist/accretion-submission.zip
 |창 이탈과 복귀|node scripts/verify-portal-progress-webkit.mjs 폴더 --window|
 |계정 이전과 부분 저장 실패|node scripts/verify-portal-progress-webkit.mjs 폴더 --migration|
 |소리와 사건의 연결|node scripts/verify-sound-map-webkit.mjs|
-|연쇄 표시와 안내 글의 자리, 블랙홀 안 비침|node scripts/verify-combo-lane-webkit.mjs 폴더|
+|연쇄 표시와 안내 글의 자리, 블랙홀 안 비침, 조석 고리의 잘린 끝|node scripts/verify-combo-lane-webkit.mjs 폴더|
 |처음부터 은하 중심까지 한 판|node scripts/play-through-webkit.mjs 저장할폴더|
 |중심 흡수 직후 등급과 보상|node scripts/verify-core-ledger-webkit.mjs 폴더|
 
