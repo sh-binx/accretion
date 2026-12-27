@@ -30,3 +30,9 @@ sh scripts/package.sh
 ```
 
 ZIP을 만들고 WebKit에서 실제로 열어 시작과 이동을 확인한다. 출력은 `dist/accretion-submission.zip`이다.
+
+```sh
+NODE_PATH=<playwright가 있는 node_modules> sh scripts/regress.sh <빈 폴더>
+```
+
+WebKit 시험 70개를 모두 돌리고 실패한 것만 알려 준다. 필요한 서버를 켜고 끄며, 부하를 타는 네 개는 따로 돌린다.
