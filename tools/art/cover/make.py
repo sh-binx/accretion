@@ -3,6 +3,7 @@
 
   uv run --with numpy --with scipy --with pillow python tools/art/cover/make.py <이름> <저장할 PNG>
   이름: wide(2560x1440) land(1920x1080) port(800x1200) square(800x800) film(1080x1620, 세로 영상 첫 장면)
+        feature(1024x578, 원스토어 그래픽 이미지) icon(512x512, 스토어 아이콘. 작게 줄어도 제목이 읽히게 글자를 키우고 원 아래를 자른다)
 """
 import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).parent))
 from hole import *; import letters; from PIL import Image
@@ -14,6 +15,7 @@ def wide():
 def stack(w, s, top, cy, r, pitch):
     return w, s, ((w - wd('GROW', s)) / 2, top), ((w - wd('DARK', s)) / 2, cy - 180 * s), (w / 2, cy), r, pitch
 SET = {'wide': (2560, 1440, wide), 'land': (1920, 1080, wide),
+       'feature': (1024, 578, wide), 'icon': (512, 512, lambda: stack(800, 600 / wd('GROW', 1), 44, 560, 322, 7.2)),
        'port': (800, 1200, lambda: stack(800, 632 / wd('GROW', 1), 128, 776, 350, 6.4)),
        'film': (1080, 1620, lambda: stack(800, 632 / wd('GROW', 1), 128, 776, 350, 6.4)),
        'square': (800, 800, lambda: stack(800, 470 / wd('GROW', 1), 52, 520, 246, 5.2))}

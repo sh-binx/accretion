@@ -407,7 +407,7 @@ body:not(.playing) :is(#hud,#massbar,#right,#apex,#combo,#banner,#codex){visibil
 #massbar #drain.intercept{color:#ffb8a4;font-weight:750;text-shadow:0 1px 5px #000}
 #surge #actWave.counter[aria-disabled="false"]{--disk:var(--ring);--lamp:#ff7a2e}
 #massbar .t{font-size:11px;letter-spacing:0;color:var(--muted);margin:5px 0 0;text-align:left}
-#combo{top:calc(80px + var(--safe-top));font-size:24px;color:var(--paper);text-shadow:0 1px 3px #030914,0 0 6px #030914;font-weight:600;letter-spacing:-.06em}
+#combo{top:calc(84px + var(--safe-top));font-size:24px;color:var(--paper);text-shadow:0 1px 3px #030914,0 0 6px #030914;font-weight:600;letter-spacing:-.06em}
 #combo .cl{font-family:var(--sans);font-size:12px;letter-spacing:0;color:var(--paper);font-weight:500}
 #combo.up .cl{animation:none}
 #banner .b{font-size:13px;letter-spacing:0;color:#ffd99c;font-weight:750}
@@ -1175,6 +1175,7 @@ body.low-view.touch #apex.steering~#bearing.on~.pop.graze{
 @media(max-height:500px){
  body.playing #combo{display:flex;align-items:center;gap:8px;top:calc(71px + var(--safe-top));font-size:16px}
  body.playing #combo .cl{margin:0;font-size:11px}
+ body.playing:not(.low-view) #combo{top:calc(87px + var(--safe-top))} /* 목표 줄이 18px에서 시작하는 높이에서는 그 아래 안내까지 비켜 준다 */
  body.short-view.playing #combo{top:calc(68px + var(--safe-top));font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){
@@ -4923,9 +4924,9 @@ function tidalDrain(depth){return .22+.85*depth}
 let tear=null
 const tearRing=(()=>{
  const m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
-  uniforms:{k:{value:0},near:{value:0},inner:{value:.5},px:{value:.01},turn:{value:0},snap:{value:0}},
+  uniforms:{k:{value:0},near:{value:0},inner:{value:.5},px:{value:.01},turn:{value:0},snap:{value:0},orbitDisc},
   vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec2 q;uniform float k,near,inner,px,turn,snap;
+  fragmentShader:`varying vec2 q;uniform float k,near,inner,px,turn,snap;uniform vec3 orbitDisc;
   float line(float r,float at,float w){return smoothstep(w*px,0.,abs(r-at)-w*px*.5);}
   void main(){
    float r=length(q),a=mod(atan(q.y,q.x)-turn,6.2831853)/6.2831853;
@@ -4938,6 +4939,8 @@ const tearRing=(()=>{
    vec3 tone=mix(vec3(1.,.9,.74),vec3(.62,.9,1.),smoothstep(.55,1.,k));
    float out_=mix(inner,1.,snap),burst=(line(r,out_,3.2)+exp(-abs(r-out_)/(px*14.))*.5)*(1.-snap)*step(.001,snap);
    float v=hold+ring*step(.002,k)*(1.-step(.001,snap))+burst;
+   // 조인 몫은 나를 향한 쪽에서 시작한다. 그 끝이 내 블랙홀 안에 네모나게 비치지 않게 뒤로 숨긴다.
+   if(orbitDisc.z>0.)v*=smoothstep(orbitDisc.z*.99,orbitDisc.z*1.07,distance(gl_FragCoord.xy,orbitDisc.xy));
    gl_FragColor=vec4(mix(tone,vec3(.74,.95,1.),step(.001,snap)),min(1.,v));
   }`}))
  m.rotation.x=-Math.PI/2;m.renderOrder=9;m.visible=false;m.frustumCulled=false;scene.add(m);return m
