@@ -1477,7 +1477,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  #voyGoals{gap:0;margin-top:3px}
  #voyGo{margin-top:2px}
 }
-@media(max-width:539px),(max-width:699px) and (min-height:561px){
+@media(max-width:539px),(max-width:699px) and (min-height:561px),(max-aspect-ratio:1/1){
  #voyage:not(.off){grid-template-columns:100%;grid-template-rows:auto minmax(196px,1fr) minmax(0,auto) auto}
  #voyLog{order:2;margin-top:10px}
  #voyRule{margin-top:9px;padding:6px 0}
@@ -9213,9 +9213,9 @@ function queueView(){
   viewFrame=0
   const next=readView(),resized=next.w!==view.w||next.h!==view.h
   if(!resized&&next.x===view.x&&next.y===view.y)return
-  // 가로와 세로가 바뀌면 손가락 아래의 단추와 조이스틱 원점은 더 이상 유효하지 않다.
+  // 가로와 세로가 바뀌거나 폴더블을 접고 펴면 손가락 아래의 단추와 조이스틱 원점은 더 이상 유효하지 않다.
   // 주소창이나 키보드로 높이만 달라질 때는 같은 방향의 조작을 유지한다.
-  if((next.w>next.h)!==(view.w>view.h))cancelRotatedTouches()
+  if((next.w>next.h)!==(view.w>view.h)||Math.abs(next.w-view.w)>view.w*.1)cancelRotatedTouches()
   view=next
   applyView(view)
   if(resized){
@@ -9233,9 +9233,10 @@ addEventListener('orientationchange',()=>{
  cancelRotatedTouches()
  queueView();setTimeout(queueView,120)
 })
-// 운영판의 세로 플레이를 유지한다. 탭 숨김·수동·결과 정지는 별도로 합성한다.
+// 휴대폰은 가로로만 플레이한다. 거의 정사각형인 폴더블 안쪽 화면은 어느 쪽으로 들어도 막지 않는다.
+// 탭 숨김·수동·결과 정지는 별도로 합성한다.
 let orientPaused=false
-function checkOrient(){const need=false
+function checkOrient(){const need=COARSE&&innerWidth<innerHeight*.85
  $('rotate').classList.toggle('on',need);orientPaused=need;PAUSE.orient=need;syncPause()}
 checkOrient()
 

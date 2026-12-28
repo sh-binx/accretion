@@ -9,7 +9,7 @@ const out=process.argv[3]
 if(out)await mkdir(out,{recursive:true})
 const browser=await webkit.launch()
 try{
- for(const [lang,width,height] of [['ko',320,568],['en',568,320],['ko',844,390],['en',390,844],['ko',1440,900]]){
+ for(const [lang,width,height] of [['en',568,320],['ko',844,390],['ko',1440,900]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

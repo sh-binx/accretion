@@ -9,7 +9,7 @@ const browser=await webkit.launch()
 const out=process.env.ACC_SHOTS
 if(out)mkdirSync(out,{recursive:true})
 try{
- for(const [width,height,lang] of [[844,390,'ko'],[568,320,'en'],[320,568,'ko'],[390,844,'en']]){
+ for(const [width,height,lang] of [[844,390,'ko'],[568,320,'en']]){
   const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

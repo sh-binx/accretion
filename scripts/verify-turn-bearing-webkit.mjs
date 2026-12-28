@@ -7,7 +7,7 @@ const root=resolve(process.argv[2]||'dist/portal')
 const browser=await webkit.launch()
 const errors=[],misses=[]
 try{
- for(const [width,height,lang] of [[390,844,'ko'],[844,390,'en'],[1280,720,'ko']]){
+ for(const [width,height,lang] of [[844,390,'en'],[1280,720,'ko']]){
   const page=await browser.newPage({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000})
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>{

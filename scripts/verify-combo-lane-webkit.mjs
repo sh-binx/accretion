@@ -6,7 +6,7 @@ import {existsSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 const {webkit}=createRequire(import.meta.url)('playwright')
 const root=resolve(process.argv[2]||'dist/portal'),base='http://127.0.0.1:3041/'
-const SIZES=[[568,320],[640,360],[667,375],[740,360],[800,441],[800,450],[844,390],[853,480],[880,495],[915,412],[932,430],[960,440],[390,844],[360,640],[1024,768]]
+const SIZES=[[568,320],[640,360],[667,375],[740,360],[800,441],[800,450],[844,390],[853,480],[880,495],[915,412],[932,430],[960,440],[1024,768]]
 const browser=await webkit.launch(),errors=[],bad=[]
 async function open(width,height,lang){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),page=await context.newPage()

@@ -9,7 +9,7 @@ if(out)mkdirSync(out,{recursive:true})
 const b=await webkit.launch()
 const results=[]
 try{
- for(const [width,height,deviceScaleFactor] of [[880,411,1],[390,844,2],[1280,720,1]]){
+ for(const [width,height,deviceScaleFactor] of [[880,411,1],[1280,720,1]]){
  const p=await b.newPage({viewport:{width,height},deviceScaleFactor,isMobile:width<1000,hasTouch:true,reducedMotion:'reduce'})
  const base='http://127.0.0.1:3040/'
  const errors=[]

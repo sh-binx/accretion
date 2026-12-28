@@ -133,7 +133,7 @@ try{
  await page.close()
  // 10. 가장 긴 문장도 화면 안에서 잘리거나 버튼을 덮지 않는다
  const over=[]
- for(const lang of ['ko','en'])for(const size of [[844,390],[667,375],[568,320],[393,852],[360,640],[768,1024]]){
+ for(const lang of ['ko','en'])for(const size of [[844,390],[667,375],[568,320]]){
   const view=await open(size,lang)
   over.push(...await view.evaluate(async size=>{
    await document.fonts.ready

@@ -8,7 +8,7 @@ const root=resolve(process.argv[2]||'dist/portal'),out=process.argv[3]
 if(out)await mkdir(out,{recursive:true})
 const browser=await webkit.launch()
 try{
- for(const [width,height,lang,touch] of [[667,274,'en',true],[568,320,'en',true],[320,568,'en',true],[320,568,'ko',true],[390,844,'en',true],[844,390,'ko',true],[720,450,'en',false],[1440,900,'ko',false]]){
+ for(const [width,height,lang,touch] of [[667,274,'en',true],[568,320,'en',true],[844,390,'ko',true],[720,450,'en',false],[1440,900,'ko',false]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

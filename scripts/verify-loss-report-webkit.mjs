@@ -99,7 +99,7 @@ try{
   assert(!await page.locator('#surge').isVisible(),'결과창 뒤 기술 버튼 잔류')
   assert.equal(await page.locator('.pop').count(),0,'마지막 질량 수치가 결과 위에 남음')
   await page.evaluate(()=>document.fonts.ready.then(()=>true))
-  for(const [width,height] of [[568,320],[320,568],[844,390]]){
+  for(const [width,height] of [[568,320],[844,390]]){
    await page.setViewportSize({width,height})
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))))
    const clipped=await page.evaluate(()=>['over','overMsg','overTitle','retryGoal','retryBtn'].filter(id=>{

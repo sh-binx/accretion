@@ -8,7 +8,7 @@ const out=process.argv[2]
 if(out)mkdirSync(out,{recursive:true})
 const browser=await webkit.launch()
 try{
- for(const [width,height] of [[1280,720],[844,390],[390,844]]){
+ for(const [width,height] of [[1280,720],[844,390]]){
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,isMobile:width<1000,reducedMotion:'reduce'})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

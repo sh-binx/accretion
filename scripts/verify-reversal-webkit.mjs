@@ -55,7 +55,7 @@ try{
   return results
  })
  // 시작 0.9초에 중앙 위쪽 행성과 이동 안내가 겹쳤던 구도.
- for(const [width,height] of [[1280,720],[667,375],[320,568],[390,844]]){
+ for(const [width,height] of [[1280,720],[667,375]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(([w,h])=>view.w===w&&view.h===h,[width,height])
   const valid=await page.evaluate(()=>{
