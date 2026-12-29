@@ -43,7 +43,7 @@ try {
   const tap = async sel => { const q = await at(sel); if (!q) return false; await touch('touchStart', [{ ...q, id: 5 }]); await wait(70); await touch('touchEnd', []); return true }
   await ev(() => { window.__fr = 0; const f = () => { window.__fr++; requestAnimationFrame(f) }; f() })
   for (let i = 0; i < 40; i++) { if (await ev(() => typeof S !== 'undefined' && !document.getElementById('start').hasAttribute('inert')).catch(() => false)) break; await wait(500) }
-  const size = await ev(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, portal: PORTAL.kind, sdk: !!PORTAL.sdk })); say('첫 화면', size); shot('title')
+  const size = await ev(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, portal: PORTAL.kind, sdk: !!PORTAL.sdk })); say('첫 화면', size); shot('title'); say('등급 표시', await ev(() => ({ 보임: !!document.getElementById('rating'), 나라: PORTAL.sdk?.user?.systemInfo?.countryCode || '', 시간대: Intl.DateTimeFormat().resolvedOptions().timeZone })))
   say('시작 누름', { ok: await tap('#startBtn') }); await wait(1500); shot('onboard')
   if (await at('#obGo')) { await wait(2500); say('안내 넘김', { ok: await tap('#obGo') }) }
   const read = () => ev(() => {
@@ -71,14 +71,25 @@ try {
     const D = o => Math.hypot(o.x, o.z), danger = s.objs.filter(o => !o.e && (o.t === 'rival' || o.m > s.m)).map(o => ({ ...o, d: D(o) })).sort((a, b) => a.d - b.d), near = danger[0]
     const food = s.objs.filter(o => o.e).map(o => ({ ...o, d: D(o) })).filter(o => !danger.some(q => q.d < o.d + 4 && Math.hypot(q.x - o.x, q.z - o.z) < s.r * 3 + 4)).sort((a, b) => a.d / (1 + Math.sqrt(a.m / s.m) * 2) - b.d / (1 + Math.sqrt(b.m / s.m) * 2))[0]
     let dx, dz, use = null
-    if (near && near.d < s.r * 7 + 6) { dx = dz = 0; for (const q of danger.slice(0, 4)) { const w = 1 / Math.max(1, q.d) ** 2; dx -= q.x * w; dz -= q.z * w } if (near.d < s.r * 3.2 + 3) use = s.en >= 1 ? '#actWave' : s.en >= .5 ? '#actDash' : null }
+    if (s.tier >= 3 && s.form === 2 && s.core) {
+      // 퀘이사부터는 은하 중심으로 간다. 앞을 막는 큰 천체는 옆으로 비켜 가고, 붙으면 중력파와 대시로 뗀다.
+      const L = D(s.core) || 1; dx = s.core.x / L; dz = s.core.z / L
+      for (const q of danger.slice(0, 5)) {
+        const room = s.r * 5 + 8, gap = Math.max(.5, q.d); if (gap > room) continue
+        const w = (1 - gap / room) * 2.6, ux = q.x / gap, uz = q.z / gap, side = dx * uz - dz * ux > 0 ? 1 : -1
+        dx += -ux * w * .7 + uz * side * w * .6; dz += -uz * w * .7 - ux * side * w * .6
+      }
+      if (near && near.d < s.r * 3.6 + 4 && s.en >= .5) use = '#actWave'
+      else if (s.jets && s.en >= 1) use = '#actFlare'
+      else if (near && near.d < s.r * 4 + 5) use = '#actDash'
+    } else if (near && near.d < s.r * 7 + 6) { dx = dz = 0; for (const q of danger.slice(0, 4)) { const w = 1 / Math.max(1, q.d) ** 2; dx -= q.x * w; dz -= q.z * w } if (near.d < s.r * 3.2 + 3) use = s.en >= 1 ? '#actWave' : s.en >= .5 ? '#actDash' : null }
     else if (s.tier >= 3 && s.form === 2 && s.core) { dx = s.core.x; dz = s.core.z; if (s.jets && s.en >= 1 && Math.random() < .1) use = '#actFlare' }
     else if (food) { dx = food.x + food.vx * .3; dz = food.z + food.vz * .3; if (s.en >= 1 && Math.random() < .12) use = '#actPulse' }
     else { dx = Math.cos(now / 9000); dz = Math.sin(now / 9000) }
     if (s.core && s.tier < 3 && s.core.seen && D(s.core) < s.core.lim + s.r * 6 + 12) { dx = -s.core.x; dz = -s.core.z }
-    await steer(dx, dz); if (use && now - lastTap > 900) { lastTap = now; await skill(use) }
+    await steer(dx, dz); if (use && now - lastTap > (use === '#actWave' ? 250 : 900)) { lastTap = now; await skill(use) }
     await wait(60)
   }
-  await lift(); say('마침', { 끝까지: won, 판: runs + 1, 분: +((Date.now() - T0) / 60000).toFixed(1), 초당프레임: fps, 오류: [...new Set(errs)] })
+  await lift(); say('이어서', await read().then(s => ({ alive: s.alive, over: s.over, m: Math.round(s.m), t: +s.t.toFixed(1) }))); say('마침', { 끝까지: won, 판: runs + 1, 분: +((Date.now() - T0) / 60000).toFixed(1), 초당프레임: fps, 오류: [...new Set(errs)] })
 } catch (e) { errs.push(e.message); say('멈춤', { 오류: e.message.slice(0, 300) }); shot('stop') } finally { fs.writeFileSync(`${OUT}/log.json`, JSON.stringify(log, null, 1)); try { ws?.close() } catch {} await undo() }
 process.exit(won && !errs.length ? 0 : 1)
