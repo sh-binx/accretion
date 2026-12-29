@@ -28,7 +28,7 @@ Once you become a black hole, hold prey in orbit to feed over time. Drag a body 
 
 Travel an expedition of eight stops, clear objectives that change every run, and play with five open questions of physics, from dark matter to linked wormholes. Fill a 47-entry codex, earn 37 achievements, and spend stardust on upgrades and new starting stars.
 
-**Controls** — Steer with WASD or the arrow keys. Space dashes, Shift pulls on release and E sends out a wave. Hold C to bank prey after becoming a black hole. Press F to fire jets as a quasar. On touchscreens, drag to steer and use a second finger for abilities. Play in portrait or landscape.
+**Controls** — Steer with WASD or the arrow keys. Space dashes, Shift pulls on release and E sends out a wave. Hold C to bank prey after becoming a black hole. Press F to fire jets as a quasar. On touchscreens, drag to steer and use a second finger for abilities. Play in landscape on phones.
 
 ## 조작과 진행
 
