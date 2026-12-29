@@ -59,6 +59,18 @@ try{
  const again=async s=>{await s.frame.evaluate(()=>{gameOver('evap')});await sleep(1500);await s.frame.evaluate(()=>$('retryBtn').click())}
  // 묶음마다 창이 따로라 셋씩 함께 돌린다
  const jobs=[
+ ...[[914,412],[780,360],[768,676]].map(([width,height])=>async()=>{
+  // 앱의 손잡이 자리(오른쪽 38, 위 17~57)를 점수와 닫기 단추가 비켜 간다
+  const s=await session({size:{width,height}}),under=ids=>s.frame.evaluate(ids=>ids.filter(id=>{const q=$(id).getBoundingClientRect();return !q.width||q.right>innerWidth-38&&q.top<57&&q.bottom>17||q.left<0}),ids)
+  const shut=[]
+  for(const [menu,close] of [['upScreen','upClose'],['originScreen','oriClose'],['taskScreen','taskClose'],['voyage','voyClose'],['codexScreen','codexClose']]){
+   await s.frame.evaluate(m=>{$(m).showModal();$(m).classList.remove('off')},menu);await sleep(120);shut.push(...await under([close]));await s.frame.evaluate(m=>$(m).close(),menu);await sleep(60)
+  }
+  await play(s);shut.push(...await under(['right','sval','tval','pval']))
+  const clear=await s.frame.evaluate(()=>{const a=$('right').getBoundingClientRect(),b=$('massbar').getBoundingClientRect();return a.left>=b.right||a.top>=b.bottom||a.bottom<=b.top})
+  ok(`앱의 손잡이가 점수와 닫기 단추를 가리지 않는다 ${width}×${height}`,!shut.length&&clear,shut.join(' ')+(clear?'':' 막대와 겹침'))
+  await s.ctx.close()
+ }),
  async()=>{
  {const s=await session({config:{ringerSilent:true}}),log=(await s.log()).map(x=>x.a),b=await state(s)
   ok('초기화를 먼저 하고 로딩을 알린 뒤 한 번만 시작한다',log[0]==='core.getConfig'&&log.indexOf('core.loadingProgress')<log.indexOf('core.ready')&&log.filter(x=>x==='core.ready').length===1,log.filter(x=>x!=='analytics.report').join(' '))

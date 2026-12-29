@@ -8,6 +8,11 @@
  const root=document.documentElement
  PORTAL.kind='one';renderFullscreen()
 
+ // 앱이 오른쪽 위에 띄우는 손잡이(휴대폰에서 잰 값: 폭 38, 위에서 17~57)에 점수와 닫기 단추가 가리지 않게 왼쪽으로 옮긴다.
+ const dodge=document.createElement('style')
+ dodge.textContent='body{--handle:max(var(--edge-right),44px)}#right{right:var(--handle)}#upClose,#oriClose,#taskClose,#voyClose,#codexClose{margin-right:calc(var(--handle) - var(--edge-right))}'
+ document.head.append(dodge)
+
  // 이 주소의 게임은 원스토어 앱 안에서만 한다. 앱이 확인될 때까지 덮어 두고, 앱이 아니면 안내만 보여 준다.
  // 모달로 열어 뒤의 단추와 글쇠도 함께 막는다. 앱 안에서는 앱의 로딩 화면이 이 위를 가린다.
  const gate=document.createElement('dialog')
