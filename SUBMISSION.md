@@ -2,7 +2,7 @@
 
 **2026년 12월 30일 · v1.3.1 · 제출 후보**
 
-소개문, 커버, 플레이 컷, 미리보기 영상은 모두 이 판이다. 아직 어느 포털에도 올리지 않았다. 심사 결과와 실제 광고·저장 동작은 올린 뒤 그 채널에서 확인해야 한다.
+소개문, 커버, 플레이 컷, 미리보기 영상은 모두 이 판이다. 12월 30일에 CrazyGames에 냈고 심사를 기다린다(Game ID 289593). 실제 광고와 계정 저장은 공개된 뒤 그 채널에서 확인해야 한다.
 
 ## 게임 소개
 
@@ -74,6 +74,7 @@ Travel an expedition of eight stops, clear objectives that change every run, and
 |세로|[800×1200](press/current/crazygames/cover-800x1200.png)|[1080×1620 · 16.3초](press/current/crazygames/preview-portrait.mp4)|
 |정사각|[800×800](press/current/crazygames/cover-800x800.png)|해당 없음|
 
+- 왼쪽 위에는 「New」 같은 딱지가 붙는다. 너비×높이로 가로 41×21%, 세로 41×11%, 정사각 36×31%다(12월 30일 제출 화면에서 잼). 제목은 이 자리를 비운다.
 - 커버 세 장은 `press/current/cover.jpg`와 같은 그림을 비율마다 원본부터 그렸다. 만드는 코드는 `tools/art/cover/make.py`다.
 - 영상은 첫 프레임이 커버이고 이어서 별, 붕괴, 포식, 추격, 퀘이사 다섯 장면이다. 30fps, 정상 속도이며 음성 트랙과 커서, 덧붙인 글자가 없다.
 - 다시 만들 때는 `node scripts/capture-stills.mjs <폴더> --lang en --shape wide --film`(세로는 `tall`)로 프레임을 찍고 `tools/art/preview.sh`로 잇는다. 세로 첫 장은 `make.py`의 `film`으로 제 크기에 다시 그린다.

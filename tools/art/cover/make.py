@@ -12,13 +12,15 @@ wd = lambda t, s: letters.measure(t)[2] * s
 def wide():
     s = .88; full = wd('GROW DARK', s); d = wd('DARK', s); x = 62 + full - d
     return 1600, s, (62, 450 - 180 * s), (x, 450 - 180 * s), (x + d / 2, 450), 378, 6.4
-def stack(w, s, top, cy, r, pitch):
-    return w, s, ((w - wd('GROW', s)) / 2, top), ((w - wd('DARK', s)) / 2, cy - 180 * s), (w / 2, cy), r, pitch
+def stack(w, s, top, cy, r, pitch, cx=None):  # cx: 글자와 원의 가운데 줄. 비우면 그림 가운데
+    c = w / 2 if cx is None else cx
+    return w, s, (c - wd('GROW', s) / 2, top), (c - wd('DARK', s) / 2, cy - 180 * s), (c, cy), r, pitch
 SET = {'wide': (2560, 1440, wide), 'land': (1920, 1080, wide),
        'feature': (1024, 578, wide), 'icon': (512, 512, lambda: stack(800, 600 / wd('GROW', 1), 44, 560, 322, 7.2)),
        'port': (800, 1200, lambda: stack(800, 632 / wd('GROW', 1), 128, 776, 350, 6.4)),
        'film': (1080, 1620, lambda: stack(800, 632 / wd('GROW', 1), 128, 776, 350, 6.4)),
-       'square': (800, 800, lambda: stack(800, 470 / wd('GROW', 1), 52, 520, 246, 5.2))}
+       # 정사각은 왼쪽 위 36×31%에 「New」 같은 딱지가 붙으므로 제목을 오른쪽으로 비켜 놓는다
+       'square': (800, 800, lambda: stack(800, 452 / wd('GROW', 1), 54, 512, 236, 5.2, cx=528))}
 W, H, plan = SET[sys.argv[1]]; base, s, grow, dark, (CX, CY), R, pitch = plan()
 SS = 2; w, h = W * SS, H * SS; k = w / base
 X, Y = np.meshgrid((np.arange(w) + .5) / k, (np.arange(h) + .5) / k); M = R / BC
