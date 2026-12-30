@@ -4204,7 +4204,7 @@ const portalReady=PORTAL.init()
 /* ===== 한국 이용등급 표시 =====
  * 게임산업진흥에 관한 법률 제33조. 한국에서 접속하면 첫 화면에 5초, 그 뒤 1시간마다 5초 보여 준다.
  * 마크는 게임물관리위원회가 배포한 것이다. 등급분류번호는 위원회 조회에 오른 번호를 그대로 넣는다. */
-const RATING_NO=''
+const RATING_NO='ONIA-SG-261229-0020'
 function inKorea(){
  let c='';try{c=PORTAL.sdk?.user?.systemInfo?.countryCode||''}catch(e){}
  if(c)return c.toUpperCase()==='KR'
@@ -4408,7 +4408,7 @@ function popup(worldPos,txt,color,group){if(onbT)return // 인트로 중엔 팝�
  }
  // 콤보 숫자 밑에서 떠오르게 한다. 떠오르는 동안 닿지 않을 만큼 띄운다.
  const cb=$('combo')
- if(cb&&parseFloat(getComputedStyle(cb).opacity)>.05){
+ if(comboOn()){ // 표시가 막 나타나는 중이어도 자리를 비켜 준다
   const r=placed(cb),low=r.bottom+22
   if(r.width&&px+pad>r.left&&px-pad<r.right&&py<low&&py>r.top-14)py=low
  }
