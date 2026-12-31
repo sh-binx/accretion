@@ -7,7 +7,7 @@ const browser=await webkit.launch()
 const root=resolve(process.argv[2]||'dist/portal')
 const failures=[]
 try{
- for(const [lang,width,height,action] of [['ko',568,320,'jet'],['en',844,390,'wave'],['ko',320,568,'wave'],['en',390,844,'jet'],['en',320,568,'wave'],['en',568,320,'jet'],['ko',1280,720,'wave']]){
+ for(const [lang,width,height,action] of [['ko',568,320,'jet'],['en',844,390,'wave'],['en',568,320,'jet'],['ko',1280,720,'wave']]){
   const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.name))

@@ -142,7 +142,7 @@ try{
 
  // 8. 배치: 표식 겹침·잘림·작은 글자·작은 단추 없음
  const problems=[]
- for(const lang of ['ko','en'])for(const size of [[320,568],[375,667],[430,932],[568,320],[667,375],[821,462],[844,390],[907,510],[1024,768],[1440,900]]){
+ for(const lang of ['ko','en'])for(const size of [[568,320],[667,375],[821,462],[844,390],[907,510],[678,466],[951,669],[749,832],[832,749],[1024,768],[1440,900]]){
   page=await open(size,{acc_up:JSON.stringify({_dust:120,_log:0b111111111111111111111111,_logBest:[812,41,133,21,9,12,2,4.4e6]})},lang)
   for(const voy of [3,6,7]){
    await page.evaluate(i=>openVoyage($('startVoyage'),i),voy)
@@ -172,5 +172,5 @@ try{
   assert.deepEqual(page.failures,[]);await page.context().close()
  }
  assert.deepEqual(problems,[])
- console.log('원정 확인 통과: 이어받기·규칙·별 조건·지급 한 번·은하 중심·비정상 값·저장 실패·다른 창·배치 60')
+ console.log('원정 확인 통과: 이어받기·규칙·별 조건·지급 한 번·은하 중심·비정상 값·저장 실패·다른 창·배치 66')
 }finally{await browser.close()}

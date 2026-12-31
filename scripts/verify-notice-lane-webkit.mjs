@@ -4,7 +4,7 @@ import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
 const {webkit}=createRequire(import.meta.url)('playwright')
 const root=resolve(process.argv[2]||'dist/portal'),base='http://127.0.0.1:3040/index.html'
-const SIZES=[[393,852,1],[360,640,1],[320,568,1],[768,1024,1],[1024,1366,1],[844,390,1],[667,375,1],[568,320,1],[844,390,0],[667,375,0],[800,450,0],[1280,720,0]]
+const SIZES=[[844,390,1],[667,375,1],[568,320,1],[844,390,0],[667,375,0],[800,450,0],[1280,720,0]]
 const browser=await webkit.launch(),errors=[]
 try{
  for(const lang of ['ko','en'])for(const [width,height,touch] of SIZES){

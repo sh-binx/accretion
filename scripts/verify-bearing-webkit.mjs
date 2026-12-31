@@ -52,7 +52,7 @@ try{
    }
   }
  })
- for(const [width,height] of [[320,568],[360,740],[390,844],[430,932],[568,320],[667,375],[740,360],[844,390]]){
+ for(const [width,height] of [[568,320],[667,375],[740,360],[844,390]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(w=>view.w===w,width)
   for(const lang of ['ko','en'])for(const mass of [600,18000]){

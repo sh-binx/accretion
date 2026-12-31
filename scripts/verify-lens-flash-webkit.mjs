@@ -8,7 +8,7 @@ const root=resolve(process.argv[2]||'dist/portal')
 const browser=await webkit.launch()
 const rows=[],scenes=[]
 try{
- for(const [width,height] of [[540,810],[844,390]]){
+ for(const [width,height] of [[844,390]]){
   const page=await browser.newPage({viewport:{width,height}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

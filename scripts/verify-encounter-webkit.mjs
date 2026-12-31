@@ -210,7 +210,7 @@ try{
  console.log('회수·중력파 만료 시 자원 보존과 유효 시간 내 발동 통과')
  // 충전량과 시간은 별개다. 충전할 때, 돌진할 때, 놓친 다음의 안내를 비교한다.
  for(const lang of ['ko','en']){
-  for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[1440,900]]){
+  for(const [width,height] of [[568,320],[844,390],[1440,900]]){
    await page.setViewportSize({width,height})
    const info=await page.evaluate(lang=>{
     setLang(lang,false);view=readView();applyView(view);applyCameraView();window.recoil()

@@ -5,7 +5,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const browser=await webkit.launch()
 try{
  const results=[]
- for(const [width,height,lang] of [[320,568,'ko'],[568,320,'en'],[844,390,'ko']]){
+ for(const [width,height,lang] of [[568,320,'en'],[844,390,'ko']]){
   const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

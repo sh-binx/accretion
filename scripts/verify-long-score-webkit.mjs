@@ -7,7 +7,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const root=resolve(process.argv[2]||'dist/portal'),origin='http://127.0.0.1:3040'
 const browser=await webkit.launch(),faults=[]
 try{
- await Promise.all([[1280,720],[844,390],[667,375],[390,844],[320,568]].flatMap(([width,height])=>['ko','en'].map(async lang=>{
+ await Promise.all([[1280,720],[844,390],[667,375]].flatMap(([width,height])=>['ko','en'].map(async lang=>{
   const phone=width<1000,context=await browser.newContext({viewport:{width,height},isMobile:phone,hasTouch:phone})
   const page=await context.newPage()
   page.on('pageerror',e=>faults.push(`${width} ${lang} ${e.message}`))

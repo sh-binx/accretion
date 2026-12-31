@@ -102,7 +102,7 @@ try {
     await page.click('#startBtn'); await sleep(200); await hide(page, true); await sleep(200)
     ok(`${name}이면 보내지도 적지도 않는다`, s.sent.length===0 && await page.evaluate(() => localStorage.getItem('acc_since'))===null && await page.evaluate(() => getComputedStyle(document.querySelector('#tally button')).display==='none')); await s.ctx.close()
   }
-  for (const [name, size, touch, locale] of [['PC', {width:1280,height:720}, false, 'ko-KR'], ['가로 폰', {width:667,height:375}, true, 'ko-KR'], ['작은 가로 폰', {width:568,height:320}, true, 'en-US'], ['세로 태블릿', {width:768,height:1024}, true, 'en-US']]) {
+  for (const [name, size, touch, locale] of [['PC', {width:1280,height:720}, false, 'ko-KR'], ['가로 폰', {width:667,height:375}, true, 'ko-KR'], ['작은 가로 폰', {width:568,height:320}, true, 'en-US'], ['세운 폴더블', {width:749,height:832}, true, 'en-US']]) {
     const s = await session({ size, touch, locale }), page = await s.open()
     await page.evaluate(() => { begin(); PAUSE.manual = true; syncPause(); document.getElementById('pause').classList.remove('off'); document.body.classList.add('modal-paused') })
     await sleep(200)

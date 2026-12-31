@@ -177,7 +177,7 @@ try{
  await page.close()
  // 11. 카드·안내 줄·결과 줄이 어느 화면에서도 잘리지 않는다
  const over=[]
- for(const lang of ['ko','en'])for(const size of [[844,390],[667,375],[568,320],[393,852],[320,568],[768,1024],[1280,720]]){
+ for(const lang of ['ko','en'])for(const size of [[844,390],[667,375],[568,320],[1280,720]]){
   const view=await open(size,lang)
   over.push(...await view.evaluate(async size=>{
    await document.fonts.ready;const still=document.createElement('style');still.textContent='*{transition:none!important;animation:none!important}';document.head.append(still)

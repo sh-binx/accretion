@@ -158,14 +158,14 @@ try{
  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
  assert.deepEqual(await page.evaluate(()=>[S.pulseCount,S.energy,window.compatClicks]),[before+1,0,0])
- for(const [width,height] of [[390,844],[844,390],[320,568],[568,320]]){
+ for(const [width,height] of [[568,320],[844,390]]){
   assert.deepEqual(await page.evaluate(()=>window.dragAndArm()),[1,2])
   // 같은 방향에서 주소창만 움직이는 경우는 유지한다.
   const size=page.viewportSize()
   await page.setViewportSize({...size,height:size.height-10})
   await page.waitForFunction(h=>view.h===h,size.height-10)
   assert.deepEqual(await page.evaluate(()=>[steer().mag,chargeTouches.size]),[1,2])
-  if(width===320){
+  if(width===568){
    await page.evaluate(()=>{clearSteering();window.dragAndArm(true)})
    for(const event of ['hidden','blur','orientationchange']){
     const result=await page.evaluate(event=>{

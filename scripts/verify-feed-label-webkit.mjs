@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'; import { existsSync } from 'node:fs';
 const { webkit } = createRequire(import.meta.url)('playwright');
 const R = process.cwd() + '/', b = await webkit.launch(); let bad = 0;
-const sizes = [[800,450,0],[821,462,0],[907,510,0],[1024,576,0],[1280,720,0],[1366,768,0],[1920,1080,0],[2560,1440,0],[3360,1710,0],[390,844,1],[360,640,1],[540,810,1],[844,390,1],[667,375,1],[768,1024,1],[1024,768,1],[900,350,0],[640,360,0],[500,800,0],[640,340,1],[430,932,1]];
+const sizes = [[800,450,0],[821,462,0],[907,510,0],[1024,576,0],[1280,720,0],[1366,768,0],[1920,1080,0],[2560,1440,0],[3360,1710,0],[844,390,1],[667,375,1],[1024,768,1],[900,350,0],[640,360,0],[640,340,1]];
 await Promise.all(['en', 'ko'].map(async lang => { for (const [w, h, touch] of sizes) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, locale: lang === 'ko' ? 'ko-KR' : 'en-US' }), p = await c.newPage();
   await p.route(/^https?:/, r => { const u = new URL(r.request().url()), f = decodeURIComponent(u.pathname.slice(1)) || 'index.html'; return u.origin === 'http://127.0.0.1:3041' && existsSync(R + f) ? r.fulfill({ path: R + f }) : r.abort(); });

@@ -6,7 +6,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const root=resolve(process.argv[2]||'dist/portal')
 const browser=await webkit.launch()
 try{
- for(const [width,height] of [[568,320],[320,568],[844,390],[1280,720]])for(const lang of ['ko','en']){
+ for(const [width,height] of [[568,320],[844,390],[1280,720]])for(const lang of ['ko','en']){
   const page=await browser.newPage({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

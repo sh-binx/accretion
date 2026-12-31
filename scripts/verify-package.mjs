@@ -29,7 +29,12 @@ try {
   ok('ZIP에 Three.js와 세 글꼴의 고지 전문 포함', noticesMatch)
   const checker = fileURLToPath(new URL('./hangul.py', import.meta.url))
   if (!noticesMatch) throw Error('고지 전문 변경. 검토한 원문과 대조 필요')
-  const fonts = spawnSync('uv', ['run', checker, '--html', path.join(dir, 'index.html')], {encoding:'utf8'})
+  ok('고지 전문 밖의 글자는 모두 ASCII 표기', !/[^\x00-\x7f]/.test(html.replace(notices, '')))
+  // 글꼴 검사는 한글을 찾아 대조하므로 \\u 표기를 글자로 되돌린 사본으로 한다
+  const readable = path.join(dir, '..', path.basename(dir)+'-readable.html')
+  fs.writeFileSync(readable, html.replace(/\\u(3[0-9a-f]{3}|[a-d][0-9a-f]{3})/g, (all, h) => { const c = String.fromCharCode(parseInt(h, 16)); return /[가-힣ㄱ-ㅣ]/.test(c) ? c : all }))
+  const fonts = spawnSync('uv', ['run', checker, '--html', readable], {encoding:'utf8'})
+  fs.rmSync(readable)
   if (fonts.error) throw fonts.error
   ok('ZIP에 실제 쓰인 한글의 본문·제목 글리프 포함', fonts.status === 0, fonts.stdout.trim().replaceAll('\n', ', '))
   if (fonts.status !== 0) throw Error(fonts.stderr)

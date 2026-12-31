@@ -13,12 +13,12 @@ const results=[],errors=[]
 const ok=(n,c,x='')=>{results.push(!!c);console.log(`${c?'✓':'✗'} ${n}${x!==''?'  '+x:''}`)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const browser=await webkit.launch()
-async function session({config={},unit='',ready=true,address=HOST,size={width:844,height:390},touch=true,store={}}={}){
- const ctx=await browser.newContext({viewport:size,hasTouch:touch,isMobile:touch,locale:'en-US'}),asked=[]
+async function session({config={},unit='',ready=true,address=HOST,size={width:844,height:390},touch=true,store={},locale='en-US',sdk=true,open=true}={}){
+ const ctx=await browser.newContext({viewport:size,hasTouch:touch,isMobile:touch,locale}),asked=[]
  await ctx.addInitScript(store=>{for(const k in store)localStorage.setItem(k,store[k])},store)
  await ctx.route(/^https?:/,route=>{
   const u=new URL(route.request().url());asked.push(u.href)
-  if(u.hostname==='h5sdk.onestore.net')return route.continue()
+  if(u.hostname==='h5sdk.onestore.net')return sdk?route.continue():route.abort()
   if(u.href===HOST)return route.fulfill({contentType:'text/html',body:`<!doctype html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><script>
    const config=${JSON.stringify({playerId:'p1',locale:'ko-KR',ringerSilent:false,safeArea:{top:24,right:0,bottom:16,left:0},...config})},ready=${JSON.stringify(ready)}
    window.log=[];let game
@@ -46,13 +46,32 @@ async function session({config={},unit='',ready=true,address=HOST,size={width:84
  await page.goto(address)
  const frame=address===HOST?await (await page.waitForSelector('iframe')).contentFrame():page.mainFrame()
  await frame.waitForFunction(()=>typeof PORTAL!=='undefined'&&PORTAL.loadingDone&&!document.getElementById('start').hasAttribute('inert'),null,{timeout:30000})
+ if(open&&address===HOST)await frame.waitForFunction(()=>!document.getElementById('appOnly'),null,{timeout:15000})
+ if(!open)await frame.waitForFunction(()=>document.querySelector('#appOnly p'),null,{timeout:15000})
  await sleep(700)
  return {ctx,page,frame,asked,log:()=>page.evaluate(()=>log),fire:(e,d)=>page.evaluate(([e,d])=>fire(e,d),[e,d])}
 }
 const play=async s=>{await s.frame.evaluate(()=>{$('startBtn').click()});await sleep(200);await s.frame.evaluate(()=>{hideOnboard();PAUSE.intro=false;syncPause()});await sleep(500)}
 const state=s=>s.frame.evaluate(()=>({t:S.t,alive:S.alive,on:PAUSE.on,manual:PAUSE.manual,portal:PAUSE.portal,muted:AU.muted,lang:LANG,ac:AU.ac?.state,kind:PORTAL.kind}))
+const gate=s=>s.frame.evaluate(()=>{const g=document.getElementById('appOnly');return{modal:!!g?.matches(':modal'),text:g?.innerText||'',button:!!g?.querySelector('button'),fits:!!g&&g.scrollHeight<=innerHeight+1&&g.scrollWidth<=innerWidth+1}})
 const count=async(s,a)=>(await s.log()).filter(x=>x.a===a).length
 try{
+ const again=async s=>{await s.frame.evaluate(()=>{gameOver('evap')});await sleep(1500);await s.frame.evaluate(()=>$('retryBtn').click())}
+ // 묶음마다 창이 따로라 셋씩 함께 돌린다
+ const jobs=[
+ ...[[914,412],[780,360],[768,676]].map(([width,height])=>async()=>{
+  // 앱의 손잡이 자리(오른쪽 38, 위 17~57)를 점수와 닫기 단추가 비켜 간다
+  const s=await session({size:{width,height}}),under=ids=>s.frame.evaluate(ids=>ids.filter(id=>{const q=$(id).getBoundingClientRect();return !q.width||q.right>innerWidth-38&&q.top<57&&q.bottom>17||q.left<0}),ids)
+  const shut=[]
+  for(const [menu,close] of [['upScreen','upClose'],['originScreen','oriClose'],['taskScreen','taskClose'],['voyage','voyClose'],['codexScreen','codexClose']]){
+   await s.frame.evaluate(m=>{$(m).showModal();$(m).classList.remove('off')},menu);await sleep(120);shut.push(...await under([close]));await s.frame.evaluate(m=>$(m).close(),menu);await sleep(60)
+  }
+  await play(s);shut.push(...await under(['right','sval','tval','pval']))
+  const clear=await s.frame.evaluate(()=>{const a=$('right').getBoundingClientRect(),b=$('massbar').getBoundingClientRect();return a.left>=b.right||a.top>=b.bottom||a.bottom<=b.top})
+  ok(`앱의 손잡이가 점수와 닫기 단추를 가리지 않는다 ${width}×${height}`,!shut.length&&clear,shut.join(' ')+(clear?'':' 막대와 겹침'))
+  await s.ctx.close()
+ }),
+ async()=>{
  {const s=await session({config:{ringerSilent:true}}),log=(await s.log()).map(x=>x.a),b=await state(s)
   ok('초기화를 먼저 하고 로딩을 알린 뒤 한 번만 시작한다',log[0]==='core.getConfig'&&log.indexOf('core.loadingProgress')<log.indexOf('core.ready')&&log.filter(x=>x==='core.ready').length===1,log.filter(x=>x!=='analytics.report').join(' '))
   ok('앱 언어를 따른다(단말 한국어)',b.lang==='ko',b.lang)
@@ -66,6 +85,7 @@ try{
   await s.frame.evaluate(()=>{openCodex($('startBtn'))});await s.fire('lifecycle.backPressed',{seq:2});await sleep(150)
   ok('열린 창은 뒤로 가기로 닫힌다',(await s.log()).findLast(x=>x.a==='core.backConsumed').p.consumed===true&&await s.frame.evaluate(()=>!$('codexScreen').open))
   await play(s);const a=await state(s);await sleep(400);const c=await state(s)
+  ok('앱 안에서는 덮개가 걷힌다',!(await gate(s)).modal)
   ok('판이 시작된다',a.alive&&!a.on&&c.t>a.t,`${a.t.toFixed(1)}초에서 ${c.t.toFixed(1)}초`)
   await s.fire('lifecycle.pause',{reason:'background'});await sleep(150);const d=await state(s);await sleep(500);const e=await state(s)
   ok('앱이 멈추라고 하면 판과 소리가 멈춘다',d.on&&d.portal&&e.t===d.t&&e.ac!=='running',`${e.ac}`)
@@ -80,10 +100,12 @@ try{
   ok('멈춘 화면에서 한 번 더 누르면 앱의 종료 확인으로 간다',(await s.log()).findLast(x=>x.a==='core.backConsumed').p.consumed===false)
   await s.frame.evaluate(()=>$('resumeBtn').click());await sleep(100);await s.fire('lifecycle.destroy');await sleep(200)
   ok('앱이 닫을 때 판을 멈춘다',(await state(s)).on)
-  await s.ctx.close()}
- {const s=await session({config:{userLanguage:'en'}});ok('원스토어 글로벌 앱의 표시 언어가 단말 언어보다 먼저다',(await state(s)).lang==='en');await s.ctx.close()}
- {const s=await session({store:{acc_lang:'en'}});ok('사용자가 고른 언어를 바꾸지 않는다',(await state(s)).lang==='en');await s.ctx.close()}
- const again=async s=>{await s.frame.evaluate(()=>{gameOver('evap')});await sleep(1500);await s.frame.evaluate(()=>$('retryBtn').click())}
+  await s.ctx.close()}},
+ async()=>{
+ {const s=await session({config:{userLanguage:'en'}});ok('원스토어 글로벌 앱의 표시 언어가 단말 언어보다 먼저다',(await state(s)).lang==='en');await s.ctx.close()}},
+ async()=>{
+ {const s=await session({store:{acc_lang:'en'}});ok('사용자가 고른 언어를 바꾸지 않는다',(await state(s)).lang==='en');await s.ctx.close()}},
+ async()=>{
  {const s=await session({unit:'TEST_UNIT'})
   ok('시작한 뒤 광고를 미리 받아 둔다',await count(s,'ads.loadInterstitial')===1)
   await play(s);await again(s);await sleep(500);const a=await state(s)
@@ -93,14 +115,26 @@ try{
   ok('다음 광고를 미리 받는다',await count(s,'ads.loadInterstitial')===2)
   await again(s);await sleep(500)
   ok('2분 안에는 다시 띄우지 않는다',await count(s,'ads.showInterstitial')===1&&(await state(s)).alive)
-  await s.ctx.close()}
+  await s.ctx.close()}},
+ async()=>{
  for(const [ready,name] of [[false,'받아 둔 광고가 없으면'],['silent','앱이 답하지 않으면 1.2초 뒤']]){
   const s=await session({unit:'TEST_UNIT',ready});await play(s);await again(s);await sleep(1700)
-  ok(`${name} 광고 없이 다음 판으로 간다`,(await state(s)).alive&&await count(s,'ads.showInterstitial')===0);await s.ctx.close()}
- {const s=await session({address:GAME}),a=await state(s);await play(s)
-  ok('앱 밖에서 주소를 직접 열어도 플레이된다',(await state(s)).alive,a.kind);await s.ctx.close()}
+  ok(`${name} 광고 없이 다음 판으로 간다`,(await state(s)).alive&&await count(s,'ads.showInterstitial')===0);await s.ctx.close()}},
+ async()=>{
+ for(const [locale,title,body] of [['ko-KR','원스토어 앱에서 플레이해 주세요','실행하면'],['en-US','Play in the ONE store app','start playing']]){
+  const s=await session({address:GAME,locale,open:false}),g=await gate(s)
+  ok(`앱 밖에서 주소를 열면 게임 대신 안내가 뜬다(${locale})`,g.modal&&g.text.includes(title)&&g.text.includes(body)&&!g.button&&g.fits,g.text)
+  await s.page.touchscreen.tap(422,195);await s.page.keyboard.press('Escape');await s.page.keyboard.press('Escape');await s.page.keyboard.press('Enter');await s.page.keyboard.press('Space');await sleep(600)
+  const a=await state(s);ok('누르거나 글쇠를 쳐도 판이 시작되지 않는다',!(a.alive&&a.t>0)&&a.portal&&a.on&&(await gate(s)).modal,JSON.stringify(a)+(await gate(s)).modal)
+  await s.ctx.close()}},
+ async()=>{
+ {const s=await session({address:GAME,sdk:false,locale:'ko-KR',open:false}),g=await gate(s)
+  ok('연결 파일을 받지 못하면 다시 열기를 보여 준다',g.modal&&g.text.includes('열지 못했습니다')&&g.button&&g.fits,g.text);await s.ctx.close()}},
+ async()=>{
  {const s=await session({address:'https://undefined-labs.dev/games/grow-dark/index.html'})
-  ok('웹 공개판은 원스토어 파일을 부르지 않는다',!s.asked.some(x=>/onestore/.test(x))&&(await state(s)).kind==='local'&&await s.frame.evaluate(()=>!!$('tally')||navigator.webdriver));await s.ctx.close()}
+  ok('웹 공개판은 원스토어 파일을 부르지 않는다',!s.asked.some(x=>/onestore/.test(x))&&(await state(s)).kind==='local'&&await s.frame.evaluate(()=>!!$('tally')||navigator.webdriver));await s.ctx.close()}},
+ ]
+ await Promise.all(Array.from({length:3},async()=>{while(jobs.length)await jobs.shift()()}))
  const real=errors.filter(x=>!/ERR_|Failed to load resource/.test(x))
  ok('오류 없음',real.length===0,real.slice(0,4).join(' | '))
 }finally{await browser.close()}

@@ -6,7 +6,7 @@ const base='http://127.0.0.1:3040/'
 const browser=await webkit.launch()
 try{
  for(const touch of [false,true]){
-  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:844,height:390},isMobile:touch,hasTouch:touch})
+  const page=await browser.newPage({viewport:touch?{width:568,height:320}:{width:844,height:390},isMobile:touch,hasTouch:touch})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort())

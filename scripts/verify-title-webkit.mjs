@@ -29,7 +29,7 @@ try{
   console.log('준비(ms), 대기 500ms 추가 렌더',draw,await page.evaluate(()=>drawCount()))
   assert.equal(await page.evaluate(()=>drawCount()),0)
   const hit=id=>touch?page.locator('#'+id).tap():page.locator('#'+id).click()
-  for(const [width,height] of [[320,568],[390,844],[430,932],[568,320],[667,274],[720,375],[844,390],[768,1024],[1024,768],[1440,900]]){
+  for(const [width,height] of [[568,320],[667,274],[720,375],[844,390],[1024,768],[1440,900]]){
    await page.setViewportSize({width,height})
    await page.waitForFunction(w=>view.w===w,width)
    for(let i=0;i<2;i++){

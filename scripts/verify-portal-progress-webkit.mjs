@@ -16,7 +16,7 @@ try{
  const windowLoss=process.argv.includes('--window')
  for(const mode of broken?['accountBroken','accountBalance','importBroken','importLevels','localCorrupt','localGuest']:device?['deviceLevels','deviceMarker','deviceGuest','deviceBroken']:readError?['retryRead','localRead']:windowLoss?['window']:migration?['transfer','retryCopy','noCopy','noMarker','empty','existing']:records?['best','coreBest']:settlement?['lost','bonus','retry','coreRetry']:['reject','mirror','existing','denied','empty','disabled','late','wait','localDenied']){
   const core=mode==='coreRetry'||mode==='coreBest',lang=mode==='accountBalance'||mode==='importBroken'||mode==='deviceMarker'||core||mode==='localRead'||mode==='retryCopy'?'en':'ko'
-  const viewport=broken||readError||migration?{width:740,height:360}:settlement?(core?{width:320,height:568}:{width:568,height:320}):{width:844,height:390}
+  const viewport=broken||readError||migration?{width:740,height:360}:settlement?{width:568,height:320}:{width:844,height:390}
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true})
   page.setDefaultTimeout(8500)
   const errors=[]

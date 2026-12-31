@@ -1,8 +1,8 @@
 # GROW DARK 포털 제출 자료
 
-**2026년 12월 27일 · v1.3.1 · 제출 후보**
+**2026년 12월 30일 · v1.3.1 · 제출 후보**
 
-소개문, 커버, 플레이 컷, 미리보기 영상은 모두 이 판이다. 아직 어느 포털에도 올리지 않았다. 심사 결과와 실제 광고·저장 동작은 올린 뒤 그 채널에서 확인해야 한다.
+소개문, 커버, 플레이 컷, 미리보기 영상은 모두 이 판이다. 12월 30일에 CrazyGames에 냈고 심사를 기다린다(Game ID 289593). 실제 광고와 계정 저장은 공개된 뒤 그 채널에서 확인해야 한다.
 
 ## 게임 소개
 
@@ -28,7 +28,7 @@ Once you become a black hole, hold prey in orbit to feed over time. Drag a body 
 
 Travel an expedition of eight stops, clear objectives that change every run, and play with five open questions of physics, from dark matter to linked wormholes. Fill a 47-entry codex, earn 37 achievements, and spend stardust on upgrades and new starting stars.
 
-**Controls** — Steer with WASD or the arrow keys. Space dashes, Shift pulls on release and E sends out a wave. Hold C to bank prey after becoming a black hole. Press F to fire jets as a quasar. On touchscreens, drag to steer and use a second finger for abilities. Play in portrait or landscape.
+**Controls** — Steer with WASD or the arrow keys. Space dashes, Shift pulls on release and E sends out a wave. Hold C to bank prey after becoming a black hole. Press F to fire jets as a quasar. On touchscreens, drag to steer and use a second finger for abilities. Play in landscape on phones.
 
 ## 조작과 진행
 
@@ -44,7 +44,7 @@ Travel an expedition of eight stops, clear objectives that change every run, and
 |일시정지 · Pause|Esc. 전체 화면에서는 먼저 전체 화면 해제|일시정지 단추|
 |소리 · Sound|M|소리 단추|
 
-- 휴대폰 세로와 가로를 모두 지원한다. 조향 중 다른 손가락으로 기술을 사용할 수 있다.
+- 휴대폰은 가로 화면으로 플레이한다. 세로로 들면 돌려 달라는 안내를 띄우고 멈춘다. 폴더블은 펼친 화면에서도 플레이할 수 있다. 조향 중 다른 손가락으로 기술을 사용할 수 있다.
 - 게임 내 질량 3에서 주계열성, 40에서 블랙홀, 12,000에서 퀘이사가 된다. 은하 중심에 들어가는 순간 퀘이사 이상이어야 합체한다. 조석력으로 질량을 잃으면 먼저 빠져나와 회복해야 한다. 수치는 게임 규칙이며 실제 천체의 진화 모형으로 소개하지 않는다.
 
 ## 플레이 컷
@@ -74,6 +74,7 @@ Travel an expedition of eight stops, clear objectives that change every run, and
 |세로|[800×1200](press/current/crazygames/cover-800x1200.png)|[1080×1620 · 16.3초](press/current/crazygames/preview-portrait.mp4)|
 |정사각|[800×800](press/current/crazygames/cover-800x800.png)|해당 없음|
 
+- 왼쪽 위에는 「New」 같은 딱지가 붙는다. 너비×높이로 가로 41×21%, 세로 41×11%, 정사각 36×31%다(12월 30일 제출 화면에서 잼). 제목은 이 자리를 비운다.
 - 커버 세 장은 `press/current/cover.jpg`와 같은 그림을 비율마다 원본부터 그렸다. 만드는 코드는 `tools/art/cover/make.py`다.
 - 영상은 첫 프레임이 커버이고 이어서 별, 붕괴, 포식, 추격, 퀘이사 다섯 장면이다. 30fps, 정상 속도이며 음성 트랙과 커서, 덧붙인 글자가 없다.
 - 다시 만들 때는 `node scripts/capture-stills.mjs <폴더> --lang en --shape wide --film`(세로는 `tall`)로 프레임을 찍고 `tools/art/preview.sh`로 잇는다. 세로 첫 장은 `make.py`의 `film`으로 제 크기에 다시 그린다.
@@ -106,9 +107,10 @@ shasum -a 256 dist/accretion-submission.zip
 unzip -l dist/accretion-submission.zip
 ```
 
-- 이번 검증 ZIP은 6,263,318바이트, SHA-256은 `a838fa42f038410a28f68e79069d7b8997ccff6c1c51d6673daa3ed5e4f23bb7`이다. 다시 묶으면 항목 시각 때문에 해시가 달라질 수 있다.
+- 이번 검증 ZIP은 6,275,317바이트, SHA-256은 `565345b6a862976e1c63de5a3c9c1170cf96e0e4be9f46f73d15a5de2fe5f93c`이다. 다시 묶으면 항목 시각 때문에 해시가 달라질 수 있다.
 - 루트에 `index.html` 3,518,131바이트, `sound.mp3` 3,709,460바이트, `three.min.js` 603,445바이트가 있다. HTML에는 제목 그림, 글꼴과 고지가 들어간다. Pages와 홈 화면 설치용 메타, 이용 집계는 제외한다.
 - 로컬 호스트에서만 정확한 `dev=1` 인자로 검사 도구가 켜진다. 포털 업로드에는 별도 검사 주소를 넣지 않는다.
+- 한국에서 접속하면 이용등급(전체이용가, `ONIA-SG-261229-0020`)을 첫 화면에 5초 보여 준다. 제출 직전에 `node scripts/verify-rating-webkit.mjs --ship`으로 확인한다.
 - 패키지 검사 17건을 통과했다. 외부 요청 0건은 로컬 부팅 검사 결과다. 실제 포털은 플랫폼 SDK를 요청한다.
 - 시뮬레이션을 다시 해야 할 때는 해당 변경과 연결되는 항목만 선택한다. 아래 인자는 ZIP을 새 디렉터리에 압축 해제한 경로다.
 

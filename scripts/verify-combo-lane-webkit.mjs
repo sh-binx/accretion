@@ -1,4 +1,4 @@
-// 연쇄 표시가 목표 줄 아래 안내·포식자 표시와 겹치지 않는지, 조석 고리가 내 블랙홀 안에 비치지 않는지 본다.
+// 연쇄 표시가 목표 줄 아래 안내·포식자 표시와 겹치지 않는지, 떠오르는 점수가 연쇄 표시를 지나가지 않는지, 조석 고리가 내 블랙홀 안에 비치지 않는지 본다.
 // 실행: node scripts/verify-combo-lane-webkit.mjs [index.html이 든 폴더]
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
@@ -6,7 +6,7 @@ import {existsSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 const {webkit}=createRequire(import.meta.url)('playwright')
 const root=resolve(process.argv[2]||'dist/portal'),base='http://127.0.0.1:3041/'
-const SIZES=[[568,320],[640,360],[667,375],[740,360],[800,441],[800,450],[844,390],[853,480],[880,495],[915,412],[932,430],[960,440],[390,844],[360,640],[1024,768]]
+const SIZES=[[821,462],[907,510],[1077,606],[1216,684],[568,320],[640,360],[667,375],[740,360],[800,441],[800,450],[844,390],[853,480],[880,495],[915,412],[932,430],[960,440],[1024,768]]
 const browser=await webkit.launch(),errors=[],bad=[]
 async function open(width,height,lang){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),page=await context.newPage()
@@ -28,9 +28,13 @@ try{
    const box=id=>{const range=document.createRange();range.selectNodeContents($(id));const r=range.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}}
    const combo=box('combo'),hit=q=>Math.min(combo.r,q.r)-Math.max(combo.l,q.l)>0&&Math.min(combo.b,q.b)-Math.max(combo.t,q.t)>0
    const apex=$('apex');apex.className='on hunt';apex.textContent='☠ ▸ 128'
-   return {combo,text:[$('combo').textContent,$('drain').textContent,S.combo,S.alive],shown:$('combo').textContent.includes('28')&&$('drain').textContent.length>0,hits:['drain','objectiveName','objectiveAt','apex','sval'].filter(id=>hit(box(id)))}
+   // 떠오르는 점수를 화면 세 높이에서 띄워 사라질 때까지 연쇄 표시와 겹친 가장 진한 순간을 잰다
+   let ink=0;for(const up of [.35,.15,-.1]){const v=new THREE.Vector3(0,up,.5).unproject(cam),el=popup(v,'+128','#fff')
+    while(el?.isConnected){const q=el.getBoundingClientRect(),c=box('combo');if(Math.min(c.r,q.right)-Math.max(c.l,q.left)>0&&Math.min(c.b,q.bottom-3)-Math.max(c.t,q.top+3)>0)ink=Math.max(ink,el.style.opacity===''?1:+el.style.opacity);await new Promise(f=>setTimeout(f,8))}}
+   return {ink,combo,text:[$('combo').textContent,$('drain').textContent,S.combo,S.alive],shown:$('combo').textContent.includes('28')&&$('drain').textContent.length>0,hits:['drain','objectiveName','objectiveAt','apex','sval'].filter(id=>hit(box(id)))}
   })
   assert(got.shown,[lang,width,height,'연쇄와 안내가 함께 떠야 한다',JSON.stringify(got.text)].join(' '))
+  if(got.ink>.12)bad.push([lang,width+'×'+height,'떠오르는 점수가 연쇄 표시와 겹침',got.ink.toFixed(2)].join(' '))
   if(got.hits.length)bad.push([lang,width+'×'+height,...got.hits].join(' '))
   await page.context().close()
  }}))

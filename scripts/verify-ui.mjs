@@ -5,7 +5,7 @@ import { createRequire } from 'module'
 const require = createRequire('/Users/chodaehee/dev/nova-surge/toss/package.json')
 const { chromium } = require('playwright')
 const b = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
-const VPS=[[1440,810,false],[1280,720,false],[852,393,true],[740,360,true],[393,852,true],[1024,1366,true]]
+const VPS=[[1440,810,false],[1280,720,false],[852,393,true],[740,360,true]]
 const results=[]
 let total=0
 for(const [w,h,touch] of VPS)
@@ -65,7 +65,7 @@ for(const MODE of ['b','c']){   // 배너 모드 · 코덱스 모드 — 큐가 
 }
 // ── 메시지 큐: 실제 플레이 중 배너·코덱스가 동시에 뜨지 않는가(forceUI 우회 없이) ──
 {
-  const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true})
+  const p=await b.newPage({viewport:{width:852,height:393},isMobile:true,hasTouch:true})
   await p.goto('http://localhost:3040/?dev=1',{waitUntil:'networkidle'}); await p.waitForTimeout(2200)
   const q=await p.evaluate(async()=>{const A=window.__acc;A.begin();A.hideOnboard();A.resetCodex&&A.resetCodex()
     let both=0,samples=0
@@ -86,7 +86,7 @@ for(const MODE of ['b','c']){   // 배너 모드 · 코덱스 모드 — 큐가 
 
 // ── 결과 화면: 런이 끝났는데 남은 배너·코덱스가 결과 패널과 겹치면 안 된다 ──
 // 실측으로 적발: 마일스톤 배너(CYGNUS X-1)가 EVAPORATED 제목 위에 남아 있었다.
-for(const vp of [{width:1440,height:900},{width:393,height:852}]){
+for(const vp of [{width:1440,height:900},{width:852,height:393}]){
   const p=await b.newPage({viewport:vp})
   await p.goto('http://localhost:3040/?dev=1',{waitUntil:'networkidle'}); await p.waitForTimeout(2200)
   await p.evaluate(()=>{const A=window.__acc;A.begin();A.hideOnboard();A.setMass(60)})

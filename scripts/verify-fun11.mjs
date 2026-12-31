@@ -60,15 +60,15 @@ try {
   ok('두 번째 기회 업그레이드 = 판마다 2회', meta.shieldBuy && meta.shield === 2)
   ok('메타 값이 저장 키(클라우드 동기 대상)에 남는다', meta.keys)
 
-  // 4) 세로 화면 — 회전 강제 없이 플레이, 좌우 시야 보정
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  // 4) 폴더블 안쪽 화면을 세워 든 상태 — 회전 안내 없이 플레이, 좌우 시야 보정. 휴대폰 세로는 verify-fold-webkit.mjs 가 본다
+  const ctx = await browser.newContext({ viewport: { width: 749, height: 832 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   const pp = await ctx.newPage(); pp.on('pageerror', e => errors.push('portrait: ' + e.message))
   await pp.goto(URL, { waitUntil: 'networkidle' }); await pp.waitForFunction(() => window.__acc)
   const por = await pp.evaluate(() => { window.__acc.begin(); window.__acc.step(0.5)
     return { rotate: document.getElementById('rotate').classList.contains('on'), paused: window.__acc.pauseState().orient, fov: +cam.fov.toFixed(1), alive: window.__acc.state.alive, t: window.__acc.state.t } })
-  ok('세로: 회전 안내로 막지 않는다', !por.rotate && !por.paused, JSON.stringify(por))
-  ok('세로: 화각을 넓혀 좌우 시야를 보정', por.fov > 80 && por.fov < 95, `fov=${por.fov}`)
-  ok('세로: 판이 진행된다', por.alive && por.t > 0.4)
+  ok('세운 폴더블: 회전 안내로 막지 않는다', !por.rotate && !por.paused, JSON.stringify(por))
+  ok('세운 폴더블: 화각을 넓혀 좌우 시야를 보정', por.fov > 58 && por.fov < 95, `fov=${por.fov}`)
+  ok('세운 폴더블: 판이 진행된다', por.alive && por.t > 0.4)
   await ctx.close()
 
   // 5) GPU 누수 — 천체 수천 개를 만들고 치워도 지오메트리가 쌓이지 않는다
