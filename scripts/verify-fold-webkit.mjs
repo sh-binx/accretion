@@ -1,4 +1,4 @@
-// 폴더블 네 화면에서 글과 단추가 온전한지, 휴대폰을 세로로 들면 안내를 띄우고 멈추는지 본다.
+// 폴더블 네 화면에서 글과 단추가 온전한지, 휴대폰을 세로로 들거나 PC 창을 세로로 좁히면 안내를 띄우고 멈추는지 본다.
 // 사용: node scripts/verify-fold-webkit.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -18,15 +18,18 @@ const origin = 'http://127.0.0.1:' + server.address().port
 const browser = await webkit.launch(), faults = []
 // 아이폰 듀오를 펼친 화면과 접은 화면, 안드로이드 폴더블 안쪽 화면을 눕혔을 때와 세웠을 때
 const FOLDS = [[951, 669], [678, 466], [832, 749], [749, 832]], PHONES = [[390, 844], [360, 740], [669, 951], [669, 819]]
-async function open([width, height]) {
-  const page = await (await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true })).newPage()
+// PC에서 화면을 반으로 나눈 창은 그대로 두고, 그보다 좁은 창만 막는다
+const HALVES = [[960, 970], [720, 789], [640, 640]], NARROWS = [[540, 960], [600, 900], [800, 1000]]
+async function open([width, height], touch = true, lang = 'ko') {
+  const page = await (await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch })).newPage()
   page.on('pageerror', e => faults.push(`${width}x${height} ${e.message}`))
   await page.route(u => u.origin !== origin, r => r.abort())
-  await page.goto(origin + '/index.html?dev=1&lang=ko')
+  await page.goto(origin + '/index.html?dev=1&lang=' + lang)
   await page.waitForFunction(() => window.__acc)
   await page.evaluate(() => { AU.muted = true })
   return page
 }
+const said = page => page.evaluate(() => [...document.querySelectorAll('#rotate .t,#rotate .s')].filter(e => e.checkVisibility()).map(e => e.textContent))
 const guard = page => page.evaluate(() => ({ shown: document.getElementById('rotate').checkVisibility(), held: __acc.pauseState().orient }))
 async function fold([width, height]) {
   const page = await open([width, height])
@@ -71,8 +74,31 @@ async function phone([width, height]) {
   assert.equal((await guard(page)).shown, false)
   await page.context().close()
 }
+async function half(size) {
+  const page = await open(size, false)
+  assert.deepEqual(await guard(page), { shown: false, held: false }, `${size.join('x')} 반으로 나눈 PC 창을 막음`)
+  await page.context().close()
+}
+const DESK = { ko: ['창을 옆으로 넓혀 주세요', '이 게임은 가로 화면에서만 할 수 있습니다.'], en: ['Make the window wider', 'This game plays in landscape only.'] }
+async function narrow([width, height], lang) {
+  const at = `${width}x${height} ${lang}`, page = await open([width, height], false, lang)
+  assert.deepEqual(await guard(page), { shown: true, held: true }, `${at} PC 세로 창을 막지 않음`)
+  assert.deepEqual(await said(page), DESK[lang], `${at} 안내 글`)
+  await page.setViewportSize({ width: 1280, height })
+  await page.waitForFunction(() => !__acc.pauseState().orient)
+  await page.click('#startBtn')
+  await page.evaluate(() => { __acc.hideOnboard(); S.invT = 99 })
+  await page.setViewportSize({ width, height })
+  await page.waitForFunction(() => __acc.pauseState().orient)
+  const t = await page.evaluate(() => S.t); await page.waitForTimeout(500)
+  assert.equal(await page.evaluate(() => S.t), t, `${at} 좁은 창에서 판이 흐름`)
+  await page.setViewportSize({ width: 1280, height })
+  await page.waitForFunction(t => S.t > t, t)
+  await page.context().close()
+}
 try {
   await Promise.all([...FOLDS.map(fold), ...PHONES.map(phone)])
+  await Promise.all([...HALVES.map(half), ...NARROWS.flatMap(size => ['ko', 'en'].map(lang => narrow(size, lang)))])
   assert.deepEqual(faults, [])
-  console.log('통과: 폴더블 네 화면은 온전하고, 휴대폰 세로 네 화면은 안내와 함께 멈췄다가 가로에서 이어진다')
+  console.log('통과: 폴더블 네 화면은 온전하고, 휴대폰 세로 네 화면과 PC의 좁은 창 세 크기는 안내와 함께 멈췄다가 가로에서 이어진다. 반으로 나눈 PC 창은 막지 않는다')
 } finally { await browser.close(); server.close() }

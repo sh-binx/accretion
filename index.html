@@ -1025,6 +1025,7 @@ body #onb.near:not(.on){visibility:visible;opacity:.004;transition:none}
 #rotate .t,#rotate .s{letter-spacing:0}
 #rotate .t{font-size:23px;color:var(--paper)}
 #rotate .s{font-size:14px;color:var(--muted)}
+body.touch #rotate .desk,body:not(.touch) #rotate .hand{display:none}
 :where(body.low-view) :is(#hud,#massbar,#right){top:calc(12px + var(--safe-top))}
 body.low-view .rule{height:12px}
 body.low-view #massbar .objective{margin-bottom:3px}
@@ -1609,7 +1610,7 @@ dialog.center :focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
  </svg>
  <div id="joyThumb"></div>
 </div>
-<div id="rotate"><div class="ph"></div><div class="t">Turn your device sideways</div><div class="s">Landscape is required to play.</div></div>
+<div id="rotate"><div class="ph"></div><div class="t hand">Turn your device sideways</div><div class="s hand">Landscape is required to play.</div><div class="t desk">Make the window wider</div><div class="s desk">This game plays in landscape only.</div></div>
 
 <div id="bootStatus" role="status"><span></span><button type="button" hidden></button></div>
 <script>
@@ -4656,6 +4657,7 @@ const L=v=>{const t=T(v);if(LANG!=='ko')return t;return KO[t]||KO2[t]||(typeof K
 const KO2={
  'WASD or arrow keys':'WASD 또는 방향키','Evolve':'진화','Begin run':'시작','Become the black hole':'블랙홀이 되어라',
  'Turn your device sideways':'기기를 가로로 돌려 주세요','Landscape is required to play.':'가로 모드에서 플레이할 수 있습니다.',
+ 'Make the window wider':'창을 옆으로 넓혀 주세요','This game plays in landscape only.':'이 게임은 가로 화면에서만 할 수 있습니다.',
  'Dash':'대시','Pull':'당기기','Wave':'중력파','Jet':'제트','Hold':'붙잡기','Space':'스페이스','Shift':'시프트',
  'Paused':'일시정지','Pause':'일시정지','Resume run':'계속하기','Your run is on hold.':'플레이가 일시정지되었습니다.',
  'Play again':'다시 시작','Collapsed':'붕괴','Codex':'코덱스','Awards':'업적','Best score':'최고 점수',
@@ -9267,10 +9269,10 @@ addEventListener('orientationchange',()=>{
  cancelRotatedTouches()
  queueView();setTimeout(queueView,120)
 })
-// 휴대폰은 가로로만 플레이한다. 거의 정사각형인 폴더블 안쪽 화면은 어느 쪽으로 들어도 막지 않는다.
+// 가로로만 플레이한다. PC에서 창을 세로로 좁혀도 같다. 거의 정사각형인 폴더블 안쪽 화면과 화면을 반으로 나눈 PC 창은 막지 않는다.
 // 탭 숨김·수동·결과 정지는 별도로 합성한다.
 let orientPaused=false
-function checkOrient(){const need=COARSE&&innerWidth<innerHeight*.85
+function checkOrient(){const need=innerWidth<innerHeight*.85
  $('rotate').classList.toggle('on',need);orientPaused=need;PAUSE.orient=need;syncPause()}
 checkOrient()
 
